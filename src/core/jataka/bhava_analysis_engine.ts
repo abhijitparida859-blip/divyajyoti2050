@@ -1,7 +1,7 @@
 import { ZodiacSign, PlanetName, PlanetPosition, HouseInfo, BhavaDetailedAnalysis, BhavaAnalysisItem } from '../../types/jataka';
 import { RASHI_LORDS, ZODIAC_SIGNS } from './kundali_engine';
 import { DIGNITY_NAMES_TRILINGUAL, formatHouseOrdinal, getLocalizedPlanet } from './jataka_localization';
-import { SAV_AVERAGE } from './traditionWords';
+import { placeOf, SAV_AVERAGE } from './traditionWords';
 
 const BHAVA_METADATA = [
   {
@@ -143,22 +143,17 @@ export function calculateDetailedBhavaAnalysis(
 
     const savBindus = sarvashtakavarga[signIndex] ?? 28;
 
-    // The app's own measure (0 to 100). It is no classical number: wherever it is shown it is called the app's own.
     const meta = BHAVA_METADATA[houseIndex];
 
     // Build multilingual detailed predictions (no English leaks in hi/or)
-    const lordEn = getLocalizedPlanet(lord, 'en');
-    const lordHi = getLocalizedPlanet(lord, 'hi');
-    const lordOr = getLocalizedPlanet(lord, 'or');
-    const digEntry = DIGNITY_NAMES_TRILINGUAL[lordDignity] || DIGNITY_NAMES_TRILINGUAL.Neutral;
+    const place = placeOf(lord, typedPlanets);
     const occEn = occupants.map(p => getLocalizedPlanet(p, 'en')).join(', ');
     const occHi = occupants.map(p => getLocalizedPlanet(p, 'hi')).join(', ');
     const occOr = occupants.map(p => getLocalizedPlanet(p, 'or')).join(', ');
-    const artEn = /^[aeiou]/i.test(digEntry.en) ? 'an' : 'a';
 
-    let predEn = `${meta.name.en} is ruled by ${lordEn} placed in the ${formatHouseOrdinal(lordPlacementHouse, 'en')} house in ${artEn} ${digEntry.en} state. `;
-    let predHi = `${meta.name.hi} के स्वामी ${lordHi} ${formatHouseOrdinal(lordPlacementHouse, 'hi')} भाव में ${digEntry.hi} स्थिति में विराजमान हैं। `;
-    let predOr = `${meta.name.or}ର ଅଧିପତି ${lordOr} ${formatHouseOrdinal(lordPlacementHouse, 'or')} ଭାବରେ ${digEntry.or} ସ୍ଥିତିରେ ଅବସ୍ଥାନ କରୁଛନ୍ତି। `;
+    let predEn = `Its lord: ${place.en}. `;
+    let predHi = `इसके स्वामी: ${place.hi}। `;
+    let predOr = `ଏହାର ସ୍ୱାମୀ: ${place.or}। `;
 
     if (occupants.length > 0) {
       predEn += `Planets in it: ${occEn}. `;

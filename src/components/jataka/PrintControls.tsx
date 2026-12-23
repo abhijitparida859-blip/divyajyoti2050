@@ -537,7 +537,7 @@ export const PrintControls: React.FC<Props> = ({
     portrait: L('ଭୂଲମ୍ବ (Portrait)', 'ऊर्ध्वाधर (Portrait)', 'Portrait'),
     landscape: L('ଭୂସମାନ୍ତର (Landscape)', 'क्षैतिज (Landscape)', 'Landscape'),
     shortHint: L('୬ଟି A4 ପୃଷ୍ଠା: କବର, ପଞ୍ଚାଙ୍ଗ, D1/D9, ଦଶା, ଯୋଗ, ବଳ ଓ ଜୀବନର କ୍ଷେତ୍ର', '६ A4 पृष्ठ: कवर, पंचांग, D1/D9, दशा, योग, बल व जीवन के क्षेत्र', '6 A4 pages: cover, Panchang, D1/D9, dasha, yogas, strength and areas of life'),
-    fullHint: L('ସମ୍ପୂର୍ଣ୍ଣ ୧୨୦-ବର୍ଷ ଜୀବନ ଦଶା ରୋଡମ୍ୟାପ୍ + ୧୮ ଅଧ୍ୟାୟ + SVG ଗ୍ରାଫ୍ + ୩୬୫-ଦିନ ଫଳ', 'संपूर्ण १२०-वर्ष जीवन दशा रोडमैप + १८ अध्याय + SVG ग्राफ + ३६५-दिन फल', 'Complete 120-Year Lifetime Roadmap + 18 chapters + SVG graphs + 365-day Varshaphala'),
+    fullHint: L('୧୮ ଅଧ୍ୟାୟ + ୧୨୦ ବର୍ଷର ସବୁ ମହାଦଶା ଓ ଅନ୍ତର୍ଦ୍ଦଶା + ଗ୍ରାଫ୍ + ଆଗାମୀ ୩୬୫ ଦିନ', '१८ अध्याय + १२० वर्ष की हर महादशा और अंतर्दशा + ग्राफ + आगे के ३६५ दिन', '18 chapters + every Mahadasha and Antardasha of 120 years + graphs + the next 365 days'),
     yearHint: (y: number) => L(`ସନ୍ ${formatNumber(y)}ର ତାଜିକ ମୁନ୍ଥା, ପ୍ରତିଦିନର ରଙ୍ଗ, ଶୁଭ ସମୟ, କରଣୀୟ/ବର୍ଜନୀୟ ଓ ଉପାୟ`, `सन् ${formatNumber(y)} की ताजिक मुंथा व हर दिन का रंग, शुभ समय, क्या करें/न करें`, `${y} Tajika Muntha & daily dress color, Abhijit, Rahu Kaal, Do/Avoid & remedies`),
     mahaHint: L('୧୨ ଅଧ୍ୟାୟ: ପ୍ରତି ଫଳ ସହ ପୁରୁଣା ପୁସ୍ତକର ଅଧ୍ୟାୟ, ଶ୍ଳୋକ ଓ ପୃଷ୍ଠା; ୧୬ ବର୍ଗ ଚକ୍ର, ସବୁ ଦଶା, ୧୦୦ ବର୍ଷର ଶନି ଓ ଗୁରୁ', '१२ अध्याय: हर फल के साथ पुरानी पुस्तक का अध्याय, श्लोक और पृष्ठ; १६ वर्ग चक्र, सभी दशाएँ, १०० वर्ष के शनि और गुरु', '12 chapters: each reading with chapter, verse and page of the old book; 16 divisional charts, every dasha, Shani and Guru for 100 years'),
     more: L('ଅଧିକ', 'अधिक', 'More'),

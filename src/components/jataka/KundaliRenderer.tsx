@@ -1444,10 +1444,10 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
             </h3>
             <p className="text-xs text-dj-muted mt-1 mb-3">
               {language === 'or'
-                ? 'ସଂକ୍ଷିପ୍ତ (୬ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ବଛା ବର୍ଷର ପ୍ରତିଟି ଦିନ) • ମହା ଗ୍ରନ୍ଥ (ପ୍ରତି ଫଳର ସ୍ରୋତ ସହ, ୪୦ରୁ ଅଧିକ ପୃଷ୍ଠା)'
+                ? 'ସଂକ୍ଷିପ୍ତ (୬ ପୃଷ୍ଠା) • ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ (୧୮ ଅଧ୍ୟାୟ) • ବର୍ଷ (ବଛା ବର୍ଷର ପ୍ରତିଟି ଦିନ) • ମହା ଗ୍ରନ୍ଥ (ପ୍ରତି ଫଳର ସ୍ରୋତ ସହ, ୩୮ ପୃଷ୍ଠା)'
                 : language === 'hi'
-                ? 'संक्षिप्त (६ पृष्ठ) • संपूर्ण जीवन (१८ अध्याय) • वर्ष (चुने वर्ष का हर दिन) • महा ग्रंथ (हर फल के स्रोत के साथ, ४० से अधिक पृष्ठ)'
-                : 'Short (6 pages) • Full Life (18 chapters) • Year (every day of a year) • Great Book (each reading with its source, over 40 pages)'}
+                ? 'संक्षिप्त (६ पृष्ठ) • संपूर्ण जीवन (१८ अध्याय) • वर्ष (चुने वर्ष का हर दिन) • महा ग्रंथ (हर फल के स्रोत के साथ, ३८ पृष्ठ)'
+                : 'Short (6 pages) • Full Life (18 chapters) • Year (every day of a year) • Great Book (each reading with its source, 38 pages)'}
             </p>
             <PrintControls
               chartData={chartData}

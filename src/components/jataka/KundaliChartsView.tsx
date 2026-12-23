@@ -5,7 +5,7 @@ import { calculateYearlyForecast } from '../../core/jataka/yearly_forecast_engin
 import { RATING_FILL, type DayRating } from './KundaliYearScoreMap';
 import { DAY_CLASS } from '../../core/jataka/traditionWords';
 
-interface Props { chartData: BirthChartData; printMode?: boolean; subset?: 'all' | 'part1' | 'part2'; }
+interface Props { chartData: BirthChartData; printMode?: boolean; subset?: 'all' | 'part1' | 'part2' | 'strength'; }
 
 const PLANETS: PlanetName[] = ['Surya', 'Chandra', 'Mangala', 'Budha', 'Guru', 'Shukra', 'Shani'];
 const PS_LOCAL: Record<'en' | 'hi' | 'or', Record<string, string>> = {
@@ -20,7 +20,7 @@ export const MONTH_SHORT: Record<'en' | 'hi' | 'or', string[]> = {
 };
 
 const GRADE_LOCAL: Record<'en' | 'hi' | 'or', Record<string, string>> = {
-  en: { Purna: 'Purna', Madhyama: 'Madhyama', Alpa: 'Low', Heena: 'Very low' },
+  en: { Purna: 'Full', Madhyama: 'Medium', Alpa: 'Low', Heena: 'Very low' },
   hi: { Purna: 'पूर्ण', Madhyama: 'मध्यम', Alpa: 'कम', Heena: 'बहुत कम' },
   or: { Purna: 'ପୂର୍ଣ୍ଣ', Madhyama: 'ମଧ୍ୟମ', Alpa: 'କମ୍', Heena: 'ବହୁତ କମ୍' },
 };
@@ -29,6 +29,8 @@ const GRADE_LOCAL: Record<'en' | 'hi' | 'or', Record<string, string>> = {
 export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = false, subset = 'all' }) => {
   const showPart1 = subset !== 'part2';
   const showPart2 = subset !== 'part1';
+  /** The days of the year have their own chapter in the book. */
+  const showDays = subset === 'all' || subset === 'part2';
   const { language, formatNumber } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const PS = PS_LOCAL[language];
@@ -68,6 +70,9 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
     rupas: Math.round(chartData.shadbala.planets[p].totalRupas * 100) / 100,
     rank: chartData.shadbala.planets[p].rank,
   })).sort((a, b) => a.rank - b.rank);
+
+  /** A strong graha stands past 100 %: the scale goes as far as the longest bar. */
+  const shadTop = Math.max(100, Math.ceil(Math.max(...shadbalaRows.map((r) => r.pct)) / 50) * 50);
 
   // Align SAV bindus to House 1..12 starting from Native's Ascendant Sign
   const savByHouse = chartData.houses.map((h) => ({
@@ -115,10 +120,10 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
       {/* ===== 1. SHADBALA BAR CHART ===== */}
       <div className={boxCls}>
         <div className={titleCls}>{L('ଷଡ଼ବଳ ଗ୍ରାଫ୍ — ଗ୍ରହ ଶକ୍ତି', 'षड्बल ग्राफ — ग्रह शक्ति', 'Shadbala Graph — Planetary Strength')}</div>
-        <div className={subCls}>{L('ଆବଶ୍ୟକ ରୂପ ତୁଳନାରେ ଶକ୍ତି % • ମାନ୍ୟତା ୧ = ସର୍ବବଳବାନ', 'आवश्यक रूप तुलना में शक्ति % • रैंक १ = सर्वाधिक बली', 'Strength % vs required rupas • Rank 1 = strongest')}</div>
+        <div className={subCls}>{L('ଆବଶ୍ୟକ ରୂପର % • ଗାଢ଼ ରେଖା = ୧୦୦% (ଯେତିକି ଆବଶ୍ୟକ)', 'आवश्यक रूप का % • गहरी रेखा = १००% (जितना ज़रूरी)', '% of the rupas needed • dark line = 100% (what is needed)')}</div>
         <svg viewBox="0 0 340 205" className="w-full h-auto">
-          {[0, 25, 50, 75, 100].map((g) => {
-            const x = 42 + (g / 100) * 238;
+          {Array.from({ length: shadTop / 50 + 1 }, (_, k) => k * 50).map((g) => {
+            const x = 42 + (g / shadTop) * 238;
             return (
               <g key={g}>
                 <line x1={x} y1={12} x2={x} y2={182} stroke={grid} strokeDasharray={g === 0 ? undefined : '2 2'} />
@@ -128,9 +133,9 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
           })}
           {shadbalaRows.map((r, i) => {
             const y = 14 + i * 24;
-            const cappedPct = Math.max(0, Math.min(100, r.pct));
-            const w = Math.max(3, (cappedPct / 100) * 238);
-            const labelInside = w >= 42;
+            const w = Math.max(3, (Math.max(0, r.pct) / shadTop) * 238);
+            const past = w - (100 / shadTop) * 238;
+            const labelInside = w >= 42 && !(past > 0 && past < 40);
             return (
               <g key={r.p}>
                 <text x={36} y={y + 12} fontSize="11.3" fill={ink} fontWeight="700" textAnchor="end">{PS[r.p]}</text>
@@ -150,6 +155,7 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
               </g>
             );
           })}
+          <line x1={42 + (100 / shadTop) * 238} y1={10} x2={42 + (100 / shadTop) * 238} y2={184} stroke={ink} strokeWidth="1.4" />
         </svg>
       </div>
       {/* ===== 2. SAV COLUMN CHART ===== */}
@@ -185,7 +191,7 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
       {/* ===== 3. VIMSHOPAK BAR CHART ===== */}
       <div className={boxCls}>
         <div className={titleCls}>{L('ବିଂଶୋପକ ବଳ ଗ୍ରାଫ୍ — ସଂଯୁକ୍ତ ଶକ୍ତି', 'विंशोपक बल ग्राफ — संयुक्त शक्ति', 'Vimsopaka Graph — Composite Strength')}</div>
-        <div className={subCls}>{L('୨୦ ବିନ୍ଦୁ ମଧ୍ୟରୁ • ଉଚ୍ଚତମ ପ୍ରଥମ', '२० में से अंक • उच्चतम प्रथम', 'Out of 20 rupas • sorted highest first')}</div>
+        <div className={subCls}>{L('୨୦ ବିନ୍ଦୁ ମଧ୍ୟରୁ • ଉଚ୍ଚତମ ପ୍ରଥମ', '२० में से अंक • उच्चतम प्रथम', 'Out of 20 points • highest first')}</div>
         <svg viewBox="0 0 340 190" className="w-full h-auto">
           {[0, 5, 10, 15, 20].map((g) => {
             const x = 42 + (g / 20) * 238;
@@ -251,6 +257,9 @@ export const KundaliChartsView: React.FC<Props> = ({ chartData, printMode = fals
         </svg>
       </div>
 
+      </>)}
+
+      {showDays && (<>
       {/* ===== 5. THE DAYS OF EACH MONTH ===== */}
       <div className={boxCls}>
         <div className={titleCls}>{L('ପ୍ରତି ମାସର ଦିନ', 'हर महीने के दिन', 'The days of each month')}</div>

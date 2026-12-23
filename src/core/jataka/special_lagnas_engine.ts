@@ -194,7 +194,7 @@ export function calculateSpecialLagnas(
     degreeInSign: Number((ghatiLagnaLong % 30).toFixed(2)),
     house: ghatiHouse,
     signLord: SIGN_LORDS[ghatiSign],
-    significance: { en: "By tradition office and honour is read from this point.", hi: "परंपरा में इस बिंदु से पद और मान का विचार होता है।", or: "ପରମ୍ପରାରେ ଏହି ବିନ୍ଦୁରୁ ପଦ ଓ ମାନର ବିଚାର ହୁଏ।" },
+    significance: { en: "By tradition office and honour are read from this point.", hi: "परंपरा में इस बिंदु से पद और मान का विचार होता है।", or: "ପରମ୍ପରାରେ ଏହି ବିନ୍ଦୁରୁ ପଦ ଓ ମାନର ବିଚାର ହୁଏ।" },
     prediction: placeWords(ghatiSign, ghatiHouse)
   };
 

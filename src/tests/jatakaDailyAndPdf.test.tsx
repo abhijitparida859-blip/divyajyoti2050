@@ -89,8 +89,8 @@ describe('Jataka Daily Rashifala, Tajika Year & 3-Edition PDF Audit', () => {
     expect(roadmap.length).toBeGreaterThanOrEqual(9);
     roadmap.forEach(ph => {
       expect(ph.ageEnd).toBeGreaterThanOrEqual(ph.ageStart);
-      expect(/[\u0900-\u0963\u0966-\u097F]/.test(ph.whatHappens.or)).toBe(false);
-      expect(/[\u0B00-\u0B7F]/.test(ph.whatHappens.hi)).toBe(false);
+      expect(/[\u0900-\u0963\u0966-\u097F]/.test(ph.matters.or)).toBe(false);
+      expect(/[\u0B00-\u0B7F]/.test(ph.matters.hi)).toBe(false);
     });
   });
 

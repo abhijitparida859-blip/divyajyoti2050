@@ -1,18 +1,20 @@
 import React from 'react';
 import { useI18n } from '../../localization/i18n';
 import { AdvancedMilanResult } from '../../types/milan';
+import { gunText, gunVaries } from '../../core/milan/gunText';
 
 interface Props {
   result: AdvancedMilanResult;
   printMode?: boolean;
-  compactPrint?: boolean;
 }
 
 const KOOTA_COLORS = ['#f59e0b', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#8b5cf6', '#3b82f6', '#10b981'];
 
 /** Milan Graphs — pure SVG, renders identically on screen and in the print book. */
-export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, compactPrint = false }) => {
-  const { language, formatNumber, tVerdict } = useI18n();
+export const MilanChartsView: React.FC<Props> = ({ result, printMode = false }) => {
+  const { language, formatNumber } = useI18n();
+  const gun = formatNumber(gunText(result));
+  const varies = gunVaries(result);
 
   const ink = printMode ? '#78350f' : 'rgb(var(--dj-text))';
   const axis = printMode ? '#78716c' : 'rgb(var(--dj-muted))';
@@ -78,77 +80,6 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
     return s === 'auspicious' ? 'Auspicious' : s === 'good' ? 'Good' : s === 'mixed' ? 'Mixed' : 'Dosha';
   };
 
-  if (compactPrint) {
-    return (
-      <div className="milan-charts-print-grid">
-        {/* ROW 1: Radar + Donut */}
-        <div className="milan-charts-row">
-          <div className="milan-chart-card">
-            <div className="flex items-center justify-between mb-0.5 pb-1 leading-normal">
-              <span className="text-[10px] font-black text-rose-950">
-                {language === 'or' ? '୩୬ ଗୁଣ ବିତରଣ ଡୋନଟ' : language === 'hi' ? '३६ गुण वितरण डोनट' : 'Ashtakoot 36-Guna Donut'}
-              </span>
-              <span className="text-[8.5px] font-bold text-rose-800">
-                {formatNumber(result.totalScore)} / {formatNumber(36)}
-              </span>
-            </div>
-            <svg viewBox="0 0 260 210" className="w-full max-h-[150px]">
-              <circle cx={donut.cx} cy={donut.cy} r={59} fill="none" stroke="#f1f5f9" strokeWidth="30" />
-              {donut.segs.map(s => (
-                <path key={s.k.key} d={s.d} fill={s.col} fillOpacity="0.92" stroke="#ffffff" strokeWidth="1.6" />
-              ))}
-              <text x={donut.cx} y={donut.cy - 4} fontSize="26" fill="#7c1d18" fontWeight="900" textAnchor="middle">{formatNumber(result.totalScore)}</text>
-              <text x={donut.cx} y={donut.cy + 15} fontSize="9" fill="#57534e" fontWeight="700" textAnchor="middle">/ {formatNumber(36)} • {formatNumber(result.percentage)}%</text>
-            </svg>
-          </div>
-        </div>
-
-        {/* ROW 2: Koota Strength Bars + Compatibility Gauge */}
-        <div className="milan-charts-row">
-          <div className="milan-chart-card">
-            <div className="flex items-center justify-between mb-0.5 pb-1 leading-normal">
-              <span className="text-[10px] font-black text-amber-950">
-                {language === 'or' ? 'କୂଟ ଗ୍ରାଫ' : language === 'hi' ? 'कूट ग्राफ' : 'Koota Strength Bars'}
-              </span>
-              <span className="text-[8.5px] font-bold text-amber-800">
-                {language === 'or' ? 'ଅଧିକୃତ ପଏଣ୍ଟ' : language === 'hi' ? 'प्राप्त अंक' : 'Obtained Points'}
-              </span>
-            </div>
-            <svg viewBox="0 0 340 220" className="w-full max-h-[150px]">
-              {kootaBars.map((k, i) => {
-                const y = 6 + i * 26;
-                const w = k.pct <= 0 ? 0 : Math.max(4, (k.pct / 100) * 206);
-                const isZeroOrSmall = w < 36;
-                return (
-                  <g key={k.key}>
-                    <text x={58} y={y + 12} fontSize="9" fill="#1c1917" fontWeight="800" textAnchor="end">
-                      {shortKootaName(k)}
-                    </text>
-                    <rect x={64} y={y} width={206} height={17} fill="#f8fafc" stroke="#e2e8f0" rx="3.5" />
-                    {w > 0 && <rect x={64} y={y} width={w} height={17} fill={k.col} opacity="0.93" rx="3.5" />}
-                    <text
-                      x={isZeroOrSmall ? 64 + w + 5 : 70}
-                      y={y + 12}
-                      fontSize="8.5"
-                      fill={isZeroOrSmall ? '#1c1917' : '#ffffff'}
-                      fontWeight="800"
-                    >
-                      {formatNumber(k.points)}/{formatNumber(k.maxPoints)}
-                    </text>
-                    <text x={335} y={y + 12} fontSize="8.3" fill={statusCol(k.status)} fontWeight="800" textAnchor="end">
-                      {statusText(k.status)}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className={printMode ? 'book-charts-grid' : 'grid grid-cols-1 xl:grid-cols-2 gap-4'}>
 
@@ -156,7 +87,7 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
       {/* ===== 2. 36-GUNA DONUT ===== */}
       <div className={boxCls}>
         <div className={titleCls}>{language === 'or' ? 'ଅଷ୍ଟକୂଟ ଡୋନଟ' : language === 'hi' ? 'अष्टकूट डोनट' : 'Ashtakoot Donut'}</div>
-        <div className={subCls}>{language === 'or' ? 'ମୋଟ ୩୬ ଗୁଣର ବିତରଣ' : language === 'hi' ? 'कुल 36 गुण का वितरण' : `Distribution of ${formatNumber(result.totalScore)}/${formatNumber(36)} Guna`}</div>
+        <div className={subCls}>{language === 'or' ? 'ମୋଟ ୩୬ ଗୁଣର ବିତରଣ' : language === 'hi' ? 'कुल 36 गुण का वितरण' : `Distribution of ${gun}/${formatNumber(36)} Guna`}</div>
         <svg viewBox="0 0 260 210" className="w-full h-auto">
           <circle cx={donut.cx} cy={donut.cy} r={59} fill="none" stroke={printMode ? '#f3e8d2' : 'rgb(var(--dj-line))'} strokeWidth="30" />
           {donut.segs.map(s => (
@@ -164,8 +95,8 @@ export const MilanChartsView: React.FC<Props> = ({ result, printMode = false, co
               <title>{`${pick(s.k.name)}: ${s.k.points}/${s.k.maxPoints}`}</title>
             </path>
           ))}
-          <text x={donut.cx} y={donut.cy - 2} fontSize="26" fill={gold} fontWeight="900" textAnchor="middle">{formatNumber(result.totalScore)}</text>
-          <text x={donut.cx} y={donut.cy + 14} fontSize="11" fill={axis} textAnchor="middle">/ {formatNumber(36)} • {formatNumber(result.percentage)}%</text>
+          <text x={donut.cx} y={donut.cy - 2} fontSize={varies ? 18 : 26} fill={gold} fontWeight="900" textAnchor="middle">{gun}</text>
+          <text x={donut.cx} y={donut.cy + 14} fontSize="11" fill={axis} textAnchor="middle">/ {formatNumber(36)}{varies ? '' : ` • ${formatNumber(result.percentage)}%`}</text>
         </svg>
         <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
           {result.kootas.map((k, i) => (

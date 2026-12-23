@@ -68,7 +68,7 @@ export const NAKSHATRA_NAMES_TRILINGUAL: { en: string; hi: string; or: string }[
 export const DIGNITY_NAMES_TRILINGUAL: Record<string, { en: string; hi: string; or: string }> = {
   Exalted:      { en: 'exalted',      hi: 'उच्च',     or: 'ଉଚ୍ଚ' },
   Moolatrikona: { en: 'moolatrikona', hi: 'मूलत्रिकोण', or: 'ମୂଳତ୍ରିକୋଣ' },
-  Own:          { en: 'own-sign',     hi: 'स्वगृही',   or: 'ସ୍ୱକ୍ଷେତ୍ରୀ' },
+  Own:          { en: 'own sign',     hi: 'स्वगृही',   or: 'ସ୍ୱକ୍ଷେତ୍ରୀ' },
   Friendly:     { en: 'friendly',     hi: 'मित्रगृही',  or: 'ମିତ୍ରକ୍ଷେତ୍ରୀ' },
   Neutral:      { en: 'neutral',      hi: 'समगृही',   or: 'ସମକ୍ଷେତ୍ରୀ' },
   Enemy:        { en: 'inimical',     hi: 'शत्रुगृही',  or: 'ଶତ୍ରୁକ୍ଷେତ୍ରୀ' },

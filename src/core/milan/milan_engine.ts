@@ -185,7 +185,7 @@ const NAK_RAJJU_IDX = [
 const RAJJU_NAMES: I18nText[] = [
   L('Pada (Foot)', 'पाद (पैर)', 'ପାଦ'),
   L('Kati / Uru (Waist/Thigh)', 'कटि / ऊरु (कमर)', 'କଟି / ଊରୁ'),
-  L('Nabhi (Navel)', 'नाभि (नाभि)', 'ନାଭି'),
+  L('Nabhi (Navel)', 'नाभि', 'ନାଭି'),
   L('Kantha (Neck)', 'कण्ठ (गला)', 'କଣ୍ଠ (ବେକ)'),
   L('Sirsha (Head)', 'शीर्ष (सिर)', 'ଶୀର୍ଷ (ମସ୍ତକ)'),
 ];
@@ -405,7 +405,7 @@ function taraText(dayNak: number, moons: BirthMoon[] | undefined, tara: number):
 
 /** The couple's good wedding days written out (the days themselves: coupleWeddingDays.ts). */
 function weddingDayRows(moon: CoupleMoon, place: WeddingPlace): VivahaMuhurtaDate[] {
-  return coupleWeddingDays(moon, place).map((d) => {
+  return coupleWeddingDays(moon, place, 10).map((d) => {
     const { year, month, day } = d.day;
     const shukla = d.tithi <= 15;
     const t = (d.tithi - 1) % 15;
@@ -518,8 +518,8 @@ export function calculateAdvancedMilan(
     maxPoints: 1,
     status: varnaPts ? 'auspicious' : 'mixed',
     headline: varnaPts
-      ? L('Ego & spiritual status harmonious', 'अहंकार एवं आध्यात्मिक सामंजस्य', 'ଅହଂ ଓ ଆଧ୍ୟାତ୍ମିକ ସାମଞ୍ଜସ୍ୟ')
-      : L('Moderate ego balance needed', 'मध्यम अहंकार संतुलन आवश्यक', 'ମଧ୍ୟମ ଅହଂ ସନ୍ତୁଳନ ଆବଶ୍ୟକ'),
+      ? L('The Varna of the groom is the same or higher: the point is given', 'वर का वर्ण समान या ऊपर: अंक मिला', 'ବରଙ୍କ ବର୍ଣ୍ଣ ସମାନ ବା ଉପରେ: ଅଙ୍କ ମିଳିଲା')
+      : L('The Varna of the bride is higher: no point', 'वधू का वर्ण ऊपर: अंक नहीं मिला', 'ବଧୂଙ୍କ ବର୍ଣ୍ଣ ଉପରେ: ଅଙ୍କ ମିଳିଲା ନାହିଁ'),
     detail: L(
       `Groom: ${VARNA_NAMES[gVarna].en} • Bride: ${VARNA_NAMES[bVarna].en}`,
       `वर: ${VARNA_NAMES[gVarna].hi} • वधू: ${VARNA_NAMES[bVarna].hi}`,
@@ -538,10 +538,10 @@ export function calculateAdvancedMilan(
     maxPoints: 2,
     status: vashyaPts === 2 ? 'auspicious' : vashyaPts >= 1 ? 'good' : vashyaPts > 0 ? 'mixed' : 'dosha',
     headline: vashyaPts === 2
-      ? L('Strong mutual attraction & devotion', 'प्रबल आकर्षण एवं पारस्परिक सम्मान', 'ପ୍ରବଳ ଆକର୍ଷଣ ଓ ସମ୍ମାନ')
+      ? L('Both are of the same Vashya group: full points', 'दोनों एक ही वश्य वर्ग के: पूरे अंक', 'ଦୁହେଁ ସମାନ ବଶ୍ୟ ବର୍ଗର: ପୂରା ଅଙ୍କ')
       : vashyaPts >= 1
-      ? L('Balanced mutual influence', 'संतुलित पारस्परिक प्रभाव', 'ସନ୍ତୁଳିତ ପାରସ୍ପରିକ ପ୍ରଭାବ')
-      : L('Vashya friction — cultivate conscious empathy', 'वश्य वैषम्य — संवाद एवं संयम रखें', 'ବଶ୍ୟ ଭିନ୍ନତା — ଧୈର୍ଯ୍ୟ ଓ ସମ୍ମାନ ରଖନ୍ତୁ'),
+      ? L('Two Vashya groups that suit in part', 'दो अलग वश्य वर्ग, मेल आंशिक', 'ଦୁଇ ଭିନ୍ନ ବଶ୍ୟ ବର୍ଗ, ମେଳ ଆଂଶିକ')
+      : L('Two Vashya groups that hardly suit', 'दो अलग वश्य वर्ग, मेल बहुत कम', 'ଦୁଇ ଭିନ୍ନ ବଶ୍ୟ ବର୍ଗ, ମେଳ ବହୁତ କମ୍'),
     detail: L(
       `Groom: ${VASHYA_NAMES[gVashya].en} • Bride: ${VASHYA_NAMES[bVashya].en}`,
       `वर: ${VASHYA_NAMES[gVashya].hi} • वधू: ${VASHYA_NAMES[bVashya].hi}`,
@@ -589,19 +589,21 @@ export function calculateAdvancedMilan(
     maxPoints: 4,
     status: yoniPts === 4 ? 'auspicious' : yoniPts >= 2 ? 'good' : yoniPts === 1 ? 'mixed' : 'dosha',
     headline: yoniPts === 4
-      ? L('Identical Yoni — deep instinctive harmony', 'समान योनि — प्रगाढ़ सहज सामंजस्य', 'ସମାନ ଯୋନି — ଗଭୀର ସାମଞ୍ଜସ୍ୟ')
-      : yoniPts >= 2
-      ? L('Compatible Yoni temperament', 'सुसंगत योनि स्वभाव', 'ସୁସଙ୍ଗତ ଯୋନି ସ୍ୱଭାବ')
+      ? L('Both have the same Yoni: full points', 'दोनों की योनि समान: पूरे अंक', 'ଦୁହିଁଙ୍କ ଯୋନି ସମାନ: ପୂରା ଅଙ୍କ')
+      : yoniPts === 3
+      ? L('The two Yonis are friends', 'दोनों की योनि मित्र', 'ଦୁହିଁଙ୍କ ଯୋନି ମିତ୍ର')
+      : yoniPts === 2
+      ? L('The two Yonis are neutral to each other', 'दोनों की योनि आपस में सम', 'ଦୁହିଁଙ୍କ ଯୋନି ପରସ୍ପର ସମ')
       : yoniPts === 1
-      ? L('Mild Yoni reserve — patience helps', 'सामान्य योनि दूरी — धैर्य रखें', 'ସାଧାରଣ ଯୋନି ଦୂରତା — ଧୈର୍ଯ୍ୟ ରଖନ୍ତୁ')
-      : L('Yoni Vaira (sworn enmity) — temperament care needed', 'योनि वैर — सहज संवेदनशीलता रखें', 'ଯୋନି ବୈର — ସ୍ୱାଭାବିକ ସାବଧାନତା'),
+      ? L('The two Yonis are not friends', 'दोनों की योनि मित्र नहीं', 'ଦୁହିଁଙ୍କ ଯୋନି ମିତ୍ର ନୁହେଁ')
+      : L('Yoni Vaira: the two Yonis are enemies', 'योनि वैर: दोनों की योनि शत्रु', 'ଯୋନି ବୈର: ଦୁହିଁଙ୍କ ଯୋନି ଶତ୍ରୁ'),
     detail: L(
       `Groom: ${YONI_NAMES[gY].en} • Bride: ${YONI_NAMES[bY].en}`,
       `वर: ${YONI_NAMES[gY].hi} • वधू: ${YONI_NAMES[bY].hi}`,
       `ବର: ${YONI_NAMES[gY].or} • ବଧୂ: ${YONI_NAMES[bY].or}`
     ),
     remedy: yoniPts === 0
-      ? L('Worship Ishta-devata together & avoid ego clashes on intimacy', 'इष्टदेव पूजा एवं साझे जीवन में अहंकार से बचें', 'ଇଷ୍ଟଦେବ ପୂଜା ଓ ଅହଂକାର ପରିତ୍ୟାଗ କରନ୍ତୁ')
+      ? L('By tradition: worship of the Ishta Devata together', 'परंपरा में: साथ मिलकर इष्ट देव की पूजा', 'ପରମ୍ପରାରେ: ମିଳିମିଶି ଇଷ୍ଟଦେବଙ୍କ ପୂଜା')
       : undefined,
   });
 
@@ -616,18 +618,20 @@ export function calculateAdvancedMilan(
     points: maitriPts,
     maxPoints: 5,
     status: maitriPts >= 4 ? 'auspicious' : maitriPts >= 3 ? 'good' : maitriPts > 0 ? 'mixed' : 'dosha',
-    headline: maitriPts >= 4
-      ? L('Mental wavelength & mutual trust', 'मानसिक तरंग एवं पारस्परिक विश्वास', 'ମାନସିକ ତରଙ୍ଗ ଓ ପାରସ୍ପରିକ ବିଶ୍ୱାସ')
+    headline: gLord === bLord
+      ? L('Both Moon signs have the same lord', 'दोनों की चंद्र राशि का स्वामी एक ही', 'ଦୁହିଁଙ୍କ ଚନ୍ଦ୍ର ରାଶିର ସ୍ୱାମୀ ଜଣେ')
+      : maitriPts >= 4
+      ? L('The lords of the two Moon signs are friends', 'दोनों की चंद्र राशि के स्वामी मित्र', 'ଦୁହିଁଙ୍କ ଚନ୍ଦ୍ର ରାଶିର ସ୍ୱାମୀ ମିତ୍ର')
       : maitriPts >= 3
-      ? L('Neutral — workable mental sync', 'तटस्थ — संतुलित मानसिक समन्वय', 'ତଟସ୍ଥ — ସନ୍ତୁଳିତ ମାନସିକ ସାମଞ୍ଜସ୍ୟ')
-      : L('Sign lords mismatch — nurture open communication', 'राशि स्वामी भिन्न — खुला संवाद बढ़ाएं', 'ରାଶି ସ୍ୱାମୀ ଭିନ୍ନ — ଖୋଲା ସମ୍ପର୍କ ବଢ଼ାନ୍ତୁ'),
+      ? L('The lords of the two Moon signs are neutral to each other', 'दोनों की चंद्र राशि के स्वामी आपस में सम', 'ଦୁହିଁଙ୍କ ଚନ୍ଦ୍ର ରାଶିର ସ୍ୱାମୀ ପରସ୍ପର ସମ')
+      : L('The lords of the two Moon signs do not suit', 'दोनों की चंद्र राशि के स्वामियों का मेल शुभ नहीं', 'ଦୁହିଁଙ୍କ ଚନ୍ଦ୍ର ରାଶିର ସ୍ୱାମୀଙ୍କ ମେଳ ଶୁଭ ନୁହେଁ'),
     detail: L(
       `Groom lord: ${gLordLbl.en} • Bride lord: ${bLordLbl.en} • ${maitri.relLabel.en}`,
       `वर स्वामी: ${gLordLbl.hi} • वधू स्वामी: ${bLordLbl.hi} • ${maitri.relLabel.hi}`,
       `ବର ସ୍ୱାମୀ: ${gLordLbl.or} • ବଧୂ ସ୍ୱାମୀ: ${bLordLbl.or} • ${maitri.relLabel.or}`
     ),
     remedy: maitriPts <= 1
-      ? L('Chant both Rashi lords mantras; exchange white sweets on Fridays', 'दोनों राशि स्वामियों के मंत्र जपें; शुक्रवार को मिष्ठान्न भेंट', 'ଉଭୟ ରାଶି ସ୍ୱାମୀଙ୍କ ମନ୍ତ୍ର ଜପ; ଶୁକ୍ରବାର ଶୁଭ ଦାନ')
+      ? L('By tradition: the mantra of both lords', 'परंपरा में: दोनों राशि स्वामियों का मंत्र जप', 'ପରମ୍ପରାରେ: ଦୁଇ ରାଶି ସ୍ୱାମୀଙ୍କ ମନ୍ତ୍ର ଜପ')
       : undefined,
   });
 
@@ -650,8 +654,8 @@ export function calculateAdvancedMilan(
     maxPoints: 6,
     status: ganaPts >= 5 ? 'auspicious' : ganaCancelledByMaitri ? 'mixed' : 'dosha',
     headline: ganaPts >= 5
-      ? L('Temperament & psychological compatibility', 'स्वभाव एवं मनोवैज्ञानिक सामंजस्य', 'ସ୍ୱଭାବ ଓ ମନୋବୈଜ୍ଞାନିକ ସାମଞ୍ଜସ୍ୟ')
-      : L('Gana Dosha — temperament contrast', 'गण दोष — स्वभाव में भिन्नता', 'ଗଣ ଦୋଷ — ସ୍ୱଭାବ ଭିନ୍ନତା'),
+      ? L('The Gana of the two suit each other', 'दोनों के गण का मेल शुभ', 'ଦୁହିଁଙ୍କ ଗଣର ମେଳ ଶୁଭ')
+      : L('Gana Dosha: the Gana of the two do not suit', 'गण दोष: दोनों के गण का मेल शुभ नहीं', 'ଗଣ ଦୋଷ: ଦୁହିଁଙ୍କ ଗଣର ମେଳ ଶୁଭ ନୁହେଁ'),
     detail: L(
       `Groom: ${GANA_NAMES[gGana].en} • Bride: ${GANA_NAMES[bGana].en}${ganaCancelledByMaitri ? ' • mitigated by Rashi lord maitri' : ''}`,
       `वर: ${GANA_NAMES[gGana].hi} • वधू: ${GANA_NAMES[bGana].hi}${ganaCancelledByMaitri ? ' • ग्रह मैत्री से परिहार' : ''}`,
@@ -779,21 +783,21 @@ export function calculateAdvancedMilan(
           `ସମାନ ${RAJJU_NAMES[gRajju].or} ରଜ୍ଜୁ — ଶାସ୍ତ୍ରୀୟ ସାବଧାନତା; ରଜ୍ଜୁ ଶାନ୍ତି ପୂଜା କରାନ୍ତୁ।`
         )
     : L(
-        `Distinct Rajju (${RAJJU_NAMES[gRajju].en} vs ${RAJJU_NAMES[bRajju].en}) — completely auspicious.`,
-        `भिन्न रज्जु (${RAJJU_NAMES[gRajju].hi} एवं ${RAJJU_NAMES[bRajju].hi}) — पूर्णतः शुभ।`,
-        `ଭିନ୍ନ ରଜ୍ଜୁ (${RAJJU_NAMES[gRajju].or} ଓ ${RAJJU_NAMES[bRajju].or}) — ସମ୍ପୂର୍ଣ୍ଣ ଶୁଭ।`
+        `Different Rajju (${RAJJU_NAMES[gRajju].en} vs ${RAJJU_NAMES[bRajju].en}): no Rajju dosha.`,
+        `भिन्न रज्जु (${RAJJU_NAMES[gRajju].hi} एवं ${RAJJU_NAMES[bRajju].hi}): रज्जु दोष नहीं।`,
+        `ଭିନ୍ନ ରଜ୍ଜୁ (${RAJJU_NAMES[gRajju].or} ଓ ${RAJJU_NAMES[bRajju].or}): ରଜ୍ଜୁ ଦୋଷ ନାହିଁ।`
       );
 
   const vedhaOnlyNote: I18nText = vedhaClash
     ? L(
-        'Saptashalaka Star Vedha pair present — mitigable via Nakshatra Shanti Homa.',
-        'सप्तशलाका नक्षत्र वेध युग्म स्थित — नक्षत्र शांति होम से निवारण।',
-        'ସପ୍ତଶଳାକା ନକ୍ଷତ୍ର ଭେଧ ଯୁଗ୍ମ ଅଛି — ନକ୍ଷତ୍ର ଶାନ୍ତି ହୋମରେ ପ୍ରଶମିତ ହୁଏ।'
+        'The two birth stars are a Vedha pair. By tradition a Nakshatra Shanti Homa is done for it.',
+        'दोनों के जन्म नक्षत्र वेध की जोड़ी हैं। परंपरा में इसके लिए नक्षत्र शांति होम कराते हैं।',
+        'ଦୁହିଁଙ୍କ ଜନ୍ମ ନକ୍ଷତ୍ର ବେଧ ଯୋଡ଼ି। ପରମ୍ପରାରେ ଏଥିପାଇଁ ନକ୍ଷତ୍ର ଶାନ୍ତି ହୋମ କରାଯାଏ।'
       )
     : L(
-        'Zero Saptashalaka Star Vedha — unobstructed star harmony.',
-        'सप्तशलाका नक्षत्र वेध मुक्त — निर्बाध शुभ तालमेल।',
-        'ସପ୍ତଶଳାକା ନକ୍ଷତ୍ର ଭେଧ ମୁକ୍ତ — ନିର୍ବାଧ ଶୁଭ ସାମଞ୍ଜସ୍ୟ।'
+        'The two birth stars are no Vedha pair: no Vedha dosha.',
+        'दोनों के जन्म नक्षत्र वेध की जोड़ी नहीं: वेध दोष नहीं।',
+        'ଦୁହିଁଙ୍କ ଜନ୍ମ ନକ୍ଷତ୍ର ବେଧ ଯୋଡ଼ି ନୁହେଁ: ବେଧ ଦୋଷ ନାହିଁ।'
       );
 
   const rajjuVedha = {
@@ -808,21 +812,21 @@ export function calculateAdvancedMilan(
         ? rajjuOnlyNote.en
         : vedhaClash
         ? vedhaOnlyNote.en
-        : 'Distinct Rajju & zero Star Vedha — auspicious.',
+        : 'The Rajju are different and the birth stars are no Vedha pair: neither dosha is there.',
       rajjuClash && vedhaClash
         ? `${rajjuOnlyNote.hi} साथ ही: ${vedhaOnlyNote.hi}`
         : rajjuClash
         ? rajjuOnlyNote.hi
         : vedhaClash
         ? vedhaOnlyNote.hi
-        : 'भिन्न रज्जु एवं वेध मुक्त — उत्तम स्थिति।',
+        : 'रज्जु अलग हैं और नक्षत्र वेध की जोड़ी नहीं: दोनों दोष नहीं।',
       rajjuClash && vedhaClash
         ? `${rajjuOnlyNote.or} ପୁଣି: ${vedhaOnlyNote.or}`
         : rajjuClash
         ? rajjuOnlyNote.or
         : vedhaClash
         ? vedhaOnlyNote.or
-        : 'ଭିନ୍ନ ରଜ୍ଜୁ ଓ ଭେଧ ମୁକ୍ତ — ଅତ୍ୟନ୍ତ ଶୁଭ।'
+        : 'ରଜ୍ଜୁ ଭିନ୍ନ ଓ ନକ୍ଷତ୍ର ବେଧ ଯୋଡ଼ି ନୁହେଁ: ଦୁଇଟିଯାକ ଦୋଷ ନାହିଁ।'
     ),
   };
 
@@ -883,7 +887,7 @@ export function calculateAdvancedMilan(
     valueText: String(distFromBrideInclusive),
     note: mahendraAus
       ? L(`Groom is ${distOrdEn} from Bride — Mahendra present (good).`, `वधू से वर का नक्षत्र ${distFromBrideInclusive}वाँ है — महेन्द्र योग शुभ।`, `ବଧୂଠାରୁ ବର ନକ୍ଷତ୍ର ${distFromBrideInclusive}ତମ — ମହେନ୍ଦ୍ର ଯୋଗ ଶୁଭ।`)
-      : L(`Count is ${distOrdEn} (non-Mahendra; auxiliary factor only).`, `नक्षत्र गणना ${distFromBrideInclusive} है (गौण विचार)।`, `ନକ୍ଷତ୍ର ଗଣନା ${distFromBrideInclusive} (ସହାୟକ ବିଚାର)।`),
+      : L(`Count is ${distOrdEn} (no Mahendra; a minor point).`, `नक्षत्र गणना ${distFromBrideInclusive}: महेन्द्र योग नहीं (छोटी बात)।`, `ନକ୍ଷତ୍ର ଗଣନା ${distFromBrideInclusive}: ମହେନ୍ଦ୍ର ଯୋଗ ନାହିଁ (ଛୋଟ କଥା)।`),
   };
 
   const streeAus = distFromBrideInclusive >= 9;
@@ -891,8 +895,8 @@ export function calculateAdvancedMilan(
     auspicious: streeAus,
     valueText: String(distFromBrideInclusive),
     note: streeAus
-      ? L(`Distance ${distFromBrideInclusive} stars (>= 9) — Stree Deergha auspicious.`, `दूरी ${distFromBrideInclusive} नक्षत्र (>= 9) — स्त्री दीर्घ शुभ।`, `ଦୂରତା ${distFromBrideInclusive} ନକ୍ଷତ୍ର (>= ୯) — ସ୍ତ୍ରୀ ଦୀର୍ଘ ଶୁଭ।`)
-      : L(`Distance ${distFromBrideInclusive} stars (< 9) — Stree Deergha absent.`, `दूरी ${distFromBrideInclusive} नक्षत्र (< 9) — स्त्री दीर्घ न्यून।`, `ଦୂରତା ${distFromBrideInclusive} ନକ୍ଷତ୍ର (< ୯) — ସ୍ତ୍ରୀ ଦୀର୍ଘ ନ୍ୟୁନ।`),
+      ? L(`Distance ${distFromBrideInclusive} stars, 9 or more: Stree Deergha is there.`, `दूरी ${distFromBrideInclusive} नक्षत्र, ९ या अधिक: स्त्री दीर्घ है।`, `ଦୂରତା ${distFromBrideInclusive} ନକ୍ଷତ୍ର, ୯ ବା ଅଧିକ: ସ୍ତ୍ରୀ ଦୀର୍ଘ ଅଛି।`)
+      : L(`Distance ${distFromBrideInclusive} stars, fewer than 9: no Stree Deergha.`, `दूरी ${distFromBrideInclusive} नक्षत्र, ९ से कम: स्त्री दीर्घ नहीं।`, `ଦୂରତା ${distFromBrideInclusive} ନକ୍ଷତ୍ର, ୯ରୁ କମ୍: ସ୍ତ୍ରୀ ଦୀର୍ଘ ନାହିଁ।`),
   };
 
   const taraTiming = {
@@ -917,10 +921,19 @@ export function calculateAdvancedMilan(
 
   // Classical Muhurta Chintamani synastry counter-balance: Shani/Rahu/Ketu in 1/2/4/7/8/12 of the other partner
   const kujaHouses = [1, 2, 4, 7, 8, 12];
-  const hasMaleficBalance = (chart: BirthChartData) =>
-    kujaHouses.includes(chart.planets.Shani.house) ||
-    kujaHouses.includes(chart.planets.Rahu.house) ||
-    kujaHouses.includes(chart.planets.Ketu.house);
+  const balancers = (chart: BirthChartData) => (['Shani', 'Rahu', 'Ketu'] as const).filter((p) => kujaHouses.includes(chart.planets[p].house));
+  const hasMaleficBalance = (chart: BirthChartData) => balancers(chart).length > 0;
+  /** "Shani 7, Rahu 12": the planets that balance it, with their houses. */
+  const balanceText = (chart: BirthChartData, k: 'en' | 'hi' | 'or') => balancers(chart).map((p) => `${GRAHA_NAMES[p][k]} ${chart.planets[p].house}`).join(', ');
+  /** The rules that cancel Manglik in one's own chart, for each of the two who has it. */
+  const ownBhanga = (k: 'en' | 'hi' | 'or') =>
+    ([
+      [L('Groom', 'वर', 'ବର'), gMangal],
+      [L('Bride', 'वधू', 'ବଧୂ'), bMangal],
+    ] as const)
+      .filter(([, m]) => m.cancellationReasons.length > 0)
+      .map(([who, m]) => `${who[k]}: ${m.cancellationReasons.map((r) => r[k]).join(' ')}`)
+      .join(' ');
 
   const synastryMaleficCancel =
     (gEffMangal && !bEffMangal && hasMaleficBalance(bride)) ||
@@ -958,26 +971,25 @@ export function calculateAdvancedMilan(
       ? L('Neither is Manglik — no Mangal dosha.', 'दोनों मांगलिक नहीं हैं — मंगल दोष नहीं।', 'ଦୁହେଁ ମାଙ୍ଗଳିକ ନୁହଁନ୍ତି — ମଙ୍ଗଳ ଦୋଷ ନାହିଁ।')
       : gEffMangal && bEffMangal
       ? L(
-          `Both Manglik — Dosha cancels by mutual parity. Groom: ${gSev.en}, Bride: ${bSev.en}.`,
-          `दोनों मांगलिक — समानता से दोष परिहार। वर: ${gSev.hi}, वधू: ${bSev.hi}।`,
-          `ଉଭୟ ମାଙ୍ଗଳିକ — ସମାନତାରୁ ଦୋଷ ଖଣ୍ଡନ। ବର: ${gSev.or}, ବଧୂ: ${bSev.or}।`
+          `Both are Manglik: by tradition one balances the other. Groom: ${gSev.en}, Bride: ${bSev.en}.`,
+          `दोनों मांगलिक हैं: परंपरा में एक से दूसरे का दोष बराबर हो जाता है। वर: ${gSev.hi}, वधू: ${bSev.hi}।`,
+          `ଦୁହେଁ ମାଙ୍ଗଳିକ: ପରମ୍ପରାରେ ଜଣକର ଦୋଷ ଅନ୍ୟ ଜଣକରେ ସମାନ ହୋଇଯାଏ। ବର: ${gSev.or}, ବଧୂ: ${bSev.or}।`
         )
       : !gEffMangal && !bEffMangal
-      ? L(
-          `Kuja Dosha pacified by individual chart dignity/Guru aspect (Groom: ${gSev.en}, Bride: ${bSev.en}).`,
-          `स्वराशि/उच्च मंगल अथवा गुरु दृष्टि से मांगलिक दोष परिहार (वर: ${gSev.hi}, वधू: ${bSev.hi})।`,
-          `ସ୍ୱରାଶି/ଉଚ୍ଚ ମଙ୍ଗଳ ବା ଗୁରୁ ଦୃଷ୍ଟିରୁ ମାଙ୍ଗଳିକ ଦୋଷ ଭଙ୍ଗ (ବର: ${gSev.or}, ବଧୂ: ${bSev.or})।`
-        )
+      ? L(ownBhanga('en'), ownBhanga('hi'), ownBhanga('or'))
       : synastryMaleficCancel
-      ? L(
-          `Mitigated by partner's Saturn/Rahu placement in Kuja houses (Groom: ${gSev.en}, Bride: ${bSev.en}).`,
-          `सहभागी कुण्डली में शनि/राहु की समकक्ष स्थिति से मंगल दोष परिहार (वर: ${gSev.hi}, वधू: ${bSev.hi})।`,
-          `ସହଭାଗୀ କୁଣ୍ଡଳୀରେ ଶନି/ରାହୁଙ୍କ ସମକକ୍ଷ ସ୍ଥିତିରୁ ମଙ୍ଗଳ ଦୋଷ ପ୍ରଶମିତ (ବର: ${gSev.or}, ବଧୂ: ${bSev.or})।`
-        )
+      ? (() => {
+          const other = gEffMangal ? bride : groom;
+          return L(
+            `${gEffMangal ? 'The groom is Manglik' : 'The bride is Manglik'}; in the chart of the other, ${balanceText(other, 'en')} (house from the Lagna): by tradition this balances it.`,
+            `${gEffMangal ? 'वर मांगलिक हैं' : 'वधू मांगलिक हैं'}; दूसरे की कुंडली में ${balanceText(other, 'hi')} (लग्न से भाव): परंपरा में इससे दोष बराबर माना जाता है।`,
+            `${gEffMangal ? 'ବର ମାଙ୍ଗଳିକ' : 'ବଧୂ ମାଙ୍ଗଳିକ'}; ଅନ୍ୟ ଜଣକର କୁଣ୍ଡଳୀରେ ${balanceText(other, 'or')} (ଲଗ୍ନରୁ ଭାବ): ପରମ୍ପରାରେ ଏଥିରେ ଦୋଷ ସମାନ ମାନାଯାଏ।`
+          );
+        })()
       : L(
-          `Mismatch: Groom ${gEffMangal ? 'Manglik' : 'clear'} (${gSev.en}), Bride ${bEffMangal ? 'Manglik' : 'clear'} (${bSev.en}).`,
-          `असंतुलन: वर ${gEffMangal ? 'मांगलिक' : 'मुक्त'} (${gSev.hi}), वधू ${bEffMangal ? 'मांगलिक' : 'मुक्त'} (${bSev.hi})।`,
-          `ଅସମାନତା: ବର ${gEffMangal ? 'ମାଙ୍ଗଳିକ' : 'ମୁକ୍ତ'} (${gSev.or}), ବଧୂ ${bEffMangal ? 'ମାଙ୍ଗଳିକ' : 'ମୁକ୍ତ'} (${bSev.or})।`
+          `Only one of the two is Manglik: the ${gEffMangal ? 'groom' : 'bride'} (${gEffMangal ? gSev.en : bSev.en}).`,
+          `दोनों में से केवल एक मांगलिक: ${gEffMangal ? 'वर' : 'वधू'} (${gEffMangal ? gSev.hi : bSev.hi})।`,
+          `ଦୁହିଁଙ୍କ ମଧ୍ୟରୁ କେବଳ ଜଣେ ମାଙ୍ଗଳିକ: ${gEffMangal ? 'ବର' : 'ବଧୂ'} (${gEffMangal ? gSev.or : bSev.or})।`
         ),
     remedy: !mangalUnsure && mangalAnyRaw && !mangalCancelled
       ? L('Kumbha Vivaha, Tuesday Hanuman Chalisa, Mangal Shanti Puja', 'कुम्भ विवाह, मंगलवार हनुमान चालीसा, मंगल शांति पूजा', 'କୁମ୍ଭ ବିବାହ, ମଙ୍ଗଳବାର ହନୁମାନ ଚାଳିସା, ମଙ୍ଗଳ ଶାନ୍ତି ପୂଜା')
@@ -1035,7 +1047,7 @@ export function calculateAdvancedMilan(
   });
   doshaChecks.push({
     key: 'vedha',
-    label: L('Vedha Dosha', 'वेध दोष', 'ଭେଧ ଦୋଷ'),
+    label: L('Vedha Dosha', 'वेध दोष', 'ବେଧ ଦୋଷ'),
     active: vedhaClash,
     cancelled: false,
     note: vedhaOnlyNote,
@@ -1116,9 +1128,9 @@ export function calculateAdvancedMilan(
   }
   if (remedies.length === 0) {
     remedies.push(L(
-      'No major Dosha — proceed with an auspicious Vivaha Muhurta and mutual respect.',
-      'कोई प्रमुख दोष नहीं — शुभ विवाह मुहूर्त एवं पारस्परिक सम्मान से आगे बढ़ें।',
-      'କୌଣସି ପ୍ରମୁଖ ଦୋଷ ନାହିଁ — ଶୁଭ ବିବାହ ମୁହୂର୍ତ୍ତ ଓ ପାରସ୍ପରିକ ସମ୍ମାନରେ ଆଗେଇଯାଆନ୍ତୁ।'
+      'No dosha is left. Pick a good wedding day.',
+      'कोई दोष बाकी नहीं। विवाह के लिए शुभ दिन चुनें।',
+      'କୌଣସି ଦୋଷ ବାକି ନାହିଁ। ବିବାହ ପାଇଁ ଶୁଭ ଦିନ ବାଛନ୍ତୁ।'
     ));
   }
 
@@ -1146,7 +1158,7 @@ export function calculateAdvancedMilan(
       ritual: L(
         'Perform Swarna-Nadi Danam (gold snake/grain charity), Go-dana or Annadana to needy families, and recite Maha Mrityunjaya Mantra (11,000 japa) before Vivaha.',
         'विवाह पूर्व स्वर्ण-नाड़ी दान, अन्नदान/गोदान तथा ११,००० महामृत्युंजय मंत्र जप एवं शिव-पार्वती पूजन संपन्न कराएं।',
-        'ବିବାହ ପୂର୍ବରୁ ସ୍ୱର୍ଣ୍ଣ-ନାଡ଼ି ଦାନ, ଅନ୍ନଦାନ/ଗୋଦାନ ଏବଂ ୧୧,୦୦୦ ମହାମୃତ୍ୟୁଞ୍ଜୟ ମନ୍ତ୍ର ଜପ ଓ ଶିବ-ପାର୍ବତୀ ପୂଜନ କରାନ୍ତୁ.'
+        'ବିବାହ ପୂର୍ବରୁ ସ୍ୱର୍ଣ୍ଣ-ନାଡ଼ି ଦାନ, ଅନ୍ନଦାନ/ଗୋଦାନ ଏବଂ ୧୧,୦୦୦ ମହାମୃତ୍ୟୁଞ୍ଜୟ ମନ୍ତ୍ର ଜପ ଓ ଶିବ-ପାର୍ବତୀ ପୂଜନ କରାନ୍ତୁ।'
       ),
       timing: L('Before Wedding (Monday / Pradosh)', 'विवाह पूर्व (सोमवार / प्रदोष)', 'ବିବାହ ପୂର୍ବରୁ (ସୋମବାର / ପ୍ରଦୋଷ)'),
       shastraRef: L('Traditional remedy (paramparā), not from a named text', 'पारंपरिक उपाय (परंपरा), किसी ग्रंथ से नहीं', 'ପାରମ୍ପରିକ ଉପାୟ (ପରମ୍ପରା), କୌଣସି ଗ୍ରନ୍ଥରୁ ନୁହେଁ'),
@@ -1165,7 +1177,7 @@ export function calculateAdvancedMilan(
       ritual: L(
         'Perform Mangal Shanti Homa & Kumbha/Vishnu Vivaha (if High severity); recite Mangal Chandika Stotra & Hanuman Chalisa on Tuesdays and donate red lentils (Masoor).',
         'मंगल शांति होम एवं उच्च मांगलिक स्थिति में कुम्भ/विष्णु विवाह कराएं; मंगलवार को हनुमान चालीसा, मंगल चंडिका स्तोत्र व मसूर दान करें।',
-        'ମଙ୍ଗଳ ଶାନ୍ତି ହୋମ ଓ ଉଚ୍ଚ ମାଙ୍ଗଳିକରେ କୁମ୍ଭ/ବିଷ୍ଣୁ ବିବାହ କରାନ୍ତୁ; ମଙ୍ଗଳବାର ହନୁମାନ ଚାଳିସା, ମଙ୍ଗଳ ଚଣ୍ଡିକା ସ୍ତୋତ୍ର ଓ ମସୁର ଦାନ କରନ୍ତୁ.'
+        'ମଙ୍ଗଳ ଶାନ୍ତି ହୋମ ଓ ଉଚ୍ଚ ମାଙ୍ଗଳିକରେ କୁମ୍ଭ/ବିଷ୍ଣୁ ବିବାହ କରାନ୍ତୁ; ମଙ୍ଗଳବାର ହନୁମାନ ଚାଳିସା, ମଙ୍ଗଳ ଚଣ୍ଡିକା ସ୍ତୋତ୍ର ଓ ମସୁର ଦାନ କରନ୍ତୁ।'
       ),
       timing: L('Before Wedding & Every Tuesday', 'विवाह पूर्व एवं प्रत्येक मंगलवार', 'ବିବାହ ପୂର୍ବରୁ ଓ ପ୍ରତି ମଙ୍ଗଳବାର'),
       shastraRef: L('Traditional remedy (paramparā), not from a named text', 'पारंपरिक उपाय (परंपरा), किसी ग्रंथ से नहीं', 'ପାରମ୍ପରିକ ଉପାୟ (ପରମ୍ପରା), କୌଣସି ଗ୍ରନ୍ଥରୁ ନୁହେଁ'),
@@ -1184,7 +1196,7 @@ export function calculateAdvancedMilan(
       ritual: L(
         `Chant Vishnu Sahasranama together and recite both Moon lords' Beej Mantras: ${PLANET_BEEJ[gLord].en} & ${PLANET_BEEJ[bLord].en}.`,
         `संयुक्त विष्णु सहस्रनाम पाठ तथा दोनों राशि स्वामियों के बीज मंत्र जपें: ${PLANET_BEEJ[gLord].hi} एवं ${PLANET_BEEJ[bLord].hi}।`,
-        `ଯୌଥ ବିଷ୍ଣୁ ସହସ୍ରନାମ ପାଠ ସହ ଉଭୟ ରାଶି ସ୍ୱାମୀଙ୍କ ବୀଜ ମନ୍ତ୍ର ଜପନ୍ତୁ: ${PLANET_BEEJ[gLord].or} ଏବଂ ${PLANET_BEEJ[bLord].or}.`
+        `ଯୌଥ ବିଷ୍ଣୁ ସହସ୍ରନାମ ପାଠ ସହ ଉଭୟ ରାଶି ସ୍ୱାମୀଙ୍କ ବୀଜ ମନ୍ତ୍ର ଜପନ୍ତୁ: ${PLANET_BEEJ[gLord].or} ଏବଂ ${PLANET_BEEJ[bLord].or}।`
       ),
       timing: L('Thursdays & Shukla Ekadashi', 'गुरुवार एवं शुक्ल एकादशी', 'ଗୁରୁବାର ଓ ଶୁକ୍ଳ ଏକାଦଶୀ'),
       shastraRef: L('Traditional remedy (paramparā), not from a named text', 'पारंपरिक उपाय (परंपरा), किसी ग्रंथ से नहीं', 'ପାରମ୍ପରିକ ଉପାୟ (ପରମ୍ପରା), କୌଣସି ଗ୍ରନ୍ଥରୁ ନୁହେଁ'),
@@ -1195,22 +1207,29 @@ export function calculateAdvancedMilan(
       ),
     });
   }
-  if ((rajjuClash && !isUnsteady('rajju')) || (vedhaClash && !isUnsteady('vedha')) || (taraPts < 3 && !manyMoons)) {
+  // Only what is really there is named in the title.
+  const starDoshas = [
+    ...(rajjuClash && !isUnsteady('rajju') ? [L('Rajju', 'रज्जु', 'ରଜ୍ଜୁ')] : []),
+    ...(vedhaClash && !isUnsteady('vedha') ? [L('Vedha', 'वेध', 'ବେଧ')] : []),
+    ...(taraPts < 3 && !manyMoons ? [L('Tara', 'तारा', 'ତାରା')] : []),
+  ];
+  if (starDoshas.length > 0) {
+    const named = (k: 'en' | 'hi' | 'or') => starDoshas.map((d) => d[k]).join(', ');
     upayaItems.push({
       id: 'nakshatra_shanti',
       priority: rajjuClash ? 'essential' : 'recommended',
-      title: L('Janma-Nakshatra & Rajju/Vedha Shanti Homa', 'जन्म-नक्षत्र एवं रज्जु/वेध शांति होम', 'ଜନ୍ମ-ନକ୍ଷତ୍ର ଓ ରଜ୍ଜୁ/ଭେଧ ଶାନ୍ତି ହୋମ'),
+      title: L(`Birth-star Shanti Homa (${named('en')})`, `जन्म नक्षत्र शांति होम (${named('hi')})`, `ଜନ୍ମ ନକ୍ଷତ୍ର ଶାନ୍ତି ହୋମ (${named('or')})`),
       ritual: L(
         'Perform Nakshatra Shanti Homa for both birth stars, donate grains/sesame on birth-star day, and strictly select a Sampat/Sadhaka/Mitra Tara wedding date.',
         'दोनों जन्म नक्षत्रों का शांति होम कराएं, जन्म नक्षत्र दिन अन्न-तिल दान करें और केवल शुद्ध तारा मुहूर्त में विवाह करें।',
-        'ଉଭୟ ଜନ୍ମ ନକ୍ଷତ୍ରର ଶାନ୍ତି ହୋମ କରାନ୍ତୁ, ଜନ୍ମ ନକ୍ଷତ୍ର ଦିନ ଅନ୍ନ-ତିଳ ଦାନ କରନ୍ତୁ ଓ କେବଳ ଶୁଦ୍ଧ ତାରା ମୁହୂର୍ତ୍ତରେ ବିବାହ କରନ୍ତୁ.'
+        'ଉଭୟ ଜନ୍ମ ନକ୍ଷତ୍ରର ଶାନ୍ତି ହୋମ କରାନ୍ତୁ, ଜନ୍ମ ନକ୍ଷତ୍ର ଦିନ ଅନ୍ନ-ତିଳ ଦାନ କରନ୍ତୁ ଓ କେବଳ ଶୁଦ୍ଧ ତାରା ମୁହୂର୍ତ୍ତରେ ବିବାହ କରନ୍ତୁ।'
       ),
       timing: L('Birth Nakshatra Day / Pre-Vivaha', 'जन्म नक्षत्र दिन / विवाह पूर्व', 'ଜନ୍ମ ନକ୍ଷତ୍ର ଦିନ / ବିବାହ ପୂର୍ବରୁ'),
       shastraRef: L('Traditional remedy (paramparā), not from a named text', 'पारंपरिक उपाय (परंपरा), किसी ग्रंथ से नहीं', 'ପାରମ୍ପରିକ ଉପାୟ (ପରମ୍ପରା), କୌଣସି ଗ୍ରନ୍ଥରୁ ନୁହେଁ'),
       benefit: L(
-        'Done for Rajju, Vedha or Tara Dosha, as per tradition.',
-        'रज्जु, वेध या तारा दोष के लिए परंपरा से किया जाता है।',
-        'ରଜ୍ଜୁ, ବେଧ ବା ତାରା ଦୋଷ ପାଇଁ ପରମ୍ପରାରୁ କରାଯାଏ।'
+        `Done for ${named('en')} Dosha, as per tradition.`,
+        `${named('hi')} दोष के लिए परंपरा से किया जाता है।`,
+        `${named('or')} ଦୋଷ ପାଇଁ ପରମ୍ପରାରୁ କରାଯାଏ।`
       ),
     });
   }

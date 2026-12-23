@@ -87,7 +87,8 @@ export function splitHead(text: string): { no: string; name: string } {
 /** Seven stars joined by lines, only for beauty. */
 const STARS: [number, number, number][] = [[8, 24, 1.6], [26, 11, 2.2], [47, 20, 1.5], [66, 8, 1.8], [84, 22, 2.4], [103, 14, 1.5], [122, 27, 1.9]];
 
-export const ChapterHead: React.FC<{ graha?: PlanetName; children: React.ReactNode }> = ({ graha = 'Guru', children }) => {
+/** `half`: two chapters stand side by side, so the title gets the room of the stars. */
+export const ChapterHead: React.FC<{ graha?: PlanetName; half?: boolean; children: React.ReactNode }> = ({ graha = 'Guru', half, children }) => {
   const theme = React.useContext(BookThemeContext);
   const look = React.useContext(BookLookContext);
   const gems = look === 'ratna';
@@ -112,12 +113,12 @@ export const ChapterHead: React.FC<{ graha?: PlanetName; children: React.ReactNo
         overflow: 'hidden',
       }}
     >
-      <svg width={134} height={36} viewBox="0 0 134 36" style={{ position: 'absolute', right: 10, top: 3, display: 'block' }}>
+      {!half && <svg width={134} height={36} viewBox="0 0 134 36" style={{ position: 'absolute', right: 10, top: 3, display: 'block' }}>
         <path d={`M${STARS.map(([x, y]) => `${x} ${y}`).join('L')}`} fill="none" stroke={pal.goldSoft} strokeOpacity={light ? 0.5 : 0.4} strokeWidth={0.8} />
         {STARS.map(([x, y, r]) => (
           <path key={x} d={`M${x} ${y - r * 2}L${x + r * 0.6} ${y - r * 0.6}L${x + r * 2} ${y}L${x + r * 0.6} ${y + r * 0.6}L${x} ${y + r * 2}L${x - r * 0.6} ${y + r * 0.6}L${x - r * 2} ${y}L${x - r * 0.6} ${y - r * 0.6}z`} fill={pal.goldSoft} />
         ))}
-      </svg>
+      </svg>}
       <div style={{ position: 'absolute', left: 3, right: 3, top: 3, bottom: 3, border: `0.7px solid ${pal.goldSoft}`, borderRadius: 5, opacity: 0.6 }} />
       <div style={{ position: 'absolute', left: 12, top: '50%', marginTop: -18, width: 36, height: 36, borderRadius: 18, border: `1.6px solid ${pal.gold}`, background: light ? '#1d1235' : '#0c0a20', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
         {gems ? (

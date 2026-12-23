@@ -184,7 +184,7 @@ describe('Advanced Milan Engine (real charts)', () => {
     expect(rajjuCard.active).toBe(true);
     expect(vedhaCard.active).toBe(false);
     expect(rajjuCard.note.en).not.toBe(vedhaCard.note.en);
-    expect(vedhaCard.note.en.toLowerCase()).toContain('zero');
+    expect(vedhaCard.note.en.toLowerCase()).toContain('no vedha dosha');
   });
 
   it('gives the planets their retrograde and dignity fields', () => {
@@ -238,7 +238,7 @@ describe('Advanced Milan Engine (real charts)', () => {
   it('gives traditional remedies without script leakage', () => {
     expect(r.shastricUpayaPlan).toBeDefined();
     r.shastricUpayaPlan!.items.forEach(item => {
-      expect(/[\u0900-\u097F]/.test(item.ritual.or)).toBe(false);
+      expect(/[\u0900-\u0963\u0966-\u097F]/.test(item.ritual.or)).toBe(false);
       expect(/[\u0B00-\u0B7F]/.test(item.ritual.hi)).toBe(false);
     });
 

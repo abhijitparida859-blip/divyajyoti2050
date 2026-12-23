@@ -55,8 +55,8 @@ notification, dragging the Sun with a finger, the photo from the phone's gallery
 4. **Services page: built as "Divya Nagari" (the owner picked it, 23 Dec 2026)** on `feature/services-nagari`; merge on his yes. Not seen on a real phone yet. The order after it is just below.
 
 **Order until the launch (after the Services page is in `main`; owner's wishes of 23 Dec 2026):**
-1. **Check every PDF of Kundali (short, year, full, Maha Granth) and of Milan (one page, book, love report)**, page by page: what is on it, is it right, is anything missing, said twice or not needed, does the page count in the app agree. Mend what is wrong. (high)
-2. **Then decide with the owner what is free and what is locked on Kundali and Milan.** His question: when the screen shows everything free, why would anybody buy the PDF? He leans to a lock on some tools (ad or pass). The prices themselves stand (`docs/plans-list.md`); only the "Free" of the Kundali and Milan tools is open again. Give one suggestion a tool, change nothing before his yes. (low)
+1. **Check every PDF of Kundali (short, year, full, Maha Granth) and of Milan (one page, book, love report)**, page by page: what is on it, is it right, is anything missing, said twice or not needed, does the page count in the app agree. Mend what is wrong. (high) **Done on `feature/pdf-check` (23 Dec 2026), not merged yet; saving the PDF on a real phone not tried.**
+2. **Then decide with the owner what is free and what is locked on Kundali and Milan.** His question: when the screen shows everything free, why would anybody buy the PDF? He leans to a lock on some tools (ad or pass). The prices themselves stand (`docs/plans-list.md`); only the "Free" of the Kundali and Milan tools is open again. Give one suggestion a tool, change nothing before his yes. (low) **Suggestion written: `docs/free-ya-lock.md`, waits for his yes.**
 3. **Small improvements of the Jap Mala page** (list below). (medium)
 4. **All prices, ads and the Google Play purchase path at once**, from `docs/plans-list.md`. (high)
 5. **Weak and old phones: only the open page runs, everything else rests.** (high)
