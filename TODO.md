@@ -51,7 +51,8 @@ notification, dragging the Sun with a finger, the photo from the phone's gallery
 **Right after Palm (owner, 23 Dec 2026), in this order:**
 1. **Every sound of the app, one by one:** built on `feature/sound-check` (23 Dec 2026). All were measured, weak ones made anew. Open: the owner's own ears (list of sounds to change), a real phone speaker, the six bells and the daily Rashifal in a real notification.
 2. **Greetings (शुभ संदेश): take out every wedding card and wedding video choice**, because the wedding card and video live on the Milan page. The owner decided this on 23 Dec 2026, so the question below about the old wedding invite is answered: remove it.
-3. Then the Services page, pictures first.
+3. **List of every feature with its plan (owner, 23 Dec 2026, "iske baad"):** open every page and every feature one by one and write for each: free, ad (which kind, where) or paid (which plan, which price), what the code does today and what is only talked about. Then the owner takes the final decision on all paid plans from that list. No price or payment code before that.
+4. Then the Services page, pictures first.
 
 **Sources (owner, 23 Dec 2026):** the owner wants the app to say that its data comes from old books and not from AI. `DataNote` (Settings → About, and Sources) says what is true today: no AI makes answers, the numbers are worked out, a book is named where one was used. The stronger sentence "every reading is from an old book" is allowed only after Phal Granth and Jeevan saar have a source for each sentence or are taken out. The same words go into the Play listing.
 
