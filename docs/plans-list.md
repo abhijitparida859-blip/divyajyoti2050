@@ -67,7 +67,7 @@ Ad: Pehle panne ke sabse neeche aur "Varsh phal" ke neeche ek-ek patti. Janm ke 
 | WhatsApp card (app ke naam ke saath) | Free | Free |  |
 | Chhoti PDF, 6 panne | Ad | 1 ad = 1 PDF | Code mein ₹29 bhi likha hai, wo hatega. |
 | Varsh ki kitaab (27 panne) | Paid | ₹99 | Code mein ₹49. |
-| Poore jeevan ki kitaab (42 panne) | Paid | ₹149, varsh ke saath ₹199, teeno kitaab ₹299 | Code mein ₹99. |
+| Poore jeevan ki kitaab (44 panne) | Paid | ₹149, varsh ke saath ₹199, teeno kitaab ₹299 | Code mein ₹99. |
 | Maha Granth, badi kitaab (38 panne) | Paid | ₹199 | Code mein daam laga hi nahi hai. |
 | Parivar pack: 5 logon ki dono kitaab, 1 saal | Paid | ₹499, Maha Granth ke saath ₹699 |  |
 | Pandit pass: apne naam se, jitni chaho | Paid | ₹199 try (5 kitaab), ₹399, ₹999, ₹1,799, ₹2,999 | Code mein "5 print ₹99", wo hatega. |
