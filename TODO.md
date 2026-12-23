@@ -51,7 +51,7 @@ notification, dragging the Sun with a finger, the photo from the phone's gallery
 **Right after Palm (owner, 23 Dec 2026), in this order:**
 1. **Every sound of the app, one by one:** in `main` since 23 Dec 2026. All were measured, weak ones made anew. Open: the owner's own ears (list of sounds to change), a real phone speaker, the six bells and the daily Rashifal in a real notification.
 2. **Greetings (शुभ संदेश) without weddings:** in `main` since 23 Dec 2026. The wedding card and video stay on the Milan page, the Calendar's wedding days and their own Services tile.
-3. **List of every feature with its plan: written, `docs/plans-list.md` (23 Dec 2026).** 78 features in 11 groups, checked in the code and on screen with prices and ads switched on. 16 questions wait for the owner's final decision (PRO, Maha Granth in the passes, Mala, Dhyan, Palm, small items). No price or payment code before that. Seen on the way: 16 of the 22 Kundali tools are still locked in the code although they are decided free; the wedding card and video have no lock at all, theirs has to be built.
+3. **List of every feature with its plan: written, `docs/plans-list.md` (23 Dec 2026).** 78 features in 11 groups, checked in the code and on screen with prices and ads switched on. **All plans are decided (owner, 23 Dec 2026: "Haan, sab sujhav")**; that file is the one place to build from. PRO ₹149 / ₹349 / ₹599 / ₹999 for 1 / 3 / 6 / 12 months, no lifetime plan; Mala, Dhyan and Palm free, their PDFs by ad; old Acharya plans and small packs go. Prices are built all at once, after the Services page. Seen on the way: 16 of the 22 Kundali tools are still locked in the code although they are decided free; the wedding card and video have no lock at all, theirs has to be built.
 4. Then the Services page, pictures first.
 
 **Sources (owner, 23 Dec 2026):** the owner wants the app to say that its data comes from old books and not from AI. `DataNote` (Settings → About, and Sources) says what is true today: no AI makes answers, the numbers are worked out, a book is named where one was used. The stronger sentence "every reading is from an old book" is allowed only after Phal Granth and Jeevan saar have a source for each sentence or are taken out. The same words go into the Play listing.
@@ -104,7 +104,7 @@ One page is finished before the next begins. Details of each piece are in the li
    Decided 19 Dec 2026 (branch `feature/greeting-prices`): Shubh Pack ₹21 for 3 months;
    Greetings VIP ₹101 for 3 months, ₹151 for 6 months, ₹251 for a year; ad places of the Panchang page (`core/commerce/panjikaAds.ts`); a pack clears the ads of
    the Panchang page only, the whole app only with PRO. The price of PRO (old ₹99 / ₹499 in the code,
-   not shown while the app is free; change it in `plans.ts` once decided, every screen reads it there) is open: the owner finds ₹499 a year too low for every page together, so it is set last, after
+   not shown while the app is free; change it in `plans.ts` once decided, every screen reads it there) was open until 23 Dec 2026 (now decided, see `docs/plans-list.md`): the owner found ₹499 a year too low for every page together, so it is set last, after
    each page has its own prices for 1, 3, 6 and 12 months.
    **Kundali Milan page with the wedding card: prices decided by the owner, 20 Dec 2026 (not built; all prices are built at once).**
    One pass for ordinary people, one for pandits; each opens this page only. They replace the older ₹169 / ₹399 / ₹649 / ₹999 ideas.
