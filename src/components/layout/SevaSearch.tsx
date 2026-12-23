@@ -18,6 +18,9 @@ interface Props {
   onQuery: (q: string) => void;
   onTool: (tool: SearchTool) => void;
   onFestival: (hit: FestivalHit) => void;
+  /** A button at the right of the box. */
+  aside?: React.ReactNode;
+  inputRef?: React.Ref<HTMLInputElement>;
 }
 
 /** Search results only (the box is in SevaSearchBox); split so tests can draw them. */
@@ -81,7 +84,7 @@ export const SevaSearchResults: React.FC<{
   );
 };
 
-export const SevaSearch: React.FC<Props> = ({ query, onQuery, onTool, onFestival }) => {
+export const SevaSearch: React.FC<Props> = ({ query, onQuery, onTool, onFestival, aside, inputRef }) => {
   const { language } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const index = useRef<FestivalIndex | null>(null);
@@ -113,11 +116,13 @@ export const SevaSearch: React.FC<Props> = ({ query, onQuery, onTool, onFestival
   const scanning = active && !(index.current?.done ?? false);
 
   return (
-    <div className="mb-3">
-      <label className="flex items-center gap-2 rounded-2xl border border-dj-line bg-dj-surface px-3 min-h-[2.75rem] focus-within:border-dj-accent">
+    <div>
+      <div className="flex items-center gap-2">
+      <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-dj-line bg-dj-surface px-4 min-h-[2.875rem] shadow-[0_3px_10px_rgba(0,0,0,0.18)] focus-within:border-dj-accent">
         <Search className="h-5 w-5 shrink-0 text-dj-muted" aria-hidden="true" />
         <span className="sr-only">{L('ଖୋଜନ୍ତୁ', 'खोजें', 'Search')}</span>
         <input
+          ref={inputRef}
           type="search"
           data-testid="seva-search-input"
           value={query}
@@ -137,6 +142,8 @@ export const SevaSearch: React.FC<Props> = ({ query, onQuery, onTool, onFestival
           </button>
         )}
       </label>
+      {aside}
+      </div>
       {active && <SevaSearchResults tools={tools} festivals={festivals} scanning={scanning} onTool={onTool} onFestival={onFestival} />}
     </div>
   );

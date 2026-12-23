@@ -95,55 +95,37 @@ interface Props {
   support?: boolean;
 }
 
-export const SevaMenu: React.FC<Props> = ({ language, activeTab, onOpen, support = supportReady() }) => {
-  const [filter, setFilter] = useState<string>('all');
-  const chips = [{ id: 'all', title: { or: 'ସବୁ', hi: 'सभी', en: 'All' } }, ...SEVA_GROUPS];
-  return (
-    <div data-testid="dj-seva-menu">
-      <div className="-mx-4 px-4 pb-1 flex gap-2 overflow-x-auto no-scrollbar">
-        {chips.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={filter === c.id}
-            data-testid={`seva-chip-${c.id}`}
-            onClick={() => setFilter(c.id)}
-            className={`shrink-0 rounded-full border px-4 min-h-[2.75rem] text-sm font-semibold whitespace-nowrap cursor-pointer active:scale-95 ${
-              filter === c.id ? 'bg-dj-accent border-dj-accent text-dj-on-accent' : 'bg-dj-surface border-dj-line text-dj-text'
-            }`}
-          >
-            {c.title[language]}
-          </button>
-        ))}
-      </div>
-      {SEVA_GROUPS.filter((g) => filter === 'all' || g.id === filter).map((g, gi) => (
-        <section key={g.id} className="mt-3">
-          <h3 className="mb-2 text-sm font-semibold text-dj-muted">{g.title[language]}</h3>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2">
-            {g.items.map((item) => (
+/** Picture of a service, made from its 3D model in the city (scripts/nagari-art). */
+export const thingPicture = (id: SevaIconId): string => `/textures/nagari/${id}.webp`;
+
+/** The plain list of the Services page: every service with its picture and name, by topic. */
+export const SevaMenu: React.FC<Props> = ({ language, activeTab, onOpen, support = supportReady() }) => (
+  <div data-testid="dj-seva-menu">
+    {SEVA_GROUPS.map((g, gi) => (
+      <section key={g.id} data-seva-group={g.id} className="mt-3 first:mt-0">
+        <h3 className="dj-seva-title mb-2 px-1 text-base font-bold">{g.title[language]}</h3>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2">
+          {g.items.map((item) => {
+            const here = !item.target && !item.action && !item.calendarScreen && item.tab === activeTab;
+            return (
               <button
                 key={item.icon}
                 type="button"
                 data-testid={`seva-tile-${item.icon}`}
-                aria-current={!item.target && !item.action && !item.calendarScreen && item.tab === activeTab ? 'page' : undefined}
+                aria-current={here ? 'page' : undefined}
                 onClick={() => onOpen(item)}
-                className={`flex flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 min-h-[6rem] text-center cursor-pointer active:scale-[0.97] shadow-sm ${
-                  !item.target && !item.action && !item.calendarScreen && item.tab === activeTab ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'
+                className={`flex flex-col items-center gap-0.5 rounded-2xl border px-1 pb-2 pt-1 min-h-[6rem] text-center cursor-pointer active:scale-[0.97] shadow-sm ${
+                  here ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'
                 }`}
               >
-                {/* Cream plate so the same icon colours stay clear on dark themes too */}
-                <span className="rounded-xl bg-[#fff1d6] p-1.5">
-                  <SevaIcon id={item.icon} className="w-9 h-9" />
-                </span>
+                <img src={thingPicture(item.icon)} alt="" width={64} height={64} decoding="async" draggable={false} className="h-16 w-16 object-contain" />
                 <span className="text-xs font-semibold leading-tight break-words max-w-full">{item.label[language]}</span>
               </button>
-            ))}
-          </div>
-          {support && filter === 'all' && gi === 0 && (
-            <SupportCard language={language} testId="seva-support" onOpen={() => onOpen(SUPPORT_ITEM)} className="mt-3" />
-          )}
-        </section>
-      ))}
-    </div>
-  );
-};
+            );
+          })}
+        </div>
+        {support && gi === 0 && <SupportCard language={language} testId="seva-support" onOpen={() => onOpen(SUPPORT_ITEM)} className="mt-3" />}
+      </section>
+    ))}
+  </div>
+);

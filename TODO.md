@@ -52,7 +52,16 @@ notification, dragging the Sun with a finger, the photo from the phone's gallery
 1. **Every sound of the app, one by one:** in `main` since 23 Dec 2026. All were measured, weak ones made anew. Open: the owner's own ears (list of sounds to change), a real phone speaker, the six bells and the daily Rashifal in a real notification.
 2. **Greetings (शुभ संदेश) without weddings:** in `main` since 23 Dec 2026. The wedding card and video stay on the Milan page, the Calendar's wedding days and their own Services tile.
 3. **List of every feature with its plan: written, `docs/plans-list.md` (23 Dec 2026).** 78 features in 11 groups, checked in the code and on screen with prices and ads switched on. **All plans are decided (owner, 23 Dec 2026: "Haan, sab sujhav")**; that file is the one place to build from. PRO ₹149 / ₹349 / ₹599 / ₹999 for 1 / 3 / 6 / 12 months, no lifetime plan; Mala, Dhyan and Palm free, their PDFs by ad; old Acharya plans and small packs go. Prices are built all at once, after the Services page. Seen on the way: 16 of the 22 Kundali tools are still locked in the code although they are decided free; the wedding card and video have no lock at all, theirs has to be built.
-4. Then the Services page, pictures first.
+4. **Services page: built as "Divya Nagari" (the owner picked it, 23 Dec 2026)** on `feature/services-nagari`; merge on his yes. Not seen on a real phone yet. The order after it is just below.
+
+**Order until the launch (after the Services page is in `main`; owner's wishes of 23 Dec 2026):**
+1. **Check every PDF of Kundali (short, year, full, Maha Granth) and of Milan (one page, book, love report)**, page by page: what is on it, is it right, is anything missing, said twice or not needed, does the page count in the app agree. Mend what is wrong. (high)
+2. **Then decide with the owner what is free and what is locked on Kundali and Milan.** His question: when the screen shows everything free, why would anybody buy the PDF? He leans to a lock on some tools (ad or pass). The prices themselves stand (`docs/plans-list.md`); only the "Free" of the Kundali and Milan tools is open again. Give one suggestion a tool, change nothing before his yes. (low)
+3. **Small improvements of the Jap Mala page** (list below). (medium)
+4. **All prices, ads and the Google Play purchase path at once**, from `docs/plans-list.md`. (high)
+5. **Weak and old phones: only the open page runs, everything else rests.** Measure memory, heat and speed of every 3D page, first on the owner's phone (Android 11), then on the Android 16 phone; find out which oldest Android the app really runs on. (high)
+6. **Full check of the whole app before publishing**, as an app developer would: every page, tool, datum, language, PDF, sound, alarm, backup; mend all faults. When to publish is decided only after it. (highest effort)
+7. **Closed test with 12 testers for 14 days, then the launch.** Needs the owner's Play Console account and the testers.
 
 **Sources (owner, 23 Dec 2026):** the owner wants the app to say that its data comes from old books and not from AI. `DataNote` (Settings → About, and Sources) says what is true today: no AI makes answers, the numbers are worked out, a book is named where one was used. The stronger sentence "every reading is from an old book" is allowed only after Phal Granth and Jeevan saar have a source for each sentence or are taken out. The same words go into the Play listing.
 
