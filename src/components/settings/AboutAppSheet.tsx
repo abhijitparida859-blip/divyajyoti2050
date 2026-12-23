@@ -5,7 +5,7 @@ import { CalendarDays, ChevronRight, FileText, HandHeart, Headphones, Landmark, 
 import { useI18n, type Language } from '../../localization/i18n';
 import { DivyaJyotiBrandLogo } from '../common/DivyaJyotiBrandLogo';
 import { BottomSheet } from '../ui/BottomSheet';
-import { SOURCES_TITLE, SourcesSheet } from './SourcesSheet';
+import { DataNote, SOURCES_TITLE, SourcesSheet } from './SourcesSheet';
 
 type Tri = Record<Language, string>;
 
@@ -85,6 +85,7 @@ export const AboutAppBody: React.FC = () => {
         <DivyaJyotiBrandLogo size="sm" className="shrink-0" />
         <div className="text-lg font-bold leading-tight text-dj-accent">{t('app_name')}</div>
       </div>
+      <DataNote />
       <ul data-testid="app-disclaimer" className="divide-y divide-dj-line rounded-2xl border border-dj-line bg-dj-surface px-4">
         {NOTES.map((n) => (
           <li key={n.id} className="flex gap-3 py-3">

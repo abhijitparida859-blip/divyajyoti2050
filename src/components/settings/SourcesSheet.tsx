@@ -2,6 +2,7 @@
 // really uses it, with its licence.
 import React from 'react';
 import { useI18n, type Language } from '../../localization/i18n';
+import { ScrollText } from 'lucide-react';
 import { BottomSheet } from '../ui/BottomSheet';
 
 type Tri = Record<Language, string>;
@@ -45,6 +46,47 @@ const GROUPS: { id: string; title: Tri; rows: { name: string; what: Tri; licence
 
 export const SOURCES_TITLE: Tri = { or: 'ତଥ୍ୟର ଉତ୍ସ ଓ ଶ୍ରେୟ', hi: 'जानकारी के स्रोत और श्रेय', en: 'Sources and credits' };
 
+/**
+ * Where the answers of the app come from (owner, 23 Dec 2026: tell the user that no AI makes them up). Say only
+ * what is true: some readings (Phal Granth, Jeevan saar) are the app's own rules and name no book yet, so never
+ * "everything is from old books"; and never a word about other apps.
+ */
+export const DATA_NOTE: { title: Tri; lines: Tri[] } = {
+  title: { or: 'ଉତ୍ତର କେଉଁଠାରୁ ଆସେ', hi: 'जवाब कहाँ से आते हैं', en: 'Where the answers come from' },
+  lines: [
+    {
+      or: 'ଏହି ଆପରେ AI କୌଣସି ଉତ୍ତର ତିଆରି କରେ ନାହିଁ। ପଞ୍ଚାଙ୍ଗ, କୁଣ୍ଡଳୀ ଓ ମିଳନର ଅଙ୍କ ଆପଣଙ୍କ ଫୋନ୍ ଗଣିତର ସୂତ୍ରରୁ ବାହାର କରେ।',
+      hi: 'इस ऐप में AI कोई जवाब नहीं बनाता। पंचांग, कुण्डली और मिलान के अंक आपका फ़ोन गणित के सूत्रों से निकालता है।',
+      en: 'No AI makes up answers in this app. Your phone works out the numbers of the Panchang, Kundali and matching from formulas.',
+    },
+    {
+      or: 'ତେଣୁ ସମାନ ବିବରଣୀ ଦେଲେ ପ୍ରତିଥର ସମାନ ଉତ୍ତର ମିଳେ।',
+      hi: 'इसलिए वही विवरण डालने पर हर बार वही जवाब मिलता है।',
+      en: 'So the same details give the same answer every time.',
+    },
+    {
+      or: 'ଯେଉଁ ଅର୍ଥ କୌଣସି ଗ୍ରନ୍ଥରୁ ନିଆଯାଇଛି, ସେହି ଗ୍ରନ୍ଥର ନାମ ଲେଖା ଅଛି। ଯେଉଁଠି ପଢ଼ନ୍ତୁ, କଥା କେଉଁଠାରୁ ଆସିଛି ତାହା ନିଶ୍ଚୟ ଦେଖନ୍ତୁ।',
+      hi: 'जो अर्थ किसी ग्रंथ से लिया है, उस ग्रंथ का नाम लिखा है। आप कहीं भी पढ़ें, बात कहाँ से आई है यह ज़रूर देखें।',
+      en: 'Where a meaning is taken from a book, that book is named. Wherever you read, do look at where the words come from.',
+    },
+  ],
+};
+
+export const DataNote: React.FC = () => {
+  const { language } = useI18n();
+  return (
+    <section data-testid="data-note" className="rounded-2xl border border-dj-accent/40 bg-dj-accent/10 p-4">
+      <h3 className="flex items-center gap-2 text-base font-semibold leading-snug">
+        <ScrollText className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
+        {DATA_NOTE.title[language]}
+      </h3>
+      {DATA_NOTE.lines.map((x) => (
+        <p key={x.en} className="mt-1.5 text-sm leading-relaxed">{x[language]}</p>
+      ))}
+    </section>
+  );
+};
+
 export const SourcesSheet: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const { language } = useI18n();
   return (
@@ -58,6 +100,7 @@ export const SourcesSheet: React.FC<{ open: boolean; onClose: () => void }> = ({
       zClass="z-[10045]"
     >
       <div className="space-y-4">
+        <DataNote />
         {GROUPS.map((g) => (
           <section key={g.id}>
             <h3 className="mb-1.5 text-base font-semibold text-dj-accent">{g.title[language]}</h3>
