@@ -3189,8 +3189,149 @@ html:not([data-dj-sky='top']):has(.dj-dhyan-page) [data-testid='app-sticky-heade
 .dj-dhyan-yogi .dj-dhyan-bar[data-kind='hold'] b, .dj-dhyan-yogi .dj-dhyan-bar[data-kind='holdEmpty'] b { background: #c0b4ff; }
 .dj-dhyan-hubs { grid-template-columns: repeat(auto-fit, minmax(max(6.25rem, 27%), 1fr)); }
 
+/* The three looks of the phone page of Palm reading (components/palm/PalmLooks.tsx). Each sets the dj colours
+   again, the same in every app theme: the sea round an island, a night sky, or the paper of an old book.
+   No blur and no filter on anything that moves. */
+.dj-palm { color: rgb(var(--dj-text)); }
+.dj-palm-title { text-wrap: balance; }
+.dj-palm .font-serif { font-family: inherit; font-weight: 700; }
+.dj-palm-dweep, html:has(.dj-palm-page.dj-palm-dweep) [data-testid='dj-bottom-nav'], html:has(.dj-palm-page.dj-palm-dweep) [data-testid='app-sticky-header'] {
+  --dj-bg: 7 43 71;
+  --dj-surface: 14 58 92;
+  --dj-surface-2: 27 74 108;
+  --dj-line: 66 112 146;
+  --dj-text: 246 251 255;
+  --dj-muted: 190 220 235;
+  --dj-accent: 255 210 122;
+  --dj-accent-2: 110 214 224;
+  --dj-on-accent: 51 33 10;
+  --dj-danger: 255 168 152;
+  --dj-good: 150 236 176;
+  --dj-bad: 255 178 186;
+  --dj-info: 156 214 255;
+  --dj-pink: 255 184 210;
+  --dj-star: 255 240 210;
+}
+.dj-palm-dweep { --palm-cta: linear-gradient(#ffe2a0, #ffb84e); --palm-glass: rgb(6 38 63 / 0.9); --palm-fig: rgb(255 255 255 / 0.06); }
+.dj-palm-graha, html:has(.dj-palm-page.dj-palm-graha) [data-testid='dj-bottom-nav'], html:has(.dj-palm-page.dj-palm-graha) [data-testid='app-sticky-header'] {
+  --dj-bg: 15 14 58;
+  --dj-surface: 32 30 88;
+  --dj-surface-2: 46 43 112;
+  --dj-line: 92 86 166;
+  --dj-text: 246 244 255;
+  --dj-muted: 207 202 245;
+  --dj-accent: 255 217 138;
+  --dj-accent-2: 185 164 255;
+  --dj-on-accent: 42 26 80;
+  --dj-danger: 255 164 160;
+  --dj-good: 140 238 190;
+  --dj-bad: 255 176 196;
+  --dj-info: 170 196 255;
+  --dj-pink: 255 176 214;
+  --dj-star: 255 240 214;
+}
+.dj-palm-graha { --palm-cta: linear-gradient(100deg, #ffd98a, #ff9fc0 60%, #b9a4ff); --palm-glass: rgb(20 18 70 / 0.82); --palm-fig: rgb(255 255 255 / 0.06); }
+.dj-palm-pothi, html:has(.dj-palm-page.dj-palm-pothi) [data-testid='dj-bottom-nav'], html:has(.dj-palm-page.dj-palm-pothi) [data-testid='app-sticky-header'] {
+  --dj-bg: 240 216 164;
+  --dj-surface: 255 244 214;
+  --dj-surface-2: 250 232 190;
+  --dj-line: 176 128 84;
+  --dj-text: 66 24 10;
+  --dj-muted: 104 54 30;
+  --dj-accent: 163 32 22;
+  --dj-accent-2: 150 92 20;
+  --dj-on-accent: 255 243 214;
+  --dj-danger: 160 24 16;
+  --dj-good: 38 96 44;
+  --dj-bad: 160 30 40;
+  --dj-info: 40 74 128;
+  --dj-pink: 158 34 84;
+  --dj-star: 168 108 20;
+}
+.dj-palm-pothi { --palm-cta: linear-gradient(#c23426, #98200f); --palm-glass: rgb(255 246 222 / 0.6); --palm-fig: #fff6de; }
+html:has(.dj-palm-page.dj-palm-pothi) [data-testid='dj-bottom-nav'] { --dj-bg: 74 26 14; --dj-surface: 82 29 16; --dj-surface-2: 104 42 24; --dj-line: 140 74 48; --dj-text: 255 240 214; --dj-muted: 240 207 160; --dj-accent: 255 215 126; --dj-on-accent: 74 26 14; }
+
+.dj-palm-page { min-height: calc(100dvh - var(--dj-bottom-nav-h, 4rem)); background-color: rgb(var(--dj-bg)); }
+.dj-palm-page.dj-palm-pothi, .dj-palm-paper, .dj-palm-pothi.dj-palm-screen { background: radial-gradient(60% 24rem at 16% 8rem, #fff3d2, rgb(255 243 210 / 0)), radial-gradient(70% 26rem at 88% 34rem, rgb(201 143 74 / 0.42), rgb(201 143 74 / 0)), linear-gradient(#f3dcab, #e9c98f); }
+html[data-dj-sky='top']:has(.dj-palm-page:not(.dj-palm-pothi)) [data-testid='app-sticky-header'] { --dj-text: 255 255 255; --dj-muted: 236 246 255; --dj-accent: 255 226 160; }
+html[data-dj-sky='top']:has(.dj-palm-page.dj-palm-pothi) [data-testid='app-sticky-header'] > header { text-shadow: none; }
+html:not([data-dj-sky='top']):has(.dj-palm-page) [data-testid='app-sticky-header'] > header { background-color: rgb(var(--dj-bg)); }
+.dj-palm-first { min-height: max(33rem, calc(100dvh - var(--dj-bottom-nav-h, 4rem) - var(--dj-head-h, 3.75rem))); }
+.dj-palm-sky { top: calc(-1 * var(--dj-head-h, 3.75rem)); }
+.dj-palm-dweep .dj-palm-sky, .dj-palm-dweep .dj-palm-window { background: #0a5078; }
+.dj-palm-graha .dj-palm-sky, .dj-palm-graha .dj-palm-window { background: radial-gradient(circle at 50% 38%, #3b2f8f 0, #1c1956 44%, #0f0e3a 82%); }
+.dj-palm-shade { background: linear-gradient(rgb(var(--dj-bg) / 0.86), rgb(var(--dj-bg) / 0) 8.5rem), linear-gradient(rgb(var(--dj-bg) / 0) calc(100% - 23rem), rgb(var(--dj-bg) / 0.94) calc(100% - 12rem), rgb(var(--dj-bg))); }
+[data-testid='palm-home'] .dj-palm-shade { background: linear-gradient(rgb(var(--dj-bg) / 0.86), rgb(var(--dj-bg) / 0) 8.5rem), linear-gradient(rgb(var(--dj-bg) / 0) calc(100% - 15rem), rgb(var(--dj-bg)) calc(100% - 3rem)); }
+.dj-palm-dweep .dj-palm-title, .dj-palm-graha .dj-palm-title { color: #fff; text-shadow: 0 1px 7px rgb(0 10 30 / 0.75); }
+.dj-palm-window { border-bottom: 1px solid rgb(var(--dj-line)); }
+.dj-palm-pothi .dj-palm-window { border: 0; }
+.dj-palm-fly { transition: transform 0.7s cubic-bezier(0.3, 0.1, 0.2, 1); }
+html[data-dj-motion='calm'] .dj-palm-fly { transition: none; }
+@media (prefers-reduced-motion: reduce) { .dj-palm-fly { transition: none; } }
+
+.dj-palm-cta { background: var(--palm-cta); color: rgb(var(--dj-on-accent)); box-shadow: 0 8px 20px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.5); }
+.dj-palm-pothi .dj-palm-cta { box-shadow: 0 6px 14px rgb(74 28 12 / 0.28), inset 0 0 0 2px #f2c86a; }
+.dj-palm-ghost { background: var(--palm-glass); border: 1px solid rgb(255 255 255 / 0.24); color: rgb(var(--dj-text)); }
+.dj-palm-pothi .dj-palm-ghost { border: 1.5px solid rgb(74 28 12 / 0.75); }
+.dj-palm-panel { background: var(--palm-glass); border: 1px solid rgb(255 255 255 / 0.18); }
+.dj-palm-graha .dj-palm-panel, .dj-palm-pothi .dj-palm-panel { background: none; border-color: transparent; }
+.dj-palm-graha [data-testid='palm-wrong-hand'], .dj-palm-pothi [data-testid='palm-wrong-hand'] { background: rgb(var(--dj-surface)); border-color: rgb(var(--dj-line)); }
+
+.dj-palm-hub { min-height: 4.75rem; }
+.dj-palm-hub-pic { color: rgb(var(--dj-accent)); }
+.dj-palm-fact { color: rgb(var(--dj-muted)); }
+.dj-palm-dweep .dj-palm-hub { border-radius: 1rem; border: 1px solid rgb(255 255 255 / 0.17); background: rgb(28 134 184 / 0.36); }
+.dj-palm-dweep .dj-palm-hub[data-hub='parvat'] { background: rgb(138 90 60 / 0.42); }
+.dj-palm-dweep .dj-palm-hub[data-hub='banavat'] { background: rgb(63 138 74 / 0.4); }
+.dj-palm-dweep .dj-palm-hub[data-hub='chinh'] { background: rgb(122 91 184 / 0.4); }
+.dj-palm-dweep .dj-palm-hub[data-hub='milan'] { background: rgb(184 84 124 / 0.38); }
+.dj-palm-dweep .dj-palm-hub[data-hub='patrika'] { background: rgb(185 131 36 / 0.38); }
+.dj-palm-graha .dj-palm-hub-pic { width: 3.125rem; height: 3.125rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.4); background: radial-gradient(circle at 35% 28%, #8f82ff, #3a2f9a 70%); color: #fff; }
+.dj-palm-graha .dj-palm-hub[data-hub='rekha'] .dj-palm-hub-pic { background: linear-gradient(#ffe2a0, #ffb04e); color: #2a1a50; }
+.dj-palm-arc { padding-bottom: 1.6rem; }
+.dj-palm-arc .dj-palm-hub { justify-content: flex-start; transform: translateY(calc((var(--i) - 2.5) * (var(--i) - 2.5) * 0.25rem)); }
+.dj-palm-arc .dj-palm-fact { min-height: 1.7rem; }
+.dj-palm-pothi .dj-palm-hub { min-height: 4.5rem; border-radius: 0.375rem; border: 1.5px solid #4a1c0c; background: #fff3d2; box-shadow: inset 0 0 0 3px #fff3d2, inset 0 0 0 4px rgb(179 38 26 / 0.42); }
+.dj-palm-pothi .dj-palm-fact { color: #8f1d12; }
+
+.dj-palm-tag { --pole: 10px; --foot: 0px; }
+.dj-palm-tag::before { content: ''; position: absolute; inset: -0.4rem -0.2rem; }
+.dj-palm-dweep .dj-palm-tag { border-radius: 0.625rem; border: 1px solid rgb(255 255 255 / 0.26); background: rgb(6 36 60 / 0.86); padding: 0.1875rem 0.5rem; color: #fff; }
+.dj-palm-dweep .dj-palm-tag span { color: #cfe8f2; }
+.dj-palm-dweep .dj-palm-tag::after { content: ''; position: absolute; left: calc(50% - 1px + var(--foot)); top: 100%; width: 2px; height: var(--pole); background: rgb(255 255 255 / 0.75); }
+.dj-palm-graha .dj-palm-tag { color: #ffe3ab; text-shadow: 0 1px 4px #0a0a2c, 0 0 8px #0a0a2c; }
+.dj-palm-graha .dj-palm-tag span { color: #e6e2ff; }
+.dj-palm-tag[data-mount='guru'], .dj-palm-tag[data-mount='shani'] { color: #ffd97a; }
+.dj-palm-tag[data-mount='surya'] { color: #ffbf6a; }
+.dj-palm-tag[data-mount='budha'] { color: #a8eec6; }
+.dj-palm-tag[data-mount='shukra'] { color: #ffb8d2; }
+.dj-palm-tag[data-mount='chandra'] { color: #dcd3ff; }
+.dj-palm-tag[data-mount^='mangal'] { color: #ffb09a; }
+
+.dj-palm-screen, .dj-palm-screen > [data-detail-bar] { background-color: rgb(var(--dj-bg)); }
+.dj-palm-screen .dj-hub-row { background: rgb(var(--dj-bg)); }
+.dj-palm-screen .dj-hub-row .dj-hub-chip { background: rgb(var(--dj-surface)); border-color: rgb(var(--dj-line)); color: rgb(var(--dj-text)); }
+.dj-palm.dj-palm-screen .dj-hub-row .dj-hub-chip[aria-current='true'] { background: var(--palm-cta); border-color: transparent; color: rgb(var(--dj-on-accent)); box-shadow: none; }
+.dj-palm .dj-palm-on { background: var(--palm-cta); }
+.dj-palm-pothi .dj-palm-pick, .dj-palm-pothi .dj-palm-seg { border-radius: 0.5rem; }
+.dj-palm-pothi .dj-palm-seg { box-shadow: inset 0 0 0 1.5px rgb(74 28 12 / 0.4); }
+
+/* The painted border of the old book: red leaves between two lines, a round flower in every corner */
+.dj-palm-paper .dj-palm-row { margin-inline: 0; padding-inline: 0; }
+.dj-palm-frame { border: 2px solid #4a1c0c; }
+.dj-palm-frame::before { content: ''; position: absolute; inset: 1.25rem; border: 1px solid #4a1c0c; }
+.dj-palm-frame::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at center, #f8e6bf 0 3px, #b3261a 3.5px 8px, rgb(179 38 26 / 0) 8.5px) 0 0 / 1.25rem 1.25rem no-repeat, radial-gradient(circle at center, #f8e6bf 0 3px, #b3261a 3.5px 8px, rgb(179 38 26 / 0) 8.5px) 100% 0 / 1.25rem 1.25rem no-repeat, radial-gradient(circle at center, #f8e6bf 0 3px, #b3261a 3.5px 8px, rgb(179 38 26 / 0) 8.5px) 0 100% / 1.25rem 1.25rem no-repeat, radial-gradient(circle at center, #f8e6bf 0 3px, #b3261a 3.5px 8px, rgb(179 38 26 / 0) 8.5px) 100% 100% / 1.25rem 1.25rem no-repeat; }
+.dj-palm-frame > i { position: absolute; }
+.dj-palm-frame > i:nth-child(-n + 2) { left: 1.375rem; right: 1.375rem; height: 1.25rem; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'24'%20height%3D'22'%20viewBox%3D'0%200%2024%2022'%3E%3Cpath%20d%3D'M3%2011C8%204%2016%204%2021%2011C16%2018%208%2018%203%2011Z'%20fill%3D'%23b3261a'%20opacity%3D'.78'%2F%3E%3Cpath%20d%3D'M3%2011H21'%20stroke%3D'%23f8e6bf'%2F%3E%3C%2Fsvg%3E") center / 1.5rem 1.25rem round; }
+.dj-palm-frame > i:nth-child(1) { top: 0; }
+.dj-palm-frame > i:nth-child(2) { bottom: 0; }
+.dj-palm-frame > i:nth-child(n + 3) { top: 1.375rem; bottom: 1.375rem; width: 1.25rem; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'22'%20height%3D'24'%20viewBox%3D'0%200%2022%2024'%3E%3Cg%20transform%3D'rotate(90%2011%2011)%20translate(0%200)'%3E%3Cpath%20d%3D'M3%2011C8%204%2016%204%2021%2011C16%2018%208%2018%203%2011Z'%20fill%3D'%23b3261a'%20opacity%3D'.78'%2F%3E%3Cpath%20d%3D'M3%2011H21'%20stroke%3D'%23f8e6bf'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center / 1.25rem 1.5rem round; }
+.dj-palm-frame > i:nth-child(3) { left: 0; }
+.dj-palm-frame > i:nth-child(4) { right: 0; }
+.dj-palm-first .dj-palm-frame { inset: calc(var(--dj-head-h, 3.75rem) + 0.25rem) 0.625rem 0.5rem; }
+
 /* The cards of a look keep its dark glass in the light themes too (the light sheen made cream cards with white letters) */
-.dj-dhyan .dj-gloss, .dj-ml-setu .dj-gloss, .dj-ml-yantra .dj-gloss {
+.dj-dhyan .dj-gloss, .dj-ml-setu .dj-gloss, .dj-ml-yantra .dj-gloss, .dj-palm-dweep .dj-gloss, .dj-palm-graha .dj-gloss {
   background-image:
     linear-gradient(115deg, rgb(255 255 255 / 0) calc(var(--dj-sheen-x) - 10%), rgb(255 255 255 / 0.12) calc(var(--dj-sheen-x) - 1%), rgb(255 255 255 / 0.04) calc(var(--dj-sheen-x) + 6%), rgb(255 255 255 / 0) calc(var(--dj-sheen-x) + 13%)),
     linear-gradient(180deg, rgb(255 255 255 / 0.17) 0%, rgb(255 255 255 / 0.075) 16%, rgb(255 255 255 / 0.025) 40%, rgb(255 255 255 / 0) 58%),

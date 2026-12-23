@@ -90,7 +90,7 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
   {
     id: 'palm',
     name: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm readings' },
-    keys: ['divyajyoti_palm_readings_v2', 'divyajyoti_palm_hand_v1', 'divyajyoti_palm_sound_v1', 'divyajyoti_palm_autoshot_v1'],
+    keys: ['divyajyoti_palm_readings_v2', 'divyajyoti_palm_hand_v1', 'divyajyoti_palm_sound_v1', 'divyajyoti_palm_autoshot_v1', 'divyajyoti_palm_look_v1'],
   },
   {
     id: 'studio',

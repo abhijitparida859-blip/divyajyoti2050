@@ -259,9 +259,9 @@ export const MOUNT_TRADITION: Record<ParvatKey, { meaning: Tri; refs: PalmRef[] 
   },
   ketuRahu: {
     meaning: {
-      or: 'ଏହି ଅଂଶ ପାଇଁ ପୁସ୍ତକରେ ଅଲଗା ଫଳ ନାହିଁ। ଆମେ କେବଳ ଫଟୋରେ ଯାହା ଦେଖାଗଲା ତାହା ଦେଖାଉ।',
-      hi: 'इस हिस्से का अलग फल किताबों में नहीं मिलता। हम सिर्फ़ फोटो में दिखी बात दिखाते हैं।',
-      en: 'The books give this part no meaning of its own. We only show what the photo showed.',
+      or: 'ଏହି ଅଂଶ ପାଇଁ ପୁସ୍ତକରେ ଅଲଗା ଫଳ ନାହିଁ। ଆମେ କେବଳ ଆପଣ ଯାହା ବାଛିଲେ ତାହା ଲେଖୁ।',
+      hi: 'इस हिस्से का अलग फल किताबों में नहीं मिलता। हम सिर्फ़ वही लिखते हैं जो आपने चुना।',
+      en: 'The books give this part no meaning of its own. We only note what you picked.',
     },
     refs: [],
   },
@@ -361,10 +361,15 @@ export const MARKS_NOTE: Tri = {
 };
 
 /** Figures on the hands named by Brihat Samhita, with the verse that names them. */
-export const BS_HAND_FIGURES: { id: string; name: Tri; ref: PalmRef; says: Tri }[] = [
+export const BS_HAND_FIGURES: { id: string; name: Tri; figs: { id: string; name: Tri }[]; ref: PalmRef; says: Tri }[] = [
   {
     id: 'shankha-chakra',
     name: { or: 'ଶଙ୍ଖ, ଚକ୍ର, ପଦ୍ମ', hi: 'शंख, चक्र, कमल', en: 'Conch, wheel, lotus' },
+    figs: [
+      { id: 'shankha', name: { or: 'ଶଙ୍ଖ', hi: 'शंख', en: 'Conch' } },
+      { id: 'chakra', name: { or: 'ଚକ୍ର', hi: 'चक्र', en: 'Wheel' } },
+      { id: 'padma', name: { or: 'ପଦ୍ମ', hi: 'कमल', en: 'Lotus' } },
+    ],
     ref: bs('69.17'),
     says: {
       or: 'ପଞ୍ଚ ମହାପୁରୁଷଙ୍କ ହାତ-ପାଦରେ ହଳ, ଗଦା, ଖଣ୍ଡା, ଶଙ୍ଖ, ଚକ୍ର, ହାତୀ, ମକର, ପଦ୍ମ ଓ ରଥ ଚିହ୍ନର ଉଲ୍ଲେଖ ଅଛି।',
@@ -375,6 +380,11 @@ export const BS_HAND_FIGURES: { id: string; name: Tri; ref: PalmRef; says: Tri }
   {
     id: 'trishula',
     name: { or: 'ତ୍ରିଶୂଳ, ଢାଲ, ବୀଣା', hi: 'त्रिशूल, ढाल, वीणा', en: 'Trident, shield, lute' },
+    figs: [
+      { id: 'trishula', name: { or: 'ତ୍ରିଶୂଳ', hi: 'त्रिशूल', en: 'Trident' } },
+      { id: 'dhala', name: { or: 'ଢାଲ', hi: 'ढाल', en: 'Shield' } },
+      { id: 'vina', name: { or: 'ବୀଣା', hi: 'वीणा', en: 'Lute' } },
+    ],
     ref: bs('69.22'),
     says: {
       or: 'ହାତରେ ଢାଲ, ଖଣ୍ଡା, ବୀଣା, ମାଳା ଓ ତ୍ରିଶୂଳ ଭଳି ଠିଆ ରେଖାର ଉଲ୍ଲେଖ ଅଛି।',
@@ -385,6 +395,11 @@ export const BS_HAND_FIGURES: { id: string; name: Tri; ref: PalmRef; says: Tri }
   {
     id: 'kalash',
     name: { or: 'କଳସ, ଆସନ, ରଥ', hi: 'कलश, आसन, रथ', en: 'Pitcher, seat, chariot' },
+    figs: [
+      { id: 'kalasha', name: { or: 'କଳସ', hi: 'कलश', en: 'Pitcher' } },
+      { id: 'asana', name: { or: 'ଆସନ', hi: 'आसन', en: 'Seat' } },
+      { id: 'ratha', name: { or: 'ରଥ', hi: 'रथ', en: 'Chariot' } },
+    ],
     ref: bs('70.10'),
     says: {
       or: 'ସ୍ତ୍ରୀଙ୍କ ହାତ-ପାଦରେ କଳସ, ଆସନ, ଘୋଡ଼ା, ହାତୀ ଓ ରଥ ଆକାରର ରେଖାକୁ ରାଣୀ ହେବାର ଲକ୍ଷଣ ବୋଲି କହେ।',
@@ -393,6 +408,8 @@ export const BS_HAND_FIGURES: { id: string; name: Tri; ref: PalmRef; says: Tri }
     },
   },
 ];
+
+export const FIGURE_NAME: Record<string, Tri> = Object.fromEntries(BS_HAND_FIGURES.flatMap(g => g.figs.map(f => [f.id, f.name])));
 
 export const BS_LEFT_OUT: Tri = {
   or: 'ବୃହତ୍ ସଂହିତା ୭୦.୧୩–୧୪ ରେ ଆୟୁ ଓ ସନ୍ତାନଙ୍କ ଆୟୁର କଥା ଅଛି। ତାହା ଆମେ ଦେଖାଉ ନାହିଁ।',

@@ -12,6 +12,8 @@ export interface RekhaObs {
   depth: 'deep' | 'medium' | 'shallow';
   marks: string[];
   conf: number;
+  /** Parts nobody has picked yet; the values above are only stand-ins there. */
+  open?: ('visible' | 'length' | 'depth')[];
 }
 
 export interface ParvatObs {

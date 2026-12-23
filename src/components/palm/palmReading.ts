@@ -68,6 +68,10 @@ export interface PalmReading {
   known: PalmItemKey[];
   /** Items the user picked or changed; these win over the photo. */
   mine: PalmItemKey[];
+  /** Figures of Brihat Samhita the user says they see on their own hand (never searched in the photo). */
+  figures?: string[];
+  /** The hand the photo looked like, while it is another one than the user picked. */
+  seenHand?: PalmHand;
 }
 
 export type ItemOrigin = 'photo' | 'mine' | 'none';
@@ -84,7 +88,7 @@ export const ORIGIN_LABEL: Record<ItemOrigin, Tri> = {
   none: { or: 'ଏପର୍ଯ୍ୟନ୍ତ ବଛାଯାଇନାହିଁ', hi: 'अभी चुना नहीं', en: 'Not picked yet' },
 };
 
-const BLANK_LINE: RekhaObs = { visible: 'faint', length: 'medium', depth: 'medium', marks: [], conf: 0 };
+const BLANK_LINE: RekhaObs = { visible: 'faint', length: 'medium', depth: 'medium', marks: [], conf: 0, open: ['visible', 'length', 'depth'] };
 const BLANK_MOUNT: ParvatObs = { level: 'normal', marks: [] };
 export const BLANK_SHAPE: PalmShape = { hasta: 'akasha', flex: 'medium', tip: 'mixed', knots: 'mixed', manibandha: 0 };
 
@@ -119,23 +123,18 @@ export function blankReading(hand: PalmHand): PalmReading {
 }
 
 /**
- * A reading from the photo scanner. Only what a flat photo can show is marked as measured:
- * the lines, the mounts (rough), the hand's length : width and the wrist lines. Thumb bend,
- * finger tips and joints are left for the user to pick (the photo can only hint at them).
+ * A reading from the photo scanner. Only what a flat photo can show is marked as measured: the lines and the
+ * hand's length : width. Mounts, thumb, finger tips, joints, wrist lines and marks are left for the user to pick.
  */
 export function readingFromScan(ap: AutoPalm, hand: PalmHand, photo?: string): PalmReading {
   const rekha = {} as Record<RekhaKey, RekhaObs>;
   for (const k of REKHA_KEYS) {
-    rekha[k] = ap.lines[k] ? toRekhaObs(ap.lines[k]) : { visible: 'absent', length: 'short', depth: 'shallow', marks: [], conf: 0 };
+    rekha[k] = ap.lines[k] ? toRekhaObs(ap.lines[k]) : { ...BLANK_LINE, visible: 'absent' };
+    // A line the photo does not show has no length or depth to speak of
+    if (rekha[k].visible === 'absent') rekha[k].open = ['length', 'depth'];
   }
-  const parvat = {} as Record<ParvatKey, ParvatObs>;
-  for (const k of PARVAT_KEYS) parvat[k] = ap.mounts[k] ? { ...ap.mounts[k], marks: [...(ap.mounts[k].marks || [])] } : { ...BLANK_MOUNT };
-  const known: PalmItemKey[] = [
-    ...REKHA_KEYS.map(k => `line:${k}` as PalmItemKey),
-    ...PARVAT_KEYS.map(k => `mount:${k}` as PalmItemKey),
-  ];
+  const known: PalmItemKey[] = REKHA_KEYS.map(k => `line:${k}` as PalmItemKey);
   if (ap.hasta !== 'akasha') known.push('shape:hasta');
-  if (typeof ap.manibandhaCount === 'number') known.push('shape:manibandha');
   return {
     v: 2,
     id: newId(),
@@ -146,15 +145,8 @@ export function readingFromScan(ap: AutoPalm, hand: PalmHand, photo?: string): P
     quality: ap.quality,
     warnings: ap.warnings,
     rekha,
-    parvat,
-    shape: {
-      hasta: ap.hasta,
-      // Hints only; not in `known` (see above).
-      flex: ap.thumbFlex || 'medium',
-      tip: ap.fingerTip || 'mixed',
-      knots: ap.fingerKnots || 'mixed',
-      manibandha: ap.manibandhaCount ?? 0,
-    },
+    parvat: allParvat(BLANK_MOUNT),
+    shape: { ...BLANK_SHAPE, hasta: ap.hasta },
     known,
     mine: [],
   };
@@ -165,7 +157,8 @@ export function withMine(r: PalmReading, key: PalmItemKey): PalmReading {
 }
 
 export function setLine(r: PalmReading, k: RekhaKey, patch: Partial<RekhaObs>): PalmReading {
-  return withMine({ ...r, rekha: { ...r.rekha, [k]: { ...r.rekha[k], ...patch } } }, `line:${k}`);
+  const open = (r.rekha[k].open ?? []).filter(f => !(f in patch));
+  return withMine({ ...r, rekha: { ...r.rekha, [k]: { ...r.rekha[k], ...patch, open } } }, `line:${k}`);
 }
 
 export function setMount(r: PalmReading, k: ParvatKey, patch: Partial<ParvatObs>): PalmReading {
@@ -174,6 +167,31 @@ export function setMount(r: PalmReading, k: ParvatKey, patch: Partial<ParvatObs>
 
 export function setShape<K extends keyof PalmShape>(r: PalmReading, k: K, value: PalmShape[K]): PalmReading {
   return withMine({ ...r, shape: { ...r.shape, [k]: value } }, `shape:${k}`);
+}
+
+export function toggleFigure(r: PalmReading, id: string): PalmReading {
+  const f = r.figures ?? [];
+  return { ...r, figures: f.includes(id) ? f.filter(x => x !== id) : [...f, id] };
+}
+
+/** One part of a line, or null while nobody has picked it. */
+export function lineField<F extends 'visible' | 'length' | 'depth'>(r: PalmReading, k: RekhaKey, f: F): RekhaObs[F] | null {
+  return itemOrigin(r, `line:${k}`) === 'none' || r.rekha[k].open?.includes(f) ? null : r.rekha[k][f];
+}
+
+/** The line as a picture may show it: nothing for a line nobody has read. */
+export function drawnLine(r: PalmReading, k: RekhaKey): { visible: RekhaObs['visible']; length?: RekhaObs['length']; depth?: RekhaObs['depth'] } {
+  return { visible: lineField(r, k, 'visible') ?? 'absent', length: lineField(r, k, 'length') ?? undefined, depth: lineField(r, k, 'depth') ?? undefined };
+}
+
+/** The level of a mount, or null while nobody has picked it. */
+export function mountLevel(r: PalmReading, k: ParvatKey): ParvatObs['level'] | null {
+  return itemOrigin(r, `mount:${k}`) === 'none' ? null : r.parvat[k].level;
+}
+
+/** Nothing measured and nothing picked: no card, no report, nothing to keep. */
+export function isEmptyReading(r: PalmReading): boolean {
+  return r.mine.length === 0 && r.known.length === 0 && !r.figures?.length;
 }
 
 /** Readings saved by older versions of the page had another shape; only v2 is reopened. */
@@ -210,7 +228,8 @@ export const LEVEL_LABEL: Record<ParvatObs['level'], Tri> = {
 /** "साफ़ · लंबी · गहरी" — what was seen, nothing more. */
 export function lineSeen(lang: PalmLang, o: RekhaObs): string {
   if (o.visible === 'absent') return pick(lang, VISIBLE_LABEL.absent);
-  return [pick(lang, VISIBLE_LABEL[o.visible]), pick(lang, LENGTH_LABEL[o.length]), pick(lang, DEPTH_LABEL[o.depth])].join(' · ');
+  const has = (f: 'visible' | 'length' | 'depth') => !o.open?.includes(f);
+  return [has('visible') && pick(lang, VISIBLE_LABEL[o.visible]), has('length') && pick(lang, LENGTH_LABEL[o.length]), has('depth') && pick(lang, DEPTH_LABEL[o.depth])].filter(Boolean).join(' · ');
 }
 
 export function marksText(lang: PalmLang, marks: string[]): string {
@@ -254,56 +273,60 @@ export function markPlace(lang: PalmLang, m: SeenMark): string {
 }
 
 export interface ReadingCounts {
+  /** Lines read, also those found missing. */
   linesKnown: number;
+  /** Lines that are there. */
+  linesSeen: number;
   linesClear: number;
   mountsKnown: number;
   mountsRaised: number;
   marks: number;
+  figures: number;
 }
 
 export function readingCounts(r: PalmReading): ReadingCounts {
-  const lines = REKHA_KEYS.filter(k => itemOrigin(r, `line:${k}`) !== 'none');
-  const mounts = PARVAT_KEYS.filter(k => itemOrigin(r, `mount:${k}`) !== 'none');
+  const lines = REKHA_KEYS.map(k => lineField(r, k, 'visible')).filter(Boolean);
+  const mounts = PARVAT_KEYS.map(k => mountLevel(r, k)).filter(Boolean);
   return {
     linesKnown: lines.length,
-    linesClear: lines.filter(k => r.rekha[k].visible === 'clear').length,
+    linesSeen: lines.filter(v => v !== 'absent').length,
+    linesClear: lines.filter(v => v === 'clear').length,
     mountsKnown: mounts.length,
-    mountsRaised: mounts.filter(k => r.parvat[k].level === 'raised').length,
+    mountsRaised: mounts.filter(v => v === 'raised').length,
     marks: seenMarks(r).length,
+    figures: r.figures?.length ?? 0,
   };
 }
 
-const n = (lang: PalmLang, x: number) => {
-  if (lang === 'en' || lang === 'hi') return String(x);
-  return String(x).replace(/[0-9]/g, d => '୦୧୨୩୪୫୬୭୮୯'[Number(d)]);
-};
+/** A count in the digits of the language. */
+export const palmDigits = (lang: PalmLang, x: number | string): string =>
+  lang === 'en' ? String(x) : String(x).replace(/[0-9]/g, d => (lang === 'or' ? '୦୧୨୩୪୫୬୭୮୯' : '०१२३४५६७८९')[Number(d)]);
 
-/** Plain counts, e.g. "7 में से 5 रेखाएँ साफ़ दिखीं". No verdict, no score. */
+/** Plain counts, e.g. "५ रेखाएँ (३ साफ़) · ४ पर्वत (२ उभरे)"; a part with nothing in it is left out. No verdict, no score. */
 export function readingSummary(lang: PalmLang, r: PalmReading): string {
   const c = readingCounts(r);
-  if (!c.linesKnown && !c.mountsKnown) {
+  const n = (x: number) => palmDigits(lang, x);
+  const s = (x: number, one: string) => `${x} ${one}${x === 1 ? '' : 's'}`;
+  const parts: string[] = [];
+  if (c.linesSeen) {
+    const clear = c.linesClear ? pick(lang, { or: ` (${n(c.linesClear)} ସ୍ପଷ୍ଟ)`, hi: ` (${n(c.linesClear)} साफ़)`, en: ` (${c.linesClear} clear)` }) : '';
+    parts.push(pick(lang, { or: `${n(c.linesSeen)} ରେଖା`, hi: `${n(c.linesSeen)} ${c.linesSeen === 1 ? 'रेखा' : 'रेखाएँ'}`, en: s(c.linesSeen, 'line') }) + clear);
+  } else if (c.linesKnown) parts.push(pick(lang, { or: 'ରେଖା ଦେଖାଗଲା ନାହିଁ', hi: 'रेखा नहीं दिखी', en: 'no line seen' }));
+  if (c.mountsKnown) {
+    const up = c.mountsRaised ? pick(lang, { or: ` (${n(c.mountsRaised)} ଉଠା)`, hi: ` (${n(c.mountsRaised)} ${c.mountsRaised === 1 ? 'उभरा' : 'उभरे'})`, en: ` (${c.mountsRaised} raised)` }) : '';
+    parts.push(pick(lang, { or: `${n(c.mountsKnown)} ପର୍ବତ`, hi: `${n(c.mountsKnown)} पर्वत`, en: s(c.mountsKnown, 'mount') }) + up);
+  }
+  if (c.marks) parts.push(pick(lang, { or: `${n(c.marks)} ଚିହ୍ନ`, hi: `${n(c.marks)} निशान`, en: s(c.marks, 'mark') }));
+  if (c.figures) parts.push(pick(lang, { or: `${n(c.figures)} ଆକୃତି`, hi: `${n(c.figures)} आकृति`, en: s(c.figures, 'figure') }));
+  if (!parts.length && isEmptyReading(r)) {
     return pick(lang, {
       or: 'ଏପର୍ଯ୍ୟନ୍ତ କିଛି ବଛାଯାଇନାହିଁ। ରେଖା ଓ ପର୍ବତ ବାଛନ୍ତୁ।',
       hi: 'अभी कुछ नहीं चुना गया। रेखाएँ और पर्वत चुनें।',
       en: 'Nothing picked yet. Pick your lines and mounts.',
     });
   }
-  const lines = pick(lang, {
-    or: `${n(lang, c.linesKnown)} ରୁ ${n(lang, c.linesClear)} ରେଖା ସ୍ପଷ୍ଟ`,
-    hi: `${c.linesKnown} में से ${c.linesClear} रेखाएँ साफ़`,
-    en: `${c.linesClear} of ${c.linesKnown} lines clear`,
-  });
-  const mounts = pick(lang, {
-    or: `${n(lang, c.mountsKnown)} ରୁ ${n(lang, c.mountsRaised)} ପର୍ବତ ଉଠା`,
-    hi: `${c.mountsKnown} में से ${c.mountsRaised} पर्वत उभरे`,
-    en: `${c.mountsRaised} of ${c.mountsKnown} mounts raised`,
-  });
-  const marks = pick(lang, {
-    or: `${n(lang, c.marks)} ଚିହ୍ନ`,
-    hi: `${c.marks} निशान`,
-    en: `${c.marks} marks`,
-  });
-  return `${lines} · ${mounts} · ${marks}`;
+  if (!parts.length) parts.push(pick(lang, { or: 'ହାତର ଗଢ଼ଣ ବଛା', hi: 'हाथ की बनावट चुनी', en: 'hand shape picked' }));
+  return parts.join(' · ');
 }
 
 export const HAND_LABEL: Record<PalmHand, Tri> = {

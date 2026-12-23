@@ -395,8 +395,8 @@ export const PalmScanScreen: React.FC<PalmScanScreenProps> = ({ lang, hand, onHa
           <video ref={videoRef} playsInline muted className={`absolute inset-0 h-full w-full object-cover ${still ? 'hidden' : ''}`} />
           {still && <img src={still} alt="" className="absolute inset-0 h-full w-full object-cover" />}
           {phase === 'nocam' && !still && (
-            <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm leading-relaxed text-white/85" data-testid="palm-scan-nocam">
-              {message}
+            <div className="absolute inset-0 z-10 grid place-items-center p-6 text-center text-sm leading-relaxed text-white" data-testid="palm-scan-nocam">
+              <span className="rounded-2xl border border-white/20 bg-black px-4 py-3">{message}</span>
             </div>
           )}
 

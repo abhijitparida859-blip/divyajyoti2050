@@ -3,6 +3,8 @@ import React, { useRef, useState, useEffect } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RekhaKey, ParvatKey, PalmLang, HastaType } from './palmShastra1';
+import type { PalmHand } from './palmReading';
+import { evenPath, LINE_PATH, lineParts, MOUNT_AT } from './palmGeometry';
 import { Hand } from 'lucide-react';
 
 /** The small view buttons on the 3D hand keep their look; an invisible frame makes each one about 44 px tall to tap. */
@@ -46,6 +48,8 @@ export interface Palm3DProps {
   scanning?: boolean;
   hasData?: boolean;
   hasta?: HastaType;
+  /** The model is a right hand; a left one is its mirror picture. */
+  hand?: PalmHand;
   selectedElement?: { type: 'rekha' | 'parvat'; key: string } | null;
   onSelectElement?: (el: { type: 'rekha' | 'parvat'; key: string }) => void;
   lang?: PalmLang;
@@ -58,10 +62,6 @@ type VisualMode = 'skin' | 'relief' | 'holo';
 type ViewPreset = 'front' | 'relief' | 'dorsal';
 
 interface MountMeta3D {
-  x: number;
-  y: number;
-  rx: number;
-  ry: number;
   color: string;
   symbol: string;
   nameOr: string;
@@ -69,14 +69,9 @@ interface MountMeta3D {
   nameEn: string;
 }
 
-// Exact anatomical RIGHT-HAND coordinates (palm facing +Z, fingers +Y, thumb on RIGHT +X, pinky on LEFT -X)
-// Verified directly against human_hand_right.glb bone positions & palm_front_real.jpg photography!
+// Names and colours; where each one lies on the hand stands in palmGeometry.ts
 const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
   guru: {
-    x: 0.06,
-    y: -0.02,
-    rx: 0.16,
-    ry: 0.15,
     color: '#eab308',
     symbol: '♃',
     nameOr: 'ଗୁରୁ ପର୍ବତ',
@@ -84,10 +79,6 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     nameEn: 'Jupiter Mount',
   },
   shani: {
-    x: -0.14,
-    y: 0.01,
-    rx: 0.15,
-    ry: 0.15,
     color: '#38bdf8',
     symbol: '♄',
     nameOr: 'ଶନି ପର୍ବତ',
@@ -95,10 +86,6 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     nameEn: 'Saturn Mount',
   },
   surya: {
-    x: -0.33,
-    y: -0.05,
-    rx: 0.15,
-    ry: 0.15,
     color: '#f59e0b',
     symbol: '☉',
     nameOr: 'ସୂର୍ଯ୍ୟ ପର୍ବତ',
@@ -106,10 +93,6 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     nameEn: 'Sun Mount',
   },
   budha: {
-    x: -0.49,
-    y: -0.16,
-    rx: 0.15,
-    ry: 0.14,
     color: '#10b981',
     symbol: '☿',
     nameOr: 'ବୁଧ ପର୍ବତ',
@@ -117,10 +100,6 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     nameEn: 'Mercury Mount',
   },
   mangalPos: {
-    x: -0.49,
-    y: -0.39,
-    rx: 0.16,
-    ry: 0.16,
     color: '#ef4444',
     symbol: '♂+',
     nameOr: 'ଉପର ମଙ୍ଗଳ',
@@ -128,10 +107,6 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     nameEn: 'Upper Mars',
   },
   mangalNeg: {
-    x: 0.15,
-    y: -0.22,
-    rx: 0.16,
-    ry: 0.15,
     color: '#f97316',
     symbol: '♂-',
     nameOr: 'ତଳ ମଙ୍ଗଳ',
@@ -139,10 +114,6 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     nameEn: 'Lower Mars',
   },
   chandra: {
-    x: -0.39,
-    y: -0.66,
-    rx: 0.21,
-    ry: 0.24,
     color: '#c084fc',
     symbol: '☽',
     nameOr: 'ଚନ୍ଦ୍ର ପର୍ବତ',
@@ -150,10 +121,6 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     nameEn: 'Moon Mount',
   },
   shukra: {
-    x: 0.17,
-    y: -0.54,
-    rx: 0.24,
-    ry: 0.26,
     color: '#f43f5e',
     symbol: '♀',
     nameOr: 'ଶୁକ୍ର ପର୍ବତ',
@@ -161,10 +128,6 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
     nameEn: 'Venus Mount',
   },
   ketuRahu: {
-    x: -0.15,
-    y: -0.44,
-    rx: 0.18,
-    ry: 0.19,
     color: '#94a3b8',
     symbol: '☊',
     nameOr: 'ହାତର ମଝି',
@@ -173,95 +136,51 @@ const MOUNT_META_3D: Record<ParvatKey, MountMeta3D> = {
   },
 };
 
-// Exact anatomical RIGHT-HAND crease trajectories aligned 1:1 to palm_front_real.jpg & human_hand_right.glb!
 const REKHA_META_3D: Record<
   RekhaKey,
-  { color: string; nameOr: string; nameHi: string; nameEn: string; pts2D: [number, number][] }
+  { color: string; nameOr: string; nameHi: string; nameEn: string }
 > = {
   ayu: {
     color: '#f59e0b',
     nameOr: 'ଜୀବନ ରେଖା',
     nameHi: 'जीवन रेखा',
     nameEn: 'Life Line',
-    pts2D: [
-      [0.24, -0.19],
-      [0.10, -0.30],
-      [-0.02, -0.45],
-      [-0.08, -0.62],
-      [-0.08, -0.78],
-    ],
   },
   buddhi: {
     color: '#10b981',
     nameOr: 'ମସ୍ତିଷ୍କ ରେଖା',
     nameHi: 'मस्तिष्क रेखा',
     nameEn: 'Head Line',
-    pts2D: [
-      [0.22, -0.19],
-      [0.03, -0.26],
-      [-0.17, -0.35],
-      [-0.36, -0.45],
-      [-0.50, -0.54],
-    ],
   },
   hridaya: {
     color: '#f43f5e',
     nameOr: 'ହୃଦୟ ରେଖା',
     nameHi: 'हृदय रेखा',
     nameEn: 'Heart Line',
-    pts2D: [
-      [-0.55, -0.28],
-      [-0.38, -0.24],
-      [-0.19, -0.18],
-      [-0.02, -0.10],
-      [0.12, -0.02],
-    ],
   },
   bhagya: {
     color: '#38bdf8',
     nameOr: 'ଭାଗ୍ୟ ରେଖା',
     nameHi: 'भाग्य रेखा',
     nameEn: 'Fate Line',
-    pts2D: [
-      [-0.16, -0.78],
-      [-0.17, -0.52],
-      [-0.16, -0.28],
-      [-0.14, -0.05],
-    ],
   },
   surya: {
     color: '#fbbf24',
     nameOr: 'ସୂର୍ଯ୍ୟ ରେଖା',
     nameHi: 'सूर्य रेखा',
     nameEn: 'Sun Line',
-    pts2D: [
-      [-0.27, -0.46],
-      [-0.30, -0.26],
-      [-0.33, -0.08],
-    ],
   },
   vivaha: {
     color: '#fb7185',
     nameOr: 'ବିବାହ ରେଖା',
     nameHi: 'विवाह रेखा',
     nameEn: 'Marriage Line',
-    pts2D: [
-      [-0.57, -0.21],
-      [-0.50, -0.21],
-      [-0.43, -0.21],
-    ],
   },
   swasthya: {
     color: '#06b6d4',
     nameOr: 'ବୁଧ ରେଖା',
     nameHi: 'बुध रेखा',
     nameEn: 'Mercury Line',
-    pts2D: [
-      [-0.12, -0.72],
-      [-0.25, -0.49],
-      [-0.38, -0.29],
-      [-0.47, -0.17],
-    ],
   },
 };
 
@@ -300,6 +219,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
   scanning = false,
   hasData = true,
   hasta = 'akasha',
+  hand = 'right',
   selectedElement = null,
   onSelectElement,
   lang = 'or',
@@ -325,6 +245,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
   const scanningRef = useRef(scanning);
   const hasDataRef = useRef(hasData);
   const hastaRef = useRef(hasta);
+  const handRef = useRef(hand);
   const selectedRef = useRef(selectedElement);
   const modeRef = useRef<VisualMode>(visualMode);
   const orbitRef = useRef(autoOrbit);
@@ -339,6 +260,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
   useEffect(() => { scanningRef.current = scanning; }, [scanning]);
   useEffect(() => { hasDataRef.current = hasData; }, [hasData]);
   useEffect(() => { hastaRef.current = hasta; }, [hasta]);
+  useEffect(() => { handRef.current = hand; }, [hand]);
   useEffect(() => { selectedRef.current = selectedElement; }, [selectedElement]);
   useEffect(() => { modeRef.current = visualMode; }, [visualMode]);
   useEffect(() => { orbitRef.current = autoOrbit; }, [autoOrbit]);
@@ -424,6 +346,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
 
     const handGroup = new THREE.Group();
     handGroup.position.set(0, -0.09, 0);
+    handGroup.scale.x = handRef.current === 'left' ? -1 : 1;
     scene.add(handGroup);
 
     // === LOAD REAL PHOTOREALISTIC HUMAN PALM & DORSAL TEXTURES ===
@@ -555,41 +478,57 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       baseZ: number;
     }[] = [];
 
+    /** One line: its places on the skin, the pieces drawn now, and an unseen thicker one to tap. */
     const rekhaNodes: {
       key: RekhaKey;
-      mesh: THREE.Mesh;
-      auraMesh: THREE.Mesh;
+      at: THREE.Vector3[];
+      pieces: THREE.Group;
       mat: THREE.MeshStandardMaterial;
       auraMat: THREE.MeshBasicMaterial;
       baseColor: string;
+      drawn: string;
     }[] = [];
+
+    /** How far the skin stands out here for the levels of the mounts. */
+    const bulge = (x: number, y: number) => {
+      let dz = 0;
+      for (const k of Object.keys(MOUNT_AT) as ParvatKey[]) {
+        const delta = currentMountScales[k] - 1;
+        if (Math.abs(delta) < 0.002) continue;
+        const m = MOUNT_AT[k];
+        const q = ((x - m.x) ** 2 + (y - m.y) ** 2) / (m.r * 1.15) ** 2;
+        if (q < 6) dz += delta * 0.055 * Math.exp(-q);
+      }
+      return dz;
+    };
 
     const applyPalmSculpt = () => {
       if (!handMesh || !basePositions || !baseNormals) return;
       const geo = handMesh.geometry;
       const posAttr = geo.attributes.position as THREE.BufferAttribute;
-      const count = posAttr.count;
-      for (let i = 0; i < count; i++) {
-        const bx = basePositions[i * 3];
+      for (let i = 0; i < posAttr.count; i++) {
         const by = basePositions[i * 3 + 1];
-        const bz = basePositions[i * 3 + 2];
         const nz = baseNormals[i * 3 + 2];
-        if (nz > 0.25 && by < 0.08 && by > -0.95) {
-          let dz = 0;
-          (Object.keys(MOUNT_META_3D) as ParvatKey[]).forEach((k) => {
-            const m = MOUNT_META_3D[k];
-            const delta = currentMountScales[k] - 1.0;
-            if (Math.abs(delta) < 0.002) return;
-            const dx = (bx - m.x) / m.rx;
-            const dy = (by - m.y) / m.ry;
-            const g = Math.exp(-(dx * dx + dy * dy));
-            dz += delta * 0.042 * g;
-          });
-          posAttr.setZ(i, bz + dz * Math.min(1, (nz - 0.25) / 0.45));
+        if (nz > 0.25 && by < 0.38 && by > -0.95) {
+          posAttr.setZ(i, basePositions[i * 3 + 2] + bulge(basePositions[i * 3], by) * Math.min(1, (nz - 0.25) / 0.45));
         }
       }
       posAttr.needsUpdate = true;
       geo.computeVertexNormals();
+    };
+
+    /** Draws a line as the reading says: shorter, thinner or in two pieces, always on the skin. */
+    const drawRekha = (node: (typeof rekhaNodes)[number], o: { visible: string; length?: string; depth?: string }, big: boolean) => {
+      for (const m of node.pieces.children) (m as THREE.Mesh).geometry.dispose();
+      node.pieces.clear();
+      const r = (o.depth === 'deep' ? 0.0125 : o.depth === 'shallow' ? 0.007 : 0.0095) * (big ? 1.25 : 1);
+      for (const [a, b] of lineParts(o)) {
+        const last = node.at.length - 1;
+        const pts = node.at.slice(Math.round(a * last), Math.round(b * last) + 1).map((p) => new THREE.Vector3(p.x, p.y, p.z + bulge(p.x, p.y)));
+        if (pts.length < 3) continue;
+        const curve = new THREE.CatmullRomCurve3(pts);
+        node.pieces.add(new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 2, r, 8, false), node.mat), new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length, r * 2.2, 8, false), node.auraMat));
+      }
     };
 
     // === LOAD REAL ANATOMICAL LOOP-SUBDIVIDED HUMAN RIGHT HAND GLB ===
@@ -608,14 +547,14 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       handMesh = foundMesh as THREE.Mesh;
       handMesh.material = skinMat;
       handMesh.geometry.computeVertexNormals();
-      handGroup.add(handMesh);
-
       const posAttr = handMesh.geometry.attributes.position as THREE.BufferAttribute;
       const normAttr = handMesh.geometry.attributes.normal as THREE.BufferAttribute;
       basePositions = new Float32Array(posAttr.array as Float32Array);
       baseNormals = new Float32Array(normAttr.array as Float32Array);
 
-      // Raycast directly onto the real 3D human palm surface to snap all 9 Mounts & 7 Rekhas with sub-mm precision!
+      // Rays straight down on the palm give the height of every mount and line. The hand is not in its turning,
+      // floating group yet: measured inside it, everything lay about 0.1 units too low.
+      handMesh.removeFromParent();
       handMesh.updateMatrixWorld(true);
       const surfRay = new THREE.Raycaster();
       const rayDir = new THREE.Vector3(0, 0, -1);
@@ -635,7 +574,8 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       // Build 9 surface-snapped Planetary Mount pins
       (Object.keys(MOUNT_META_3D) as ParvatKey[]).forEach((key) => {
         const meta = MOUNT_META_3D[key];
-        const baseZ = snapToPalmZ(meta.x, meta.y, 0.014);
+        const at = MOUNT_AT[key];
+        const baseZ = snapToPalmZ(at.x, at.y, 0.014);
 
         const coreMat = new THREE.MeshStandardMaterial({
           color: meta.color,
@@ -647,7 +587,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
           opacity: 0.65,
         });
         const core = new THREE.Mesh(new THREE.SphereGeometry(0.017, 14, 14), coreMat);
-        core.position.set(meta.x, meta.y, baseZ);
+        core.position.set(at.x, at.y, baseZ);
 
         const ringMat = new THREE.MeshBasicMaterial({
           color: meta.color,
@@ -656,57 +596,42 @@ export const Palm3D: React.FC<Palm3DProps> = ({
           side: THREE.DoubleSide,
         });
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.028, 0.038, 28), ringMat);
-        ring.position.set(meta.x, meta.y, baseZ + 0.002);
+        ring.position.set(at.x, at.y, baseZ + 0.002);
 
         const hit = new THREE.Mesh(
           new THREE.SphereGeometry(0.105, 10, 10),
           new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
         );
-        hit.position.set(meta.x, meta.y, baseZ + 0.015);
+        hit.position.set(at.x, at.y, baseZ + 0.015);
         hit.userData = { type: 'parvat', key };
         clickableMeshes.push(hit);
 
         const glyph = makeCompactGlyphSprite(meta.symbol, meta.color);
-        glyph.position.set(meta.x, meta.y + 0.06, baseZ + 0.065);
+        glyph.position.set(at.x, at.y + 0.06, baseZ + 0.065);
         glyph.visible = false;
 
         handGroup.add(core, ring, hit, glyph);
-        mountNodes.push({ key, core, ring, hit, glyph, coreMat, ringMat, x: meta.x, y: meta.y, baseZ });
+        mountNodes.push({ key, core, ring, hit, glyph, coreMat, ringMat, x: at.x, y: at.y, baseZ });
       });
 
-      // Build 7 surface-snapped Vedic Rekha filaments
+      // The seven lines, each on its real crease
       (Object.keys(REKHA_META_3D) as RekhaKey[]).forEach((key) => {
         const cfg = REKHA_META_3D[key];
-        const dense2D = new THREE.SplineCurve(cfg.pts2D.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(28);
-        const pts3D = dense2D.map((v2) => new THREE.Vector3(v2.x, v2.y, snapToPalmZ(v2.x, v2.y, 0.009)));
-        const curve = new THREE.CatmullRomCurve3(pts3D);
-        const radius = key === 'ayu' || key === 'buddhi' || key === 'hridaya' ? 0.0085 : 0.0065;
-
-        const mat = new THREE.MeshStandardMaterial({
-          color: cfg.color,
-          emissive: cfg.color,
-          emissiveIntensity: 0.65,
-          roughness: 0.25,
-          metalness: 0.2,
-          transparent: true,
-          opacity: 0.85,
-        });
-        const auraMat = new THREE.MeshBasicMaterial({
-          color: cfg.color,
-          transparent: true,
-          opacity: 0.0,
-          depthWrite: false,
-        });
-
-        const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, radius, 8, false), mat);
-        const auraMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, radius * 2.1, 8, false), auraMat);
-        mesh.userData = { type: 'rekha', key };
-        clickableMeshes.push(mesh);
-
-        handGroup.add(mesh, auraMesh);
-        rekhaNodes.push({ key, mesh, auraMesh, mat, auraMat, baseColor: cfg.color });
+        const at = evenPath(LINE_PATH[key], 61).map(([x, y]) => new THREE.Vector3(x, y, snapToPalmZ(x, y, 0.008)));
+        const mat = new THREE.MeshStandardMaterial({ color: cfg.color, emissive: cfg.color, emissiveIntensity: 0.65, roughness: 0.25, metalness: 0.2, transparent: true, opacity: 0.85 });
+        const auraMat = new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0, depthWrite: false });
+        const hit = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(at), 40, 0.034, 6, false),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        hit.userData = { type: 'rekha', key };
+        clickableMeshes.push(hit);
+        const pieces = new THREE.Group();
+        handGroup.add(pieces, hit);
+        rekhaNodes.push({ key, at, pieces, mat, auraMat, baseColor: cfg.color, drawn: '' });
       });
 
+      handGroup.add(handMesh);
       setMeshLoaded(true);
     });
 
@@ -814,10 +739,14 @@ export const Palm3D: React.FC<Palm3DProps> = ({
 
     // === ANIMATION LOOP ===
     const clock = new THREE.Clock();
+    let onScreen = true;
+    const seen = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; }) : null;
+    seen?.observe(container);
     let animId = 0;
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
+      if (!onScreen) return;
       const elapsed = clock.getElapsedTime();
 
       camera.position.z += (targetZoom - camera.position.z) * 0.08;
@@ -829,7 +758,9 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       const hType = hastaRef.current;
       const targetScaleX = !activeData ? 1.0 : hType === 'prithvi' ? 1.05 : hType === 'jala' ? 0.95 : 1.0;
       const targetScaleY = !activeData ? 1.0 : hType === 'agni' || hType === 'jala' ? 1.04 : hType === 'prithvi' ? 0.97 : 1.0;
-      handGroup.scale.x += (targetScaleX - handGroup.scale.x) * 0.06;
+      const side = handRef.current === 'left' ? -1 : 1;
+      const wide = Math.abs(handGroup.scale.x);
+      handGroup.scale.x = side * (wide + (targetScaleX - wide) * 0.06);
       handGroup.scale.y += (targetScaleY - handGroup.scale.y) * 0.06;
 
       // Visual Shader Modes: Real Photographic Skin vs Sculpted Bronze Relief vs glow view
@@ -879,11 +810,12 @@ export const Palm3D: React.FC<Palm3DProps> = ({
         }
       });
       if (needsSculpt) applyPalmSculpt();
+      const shape = (Object.keys(currentMountScales) as ParvatKey[]).map((k) => currentMountScales[k].toFixed(2)).join();
 
       // View Presets
       const preset = presetRef.current;
       const targetPresetX = preset === 'relief' ? -0.44 : preset === 'dorsal' ? -0.04 : 0.0;
-      const targetPresetY = preset === 'relief' ? 0.48 : preset === 'dorsal' ? Math.PI : 0.0;
+      const targetPresetY = preset === 'relief' ? 0.48 * side : preset === 'dorsal' ? Math.PI : 0.0;
 
       if (!isDragging) {
         const orbitOffset = orbitRef.current ? Math.sin(elapsed * 0.48) * 0.16 : 0;
@@ -899,10 +831,10 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       const sel = selectedRef.current;
       const labelsOn = labelsRef.current;
       const linesOn = linesToggleRef.current;
-      mountNodes.forEach(({ key, core, ring, hit, glyph, coreMat, ringMat, baseZ, x }) => {
+      mountNodes.forEach(({ key, core, ring, hit, glyph, coreMat, ringMat, baseZ, x, y }) => {
         const level = activeData ? currentMounts[key]?.level || 'normal' : 'normal';
         const isSelected = sel?.type === 'parvat' && sel?.key === key;
-        const elevLift = (currentMountScales[key] - 1.0) * 0.032;
+        const elevLift = bulge(x, y);
 
         core.position.z = baseZ + elevLift;
         ring.position.z = baseZ + elevLift + 0.002;
@@ -926,54 +858,30 @@ export const Palm3D: React.FC<Palm3DProps> = ({
         ringMat.opacity = isSelected ? 0.88 : level === 'raised' && activeData ? 0.55 : 0.22;
       });
 
-      // Update 7 Surface-Snapped Rekha Filaments
+      // The lines
       const currentLines = linesRef.current;
-      rekhaNodes.forEach(({ key, mesh, auraMesh, mat, auraMat, baseColor }) => {
-        const d = currentLines[key];
+      rekhaNodes.forEach((node) => {
+        const { key, mat, auraMat } = node;
         const isSelected = sel?.type === 'rekha' && sel?.key === key;
-
-        if (!linesOn && !isSelected) {
-          mesh.visible = false;
-          auraMesh.visible = false;
-          return;
+        node.pieces.visible = linesOn || isSelected;
+        if (!node.pieces.visible) return;
+        // Nothing read yet: only a breath of colour over the real creases of the photo
+        const o = activeData ? currentLines[key] ?? { visible: 'absent' } : { visible: 'clear', length: 'long', depth: 'medium' };
+        const now = `${o.visible}|${o.length}|${o.depth}|${isSelected}|${shape}`;
+        if (now !== node.drawn) {
+          node.drawn = now;
+          drawRekha(node, o, isSelected);
         }
-        mesh.visible = true;
-        auraMesh.visible = true;
-
         if (!activeData && !isSelected) {
-          // Unscanned: let the REAL photographic palm creases take center stage!
-          mat.color.set(baseColor);
-          mat.opacity = mode === 'holo' ? 0.65 : 0.16;
+          mat.opacity = mode === 'holo' ? 0.65 : 0.22;
           mat.emissiveIntensity = mode === 'holo' ? 0.85 : 0.25;
           auraMat.opacity = 0;
-          mesh.scale.set(1, 1, 0.85);
           return;
         }
-
-        const vis = d?.visible || 'clear';
-        if (vis === 'absent') {
-          mat.color.set(baseColor);
-          mat.opacity = isSelected ? 0.48 : 0.08;
-          mat.emissiveIntensity = 0.12;
-          auraMat.opacity = 0;
-        } else if (vis === 'broken') {
-          mat.color.set('#ef4444');
-          mat.opacity = 0.65 + Math.sin(elapsed * 5.5) * 0.25;
-          mat.emissiveIntensity = isSelected ? 1.25 : 0.72;
-          auraMat.opacity = isSelected ? 0.28 : 0.1;
-        } else if (vis === 'faint') {
-          mat.color.set(baseColor);
-          mat.opacity = isSelected ? 0.88 : 0.42;
-          mat.emissiveIntensity = isSelected ? 1.05 : 0.36;
-          auraMat.opacity = isSelected ? 0.22 : 0;
-        } else {
-          mat.color.set(baseColor);
-          mat.opacity = 0.88;
-          mat.emissiveIntensity = (isSelected ? 1.35 : 0.7) + Math.sin(elapsed * 2.5 + key.charCodeAt(0) * 0.3) * 0.15;
-          auraMat.opacity = isSelected ? 0.3 : 0.06;
-        }
-        const depthScale = isSelected ? 1.3 : d?.depth === 'deep' ? 1.15 : d?.depth === 'shallow' ? 0.85 : 1.0;
-        mesh.scale.set(1, 1, depthScale);
+        const faint = o.visible === 'faint';
+        mat.opacity = isSelected ? 0.95 : faint ? 0.5 : 0.92;
+        mat.emissiveIntensity = (isSelected ? 1.25 : faint ? 0.4 : 0.75) + Math.sin(elapsed * 2.5 + key.charCodeAt(0) * 0.3) * 0.12;
+        auraMat.opacity = isSelected ? 0.3 : faint ? 0 : 0.1;
       });
 
       scanBeam.visible = scanningRef.current;
@@ -1002,6 +910,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       isDisposed = true;
       cancelAnimationFrame(animId);
       resizeObserver.disconnect();
+      seen?.disconnect();
       canvas.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('mousemove', onPointerMove);
       window.removeEventListener('mouseup', onPointerUp);
