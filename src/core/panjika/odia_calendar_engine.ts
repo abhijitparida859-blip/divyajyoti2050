@@ -3167,7 +3167,8 @@ export function calculateOdiaCalendarDay(
     String(v).replace(/\d/g, (ch) => ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'][+ch]);
   const dinaH = Math.floor(daySpan / 60);
   const dinaM = daySpan % 60;
-  const dinaDandaTotalPalas = Math.round((daySpan / 24) * 60);
+  // Halves go to the night (as on the first page), so day and night add up to 60 Ghati
+  const dinaDandaTotalPalas = Math.ceil((daySpan / 24) * 60 - 0.5);
   const dinaDanda = Math.floor(dinaDandaTotalPalas / 60);
   const dinaPala = dinaDandaTotalPalas % 60;
 
