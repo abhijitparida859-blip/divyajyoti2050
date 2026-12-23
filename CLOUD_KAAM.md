@@ -7,7 +7,7 @@ The older tasks (Mala, Meditation, Palm, Compass, Journey, Family Tithi, Milan, 
 | No. | Part | Effort | Branch | State |
 |---|---|---|---|---|
 | 1 | Kundali page, its locks and book prices | high | `feature/audit-kundali` | done by the local session, see "Baaki" in `docs/cloud/audit-kundali.md`; that rest goes with part 9 |
-| 2 | Kundali Milan, wedding card and video | high | `cloud/audit-milan` | open |
+| 2 | Kundali Milan, wedding card and video | high | `cloud/audit-milan` | waits until `feature/prices` is in `main` (the local session is putting locks there); begin with part 3 |
 | 3 | Panchang page and its data, all 36 states | high | `cloud/audit-panchang` | open |
 | 4 | Calendar page and print studio | high | `cloud/audit-calendar` | open |
 | 5 | Planner, alarms, reminders, widget (web side) | high | `cloud/audit-planner` | open |
@@ -15,7 +15,10 @@ The older tasks (Mala, Meditation, Palm, Compass, Journey, Family Tithi, Milan, 
 | 7 | Palm, Services, search, Compass, Journey, Family Tithi | medium | `cloud/audit-palm-services` | open |
 | 8 | Greetings, sounds, first launch, Settings, location, backup | high | `cloud/audit-settings` | open |
 | 9 | Whole app: speed, memory, old phones, offline, safety, left-over code | high | `cloud/audit-whole-app` | open, last |
-| 10 | All prices, ads and the Google Play purchase path | high | `cloud/prices` | **waits: only when the owner says so in plain words** |
+| 10 | All prices, ads and the Google Play purchase path | high | `feature/prices` | **being done by the local session: do not touch it** |
+
+Until `feature/prices` is in `main`, leave these alone and write a fault in them into your report instead: `src/core/commerce/`, `src/components/commerce/`,
+and every price, lock, ad or "buy" button on a page. Everything else of parts 2 to 9 is yours.
 
 When a part is ready, set its state to `ready, PR <number>` on its own branch. If an open pull request for a part exists already, go on
 with that branch. Stop after one part and tell the owner; do not begin the next by yourself (the owner has a daily money limit).
