@@ -13,7 +13,7 @@ import { useI18n } from '../../localization/i18n';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { useCommerce } from '../../core/commerce/useCommerce';
-import { BottomSheet } from '../ui/BottomSheet';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
 import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import { openCompass } from '../../core/ui/compass';
@@ -21,8 +21,8 @@ import { openPrintStudio } from '../../core/ui/printStudio';
 import { openJourney, openTithiYaad } from '../../core/ui/dailyScreens';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { openSupport } from '../../core/support/support';
-import { SevaMenu, type SevaItem } from './SevaMenu';
-import { SevaSearch } from './SevaSearch';
+import type { SevaItem } from './SevaMenu';
+import { SevaPage } from './nagari/SevaPage';
 import type { SearchTool } from '../../core/search/appSearch';
 import type { NavTab } from './navTab';
 
@@ -64,7 +64,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
   const { language } = useI18n();
   const commerce = useCommerce();
   const [moreOpen, setMoreOpen] = useState(false);
-  const [query, setQuery] = useState('');
   const navRef = useRef<HTMLElement | null>(null);
   const pick = (t: Tri) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
 
@@ -91,10 +90,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
     setMoreOpen(false);
     onSelectTab(tab);
   };
-  // A new visit to the menu starts with an empty search box.
-  useEffect(() => {
-    if (!moreOpen) setQuery('');
-  }, [moreOpen]);
+  useBackToClose(moreOpen, 'djSevaSheet', () => setMoreOpen(false));
 
   const openItem = (item: SevaItem | SearchTool) => {
     if (item.action) {
@@ -122,12 +118,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
         ref={navRef}
         data-testid="dj-bottom-nav"
         aria-label={pick({ or: 'ମୁଖ୍ୟ ମେନୁ', hi: 'मुख्य मेनू', en: 'Main menu' })}
-        className="fixed bottom-0 inset-x-0 z-50 bg-dj-surface border-t border-dj-line print:hidden"
+        className={`fixed bottom-0 inset-x-0 bg-dj-surface border-t border-dj-line print:hidden ${moreOpen ? 'z-[10031]' : 'z-50'}`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="grid grid-cols-5 max-w-xl mx-auto">
           {PRIMARY_ITEMS.map(({ id, label, Icon }) => {
-            const isActive = id === 'more' ? MORE_TAB_IDS.has(activeTab) || moreOpen : activeTab === id;
+            const isActive = id === 'more' ? MORE_TAB_IDS.has(activeTab) || moreOpen : activeTab === id && !moreOpen;
             const isCentre = id === 'todo';
             return (
               <button
@@ -135,7 +131,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
                 type="button"
                 data-tour={`nav-${id}`}
                 aria-current={isActive ? 'page' : undefined}
-                onClick={() => (id === 'more' ? setMoreOpen(true) : go(id))}
+                aria-expanded={id === 'more' ? moreOpen : undefined}
+                onClick={() => (id === 'more' ? setMoreOpen((o) => !o) : go(id))}
                 className={`relative flex flex-col items-center justify-center gap-1 min-h-[3.75rem] px-0.5 py-1.5 cursor-pointer active:scale-95 transition-colors touch-manipulation ${
                   isActive ? 'text-dj-accent' : 'text-dj-muted'
                 }`}
@@ -169,60 +166,53 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
         </div>
       </nav>
 
-      <BottomSheet
-        open={moreOpen}
-        onClose={() => setMoreOpen(false)}
-        title={pick({ or: 'ସେବା ମେନୁ', hi: 'सेवा मेनू', en: 'Services' })}
-        closeLabel={pick({ or: 'ବନ୍ଦ କରନ୍ତୁ', hi: 'बंद करें', en: 'Close' })}
-        testId="dj-more-sheet"
-        backKey="djSevaSheet"
-      >
-        <SevaSearch
-          query={query}
-          onQuery={setQuery}
-          onTool={openItem}
+      {moreOpen && (
+        <SevaPage
+          activeTab={activeTab}
+          onOpen={openItem}
           onFestival={(hit) => {
             requestPanjikaTarget('day', hit.iso);
             go('panjika');
           }}
+          onClose={() => setMoreOpen(false)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  entitlementService.openModal({ tab: isPaid ? 'vault' : 'plans' });
+                }}
+                className="w-full flex items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-4 py-3 min-h-[3.5rem] text-left cursor-pointer hover:bg-dj-surface-2"
+              >
+                <Crown className="w-6 h-6 text-dj-accent shrink-0" />
+                <span className="flex-1 text-base font-medium">
+                  {isAppAllFree()
+                    ? pick({ or: 'ମୋ କୁଣ୍ଡଳୀ ଓ ଖାତା', hi: 'मेरी कुण्डलियाँ और खाता', en: 'My Kundalis and account' })
+                    : isPaid
+                    ? pick({ or: 'ମୋ ପ୍ଲାନ୍ ଓ କୁଣ୍ଡଳୀ', hi: 'मेरा प्लान और कुण्डलियाँ', en: 'My plan and Kundalis' })
+                    : pick({ or: 'PRO — ବିଜ୍ଞାପନ ମୁକ୍ତ', hi: 'PRO — विज्ञापन मुक्त', en: 'PRO — ad-free' })}
+                </span>
+                <ChevronRight className="w-5 h-5 text-dj-muted shrink-0" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onOpenSettings();
+                }}
+                className="w-full flex items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-4 py-3 min-h-[3.5rem] text-left cursor-pointer hover:bg-dj-surface-2"
+              >
+                <Settings className="w-6 h-6 text-dj-accent shrink-0" />
+                <span className="flex-1 text-base font-medium">
+                  {pick({ or: 'ସେଟିଂସ୍', hi: 'सेटिंग्स', en: 'Settings' })}
+                </span>
+                <ChevronRight className="w-5 h-5 text-dj-muted shrink-0" />
+              </button>
+            </>
+          }
         />
-        {!query.trim() && <SevaMenu language={language} activeTab={activeTab} onOpen={openItem} />}
-
-        <div className={`mt-4 space-y-2 ${query.trim() ? 'hidden' : ''}`}>
-          <button
-            type="button"
-            onClick={() => {
-              setMoreOpen(false);
-              entitlementService.openModal({ tab: isPaid ? 'vault' : 'plans' });
-            }}
-            className="w-full flex items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-4 py-3 min-h-[3.5rem] text-left cursor-pointer hover:bg-dj-surface-2"
-          >
-            <Crown className="w-6 h-6 text-dj-accent shrink-0" />
-            <span className="flex-1 text-base font-medium">
-              {isAppAllFree()
-                ? pick({ or: 'ମୋ କୁଣ୍ଡଳୀ ଓ ଖାତା', hi: 'मेरी कुण्डलियाँ और खाता', en: 'My Kundalis and account' })
-                : isPaid
-                ? pick({ or: 'ମୋ ପ୍ଲାନ୍ ଓ କୁଣ୍ଡଳୀ', hi: 'मेरा प्लान और कुण्डलियाँ', en: 'My plan and Kundalis' })
-                : pick({ or: 'PRO — ବିଜ୍ଞାପନ ମୁକ୍ତ', hi: 'PRO — विज्ञापन मुक्त', en: 'PRO — ad-free' })}
-            </span>
-            <ChevronRight className="w-5 h-5 text-dj-muted shrink-0" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMoreOpen(false);
-              onOpenSettings();
-            }}
-            className="w-full flex items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-4 py-3 min-h-[3.5rem] text-left cursor-pointer hover:bg-dj-surface-2"
-          >
-            <Settings className="w-6 h-6 text-dj-accent shrink-0" />
-            <span className="flex-1 text-base font-medium">
-              {pick({ or: 'ସେଟିଂସ୍', hi: 'सेटिंग्स', en: 'Settings' })}
-            </span>
-            <ChevronRight className="w-5 h-5 text-dj-muted shrink-0" />
-          </button>
-        </div>
-      </BottomSheet>
+      )}
     </>
   );
 };

@@ -65,7 +65,8 @@ describe('search in the app', () => {
 
   it('sits at the top of the Services menu', () => {
     const nav = fs.readFileSync('src/components/layout/BottomNav.tsx', 'utf8');
-    expect(nav).toContain('<SevaSearch');
+    expect(nav).toContain('<SevaPage');
+    expect(fs.readFileSync('src/components/layout/nagari/SevaPage.tsx', 'utf8')).toContain('<SevaSearch');
     expect(nav).toContain("requestPanjikaTarget('day', hit.iso)");
   });
 });
