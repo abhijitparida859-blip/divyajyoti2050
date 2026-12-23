@@ -239,13 +239,13 @@ describe('Wedding invitation: where it opens', () => {
     expect(takeVivahStudioStart()).toBeNull();
   });
 
-  it('Calendar wedding days, Milan and Greetings open the new maker; the old studio is gone', () => {
+  it('Calendar wedding days and Milan open the new maker, Greetings has no weddings; the old studio is gone', () => {
     expect(read('components/calendar/CalendarMuhurtaScreen.tsx')).toContain('muhurta-make-invite');
     const milan = read('components/milan/MilanMatchView.tsx');
     expect(milan).toContain('openVivahStudio');
     expect(milan).not.toContain('WeddingInviteStudioModal');
     expect(fs.existsSync(path.resolve(__dirname, '../components/milan/WeddingInviteStudioModal.tsx'))).toBe(false);
-    expect(read('components/studio/StatusStudio.tsx')).toContain('poster-open-vivah-studio');
+    expect(read('components/studio/StatusStudio.tsx')).not.toMatch(/vivah/i);
     expect(read('App.tsx')).toContain('OPEN_VIVAH_STUDIO_EVENT');
   });
 

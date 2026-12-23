@@ -34,7 +34,6 @@ export function isVideoStyleId(v: unknown): v is VideoStyleId {
 /** A fitting opening for each occasion (the user can pick any other). */
 export function defaultVideoStyleFor(occasion: WishOccasionId): VideoStyleId {
   switch (occasion) {
-    case 'wedding_invite':
     case 'anniversary':
       return 'envelope';
     case 'shraddhanjali':

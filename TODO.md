@@ -49,8 +49,8 @@ notification, dragging the Sun with a finger, the photo from the phone's gallery
 **Planner: all three looks built on `feature/planner-ghadi` (23 Dec 2026, owner: "tino rakho"): Rajsi Ghadi, Samay ki Nadi, Kamal Sarovar.** In `main`. Not tried on a real phone yet.
 **Palm: all three looks built on `feature/palm-looks` (23 Dec 2026, owner: "Teeno banao"): Hast Dweep, Graha Hast, Samudrik Pothi**, with a new 3-page PDF and card and all eight faults of the old page put right. Not tried on a real phone yet: smoothness and heat of the island, the scan with the real camera, dragging the hand.
 **Right after Palm (owner, 23 Dec 2026), in this order:**
-1. **Every sound of the app, one by one:** built on `feature/sound-check` (23 Dec 2026). All were measured, weak ones made anew. Open: the owner's own ears (list of sounds to change), a real phone speaker, the six bells and the daily Rashifal in a real notification.
-2. **Greetings (शुभ संदेश): take out every wedding card and wedding video choice**, because the wedding card and video live on the Milan page. The owner decided this on 23 Dec 2026, so the question below about the old wedding invite is answered: remove it.
+1. **Every sound of the app, one by one:** in `main` since 23 Dec 2026. All were measured, weak ones made anew. Open: the owner's own ears (list of sounds to change), a real phone speaker, the six bells and the daily Rashifal in a real notification.
+2. **Greetings (शुभ संदेश) without weddings:** built on `feature/greetings-no-wedding` (23 Dec 2026). The wedding card and video stay on the Milan page, the Calendar's wedding days and their own Services tile.
 3. **List of every feature with its plan (owner, 23 Dec 2026, "iske baad"):** open every page and every feature one by one and write for each: free, ad (which kind, where) or paid (which plan, which price), what the code does today and what is only talked about. Then the owner takes the final decision on all paid plans from that list. No price or payment code before that.
 4. Then the Services page, pictures first.
 

@@ -62,7 +62,7 @@ export const MUSIC_CATEGORIES: readonly {
   { id: 'all', emoji: '🎶', label: { or: 'ସମସ୍ତ ସଙ୍ଗୀତ', hi: 'सभी संगीत', en: 'All music' } },
   { id: 'original', emoji: '✨', label: { or: 'ଦିବ୍ୟଜ୍ୟୋତି ମୌଳିକ', hi: 'दिव्यज्योति ओरिजिनल', en: 'DivyaJyoti Originals' } },
   { id: 'romantic', emoji: '💖', label: { or: 'ରୋମାଣ୍ଟିକ୍ ଓ ରିଲ୍ସ', hi: 'रोमांटिक व रील्स', en: 'Romantic Reels' } },
-  { id: 'wedding', emoji: '💍', label: { or: 'ବିବାହ ଓ ବଲିଉଡ୍', hi: 'शादी व बॉलीवुड', en: 'Wedding & Royal' } },
+  { id: 'wedding', emoji: '💍', label: { or: 'ରାଜକୀୟ ଓ ବଲିଉଡ୍', hi: 'शाही व बॉलीवुड', en: 'Royal & Bollywood' } },
   { id: 'birthday', emoji: '🎂', label: { or: 'ଜନ୍ମଦିନ ଓ ପାର୍ଟି', hi: 'जन्मदिन व पार्टी', en: 'Birthday & Party' } },
   { id: 'bhakti', emoji: '🕉️', label: { or: 'ଭକ୍ତି ଓ ଧ୍ୟାନ', hi: 'भक्ति व ध्यान', en: 'Devotion & calm' } },
   { id: 'peace', emoji: '🌙', label: { or: 'ଶାନ୍ତ ଓ Lo-Fi', hi: 'शांत व Lo-Fi', en: 'Calm & Lo-Fi' } },

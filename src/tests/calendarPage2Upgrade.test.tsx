@@ -393,11 +393,11 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(statusSrc).toContain('brandLogoUrl');
     expect(statusSrc).toContain('getOfficialAppBrandName');
 
-    // 2. All 10 Indian Wish & Invitation Categories exist (including Birthday, Luxury Wedding Invite, Gita Suvichar)
-    expect(ROYAL_WISH_OCCASIONS.length).toBe(10);
+    // 2. Nine occasions; weddings have their own maker on the Marriage Match page
+    expect(ROYAL_WISH_OCCASIONS.length).toBe(9);
     const ids = ROYAL_WISH_OCCASIONS.map((o) => o.id);
     expect(ids).toContain('birthday');
-    expect(ids).toContain('wedding_invite');
+    expect(ids).not.toContain('wedding_invite');
     expect(ids).toContain('gita_suvichar');
     expect(ids).toContain('anniversary');
     expect(ids).toContain('griha_pravesh');
@@ -454,9 +454,9 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     );
     expect(hiStudio).toContain('गीता');
     expect(hiStudio).toContain('data-testid="poster-occasion-birthday"');
-    // The old wedding tile left Shubh Sandesh (owner, Dec 2026); its tile now opens the Vivah card maker.
+    // The old wedding tile left Shubh Sandesh (owner, Dec 2026); no way to a wedding card is left here.
     expect(hiStudio).not.toContain('data-testid="poster-occasion-wedding_invite"');
-    expect(hiStudio).toContain('data-testid="poster-open-vivah-studio"');
+    expect(hiStudio).not.toContain('data-testid="poster-open-vivah-studio"');
     expect(hiStudio).toContain('data-testid="poster-format-video"');
     expect(hiStudio).toContain('data-testid="poster-theme-palace_jharokha"');
     expect(hiStudio).toContain('data-testid="poster-theme-blush_rose_royal"');
@@ -768,7 +768,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(textsDrawn.some((t) => t.includes('⏰'))).toBe(false);
     expect(textsDrawn.some((t) => t.includes('କୃଷ୍ଣ ପକ୍ଷ ପଞ୍ଚମୀ'))).toBe(true);
 
-    // 2. Wedding Invitation renders ceremony time ONLY when explicitly entered by the user
+    // 2. An invitation renders ceremony time ONLY when explicitly entered by the user
     textsDrawn.length = 0;
     renderRoyalVideoFrame(
       fakeCtx,
@@ -781,7 +781,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
         stateLabel: 'ଓଡ଼ିଶା',
         stateEn: 'Odisha',
         language: 'en',
-        occasion: 'wedding_invite',
+        occasion: 'griha_pravesh',
         theme: 'blush_rose_royal',
         tithiLabel: 'Krishna Paksha Panchami',
         nakshatraLabel: 'Punarvasu',

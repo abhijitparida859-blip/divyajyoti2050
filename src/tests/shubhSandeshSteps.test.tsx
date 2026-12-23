@@ -74,7 +74,6 @@ describe('Shubh Sandesh steps', () => {
       'poster-mode-festival',
       'poster-occasion-gita_suvichar',
       'poster-occasion-birthday',
-      'poster-open-vivah-studio',
       'poster-occasion-anniversary',
       'poster-occasion-griha_pravesh',
       'poster-occasion-sanskar_invite',
@@ -113,13 +112,14 @@ describe('Shubh Sandesh steps', () => {
     }
   });
 
-  it('6. The old wedding invitation is gone from Greetings; its tile opens the new Vivah card maker', () => {
+  it('6. No wedding card or video in Greetings (it is on the Marriage Match page); the anniversary stays', () => {
     for (const lang of ['or', 'hi', 'en'] as const) {
       const html = render(lang);
       expect(html).not.toContain('data-testid="poster-occasion-wedding_invite"');
-      expect(html).toContain('data-testid="poster-open-vivah-studio"');
+      expect(html).not.toContain('vivah');
+      expect(html).toContain('data-testid="poster-occasion-anniversary"');
+      expect(html).not.toMatch(/विवाह कार्ड|ବିବାହ କାର୍ଡ|wedding card/i);
     }
-    expect(render('hi')).toContain('विवाह कार्ड और वीडियो');
   });
 
   it('5. A festival picked after a greeting of the day drops the greeting words (Good night on a festival)', () => {

@@ -76,7 +76,7 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
       : reason === 'personal'
       ? L('ଆପଣଙ୍କ ନାମ ଓ ଫଟୋ ସହ ପୋଷ୍ଟର।', 'आपके नाम और फ़ोटो वाला पोस्टर।', 'A poster with your name and photo.')
       : reason === 'occasion'
-      ? L('ଜନ୍ମଦିନ, ବିବାହ, ପର୍ବ ଓ ଅନ୍ୟ ଶୁଭେଚ୍ଛା।', 'जन्मदिन, विवाह, पर्व और दूसरी शुभकामनाएँ।', 'Birthday, wedding, festival and other greetings.')
+      ? L('ଜନ୍ମଦିନ, ବାର୍ଷିକୀ, ପର୍ବ ଓ ଅନ୍ୟ ଶୁଭେଚ୍ଛା।', 'जन्मदिन, सालगिरह, पर्व और दूसरी शुभकामनाएँ।', 'Birthday, anniversary, festival and other greetings.')
       : L('ଆଜିର ପଞ୍ଚାଙ୍ଗ ପୋଷ୍ଟର ସବୁବେଳେ ମାଗଣା।', 'आज का पंचांग पोस्टर हमेशा मुफ़्त है।', "Today's Panchang poster is always free.");
 
   const haveLine =

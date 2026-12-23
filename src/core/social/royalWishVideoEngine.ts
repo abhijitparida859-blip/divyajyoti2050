@@ -73,8 +73,6 @@ export interface RoyalVideoSpec {
   partnerTwoName?: string; // Wedding Bride / Partner 2
   partnerTwoParents?: string; // D/o ...
   hashtag?: string; // e.g. #TalesOfRajPriya
-  weddingFunctions?: string; // e.g. Haldi • Mehendi • Baraat & Pheras • Reception
-  dressCode?: string; // e.g. Festive Red & Gold
   eventDateStr?: string; // YYYY-MM-DD (defaults to selectedDayInfo.dateStr)
   eventTimeStr?: string; // e.g. 07:30 PM (Shubha Lagna)
   eventVenue?: string; // e.g. Royal Palace, Jaipur
@@ -810,8 +808,7 @@ function paintActPage(ctx: CanvasRenderingContext2D, W: number, H: number, page:
   } else if (c.kind === 'panchang' && c.verse) {
     drawPosterBody(ctx, c, pal, box, { recipient: null }, { whole: true });
   } else {
-    const extra = getWishOccasionMeta(spec.occasion).needsVenueTime ? [spec.weddingFunctions, spec.dressCode] : [];
-    drawPosterDatePage(ctx, c, pal, box, { sender: images.senderPhoto }, [...extra, spec.hashtag].map((x) => (x || '').trim()).filter(Boolean));
+    drawPosterDatePage(ctx, c, pal, box, { sender: images.senderPhoto }, [spec.hashtag].map((x) => (x || '').trim()).filter(Boolean));
   }
   ctx.restore();
 }

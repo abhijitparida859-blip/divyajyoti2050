@@ -163,7 +163,7 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
     occasion !== 'shraddhanjali';
   const preset = presetAllowed && input.dailyGreeting ? getDailyGreetingPreset(input.dailyGreeting) : null;
   const kind: PosterContent['kind'] =
-    occasion === 'panchang' ? 'panchang' : occasion === 'wedding_invite' || occasion === 'anniversary' ? 'couple' : 'greeting';
+    occasion === 'panchang' ? 'panchang' : occasion === 'anniversary' ? 'couple' : 'greeting';
 
   const tithi = (input.tithiLabel || dayInfo.panjika.tithi.nameKey || '').trim();
   const nakshatra = (input.nakshatraLabel || dayInfo.panjika.nakshatra.nameKey || '').trim();
@@ -258,10 +258,7 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
           p1: (input.partnerOneName || '').trim() || coupleNameHint(occasion, 1, lang),
           p2: (input.partnerTwoName || '').trim() || coupleNameHint(occasion, 2, lang),
           parents: [input.partnerOneParents?.trim(), input.partnerTwoParents?.trim()].filter(Boolean).join('  •  '),
-          intro:
-            occasion === 'wedding_invite'
-              ? tr(lang, 'ଆପଣଙ୍କ ସପରିବାର ଉପସ୍ଥିତି ସବିନୟ କାମନା କରୁଛୁ', 'सपरिवार पधारकर शुभाशीर्वाद प्रदान करें', 'Together with their families')
-              : title,
+          intro: title,
         }
       : null;
 
