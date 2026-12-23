@@ -5,6 +5,7 @@
 // option opens its tools on a full screen. Every item says whether the photo guessed it or the
 // user picked it, every meaning names its book (palmSources.ts), and nothing gives an age, an
 // illness, a score, a yoga or a promise. Readings stay on this phone (palmStore.ts).
+// Phones and tablets show the page in one of three looks (PalmLooks.tsx), wide screens as one column.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -12,20 +13,25 @@ import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { DetailScreen } from '../ui/DetailScreen';
+import { CalendarPageTurner, type CalendarPageTurnerHandle } from '../calendar/CalendarPageTurner';
+import { loadPalmLook, savePalmLook, type PalmLook } from '../../core/palm/palmLook';
 import { analyzePalmImage, type AutoPalm } from './palmAutoScan';
 import { Palm3D } from './PalmHero3D';
 import { PalmScanScreen, type ScanAnalyzeResult } from './PalmScanScreen';
 import { ViralPalmCardModal } from './ViralPalmCardModal';
 import { PalmPatrikaPdfModal, type PalmPdfItem } from './PalmPatrikaPdfModal';
-import type { RekhaKey } from './palmShastra1';
+import type { ParvatKey, RekhaKey } from './palmShastra1';
 import {
   blankReading,
+  drawnLine,
   HAND_LABEL,
+  isEmptyReading,
   itemOrigin,
   lineSeen,
   LEVEL_LABEL,
   markPlace,
   ORIGIN_LABEL,
+  palmDigits,
   PARVAT_KEYS,
   readingCounts,
   readingFromScan,
@@ -39,10 +45,12 @@ import {
   type PalmReading,
 } from './palmReading';
 import {
+  FIGURE_NAME,
   HASTA_REF,
   HASTA_SHAPE,
   LINE_NAME,
   LINE_TRADITION,
+  LINE_WHERE,
   MARK_NAME,
   MOUNT_NAME,
   MOUNT_TRADITION,
@@ -58,6 +66,9 @@ import {
 } from './palmSources';
 import { clearReadings, loadHand, loadReadings, saveHand, saveReading } from './palmStore';
 import { hubOfPalmTool, PALM_HUBS, PALM_SCREEN_TOOLS, PalmHome, PalmWelcome, type PalmHubId, type PalmToolId } from './PalmPhoneHome';
+import { LookHome, LookWelcome, palmLookClass, PalmLookPage, PalmPicture, PalmStageProvider, PothiPage } from './PalmLooks';
+import { PalmSkinContext } from './look/palmPics';
+import type { PalmFocus } from './look/stage';
 import { FiguresTool, HistoryTool, LineTool, MarksTool, MilanLinkTool, MountsTool, PatrikaTool, ShapeTool, SourcesTool } from './PalmTools';
 
 export interface AdvancePalmReaderProps {
@@ -101,8 +112,11 @@ async function smallPhoto(url: string): Promise<string | undefined> {
   }
 }
 
-/** Odia digits in Odia text (the Palm page writes Hindi and English counts with 0-9, as `readingSummary` does). */
-const od = (x: number) => String(x).replace(/[0-9]/g, d => '୦୧୨୩୪୫୬୭୮୯'[Number(d)]);
+/** A page that is only part of a turn: nothing in it can be found or focused. */
+const quiet = (el: HTMLElement | null) => {
+  el?.setAttribute('inert', '');
+  el?.querySelectorAll('[data-testid]').forEach(x => x.removeAttribute('data-testid'));
+};
 
 const readFile = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -124,14 +138,44 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
   const [scanOpen, setScanOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  // The note lies over the picture, so it goes by itself after a while
+  useEffect(() => {
+    if (!message) return;
+    const id = setTimeout(() => setMessage(''), 9000);
+    return () => clearTimeout(id);
+  }, [message]);
   const [arrive, setArrive] = useState(false);
   const [tool, setTool] = useState<PalmToolId | null>(null);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
+  const [look, setLookState] = useState<PalmLook>(loadPalmLook);
+  const [mount, setMount] = useState<ParvatKey>('guru');
+  const [real3D, setReal3D] = useState(false);
+  const pagesRef = useRef<CalendarPageTurnerHandle>(null);
+  const [isPhone, setIsPhone] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? !window.matchMedia('(min-width: 1024px)').matches : false
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const on = () => setIsPhone(!mq.matches);
+    on();
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
   const pendingRef = useRef<PalmReading | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useBackToClose(tool !== null, 'palm-tool', () => setTool(null));
+  /** A reading in which nothing was picked is not kept: the page goes back to the last kept one or the first page. */
+  const closeTool = () => {
+    setTool(null);
+    if (reading && isEmptyReading(reading)) setReading(list[0] ?? null);
+  };
+  useBackToClose(tool !== null, 'palm-tool', closeTool);
+  useBackToClose(real3D, 'palm-3d', () => setReal3D(false));
+  useEffect(() => {
+    if (tool) document.querySelector('[data-testid="palm-tool-screen"] .overflow-y-auto')?.scrollTo?.(0, 0);
+  }, [tool]);
 
   useEffect(() => {
     if (!arrive) return;
@@ -147,7 +191,23 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
   /** Shows and keeps a reading (a new one or an edit of the open one). */
   const commit = (r: PalmReading) => {
     setReading(r);
-    setList(saveReading(r));
+    if (!isEmptyReading(r) || list.some(x => x.id === r.id)) setList(saveReading(r));
+  };
+  const setLook = (l: PalmLook) => {
+    setLookState(l);
+    savePalmLook(l);
+    window.scrollTo?.(0, 0);
+  };
+  const openFocus = (f: PalmFocus) => {
+    if (f.type === 'all') return;
+    if (f.type === 'mount') setMount(f.k);
+    goTool(f.type === 'line' ? `line-${f.k}` : 'mounts');
+  };
+  /** To another tool: in the old book by turning the page. */
+  const goTool = (id: PalmToolId) => {
+    const to = PALM_SCREEN_TOOLS.findIndex(x => x.id === id);
+    if (tool && pagesRef.current && reading && to >= 0) pagesRef.current.jump(to);
+    else setTool(id);
   };
 
   const analyze = async (url: string, h: PalmHand): Promise<{ result: ScanAnalyzeResult; reading?: PalmReading }> => {
@@ -167,6 +227,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
         };
       }
       const r = readingFromScan(ap, h, await smallPhoto(url));
+      if (ap.hand && ap.hand !== h) r.seenHand = ap.hand;
       return { result: { ok: true }, reading: r };
     } catch {
       return { result: { ok: false, message: T({ or: 'ଫଟୋ ପଢ଼ି ହେଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', hi: 'फोटो पढ़ी नहीं जा सकी। फिर कोशिश करें।', en: "Couldn't read the photo. Try again." }) } };
@@ -194,11 +255,27 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
     }
   };
 
-  const startManual = () => {
-    const r = blankReading(hand);
-    commit(r);
+  const startManual = (h: PalmHand = hand) => {
+    setMessage('');
+    setReading(blankReading(h));
     setTool('line-ayu');
   };
+  const otherHand = reading ? list.find(r => r.hand !== reading.hand && !isEmptyReading(r)) : undefined;
+  const openOther = () => {
+    if (!reading) return;
+    if (otherHand) {
+      setReading(otherHand);
+      setArrive(true);
+      window.scrollTo?.(0, 0);
+    } else startManual(reading.hand === 'right' ? 'left' : 'right');
+  };
+  const swapHand = () => {
+    if (!reading?.seenHand) return;
+    setHand(reading.seenHand);
+    commit({ ...reading, hand: reading.seenHand, seenHand: undefined });
+  };
+  /** The report and the card need something to say; an empty reading is sent to its first question. */
+  const openPaper = (open: (v: boolean) => void) => (reading && isEmptyReading(reading) ? setTool('patrika') : open(true));
 
   const openHub = (id: PalmHubId) => {
     const hub = PALM_HUBS.find(h => h.id === id);
@@ -213,9 +290,9 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
   const name = (commerce.vault?.[0]?.nativeName || '').trim() || T({ or: 'ମୋ ହାତ', hi: 'मेरी हथेली', en: 'My palm' });
 
   // Only lines and mounts the photo measured or the user picked are drawn on the 3D hand.
-  const hero3D = (r: PalmReading | null) => {
+  const hero3D = (r: PalmReading | null, tall?: boolean) => {
     const lines = r
-      ? Object.fromEntries(REKHA_KEYS.map(k => [k, itemOrigin(r, `line:${k}`) === 'none' ? { visible: 'absent', conf: 0 } : r.rekha[k]]))
+      ? Object.fromEntries(REKHA_KEYS.map(k => [k, { ...r.rekha[k], ...drawnLine(r, k) }]))
       : {};
     const mounts = r
       ? Object.fromEntries(PARVAT_KEYS.map(k => [k, itemOrigin(r, `mount:${k}`) === 'none' ? { level: 'normal', marks: [] } : r.parvat[k]]))
@@ -226,11 +303,13 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
         lines={lines}
         hasData={!!r}
         hasta={r?.shape.hasta}
+        hand={r?.hand ?? hand}
         lang={lang}
-        heightClass="h-[340px] sm:h-[400px]"
+        heightClass={tall ? 'h-[min(40rem,72dvh)]' : 'h-[340px] sm:h-[400px]'}
         onSelectElement={el => {
           if (!r) return;
-          setTool(el.type === 'rekha' ? (`line-${el.key}` as PalmToolId) : 'mounts');
+          setReal3D(false);
+          openFocus(el.type === 'rekha' ? { type: 'line', k: el.key as RekhaKey } : { type: 'mount', k: el.key as ParvatKey });
         }}
       />
     );
@@ -239,15 +318,16 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
   const hubFacts = useMemo<Partial<Record<PalmHubId, string>>>(() => {
     if (!reading) return {};
     const c = readingCounts(reading);
+    const n = (x: number) => palmDigits(lang, x);
     const shape = shapeSeen(lang, reading.shape);
+    // How much is filled in, not a verdict on the hand
     return {
-      rekha: T({ or: `${od(c.linesKnown)}/୭ ରୁ ${od(c.linesClear)} ସ୍ପଷ୍ଟ`, hi: `${c.linesKnown}/7 में ${c.linesClear} साफ़`, en: `${c.linesClear} clear of ${c.linesKnown}/7` }),
-      // Nothing known yet is not "0 raised".
-      parvat: (Object.keys(reading.parvat) as (keyof typeof reading.parvat)[]).every(k => itemOrigin(reading, `mount:${k}`) === 'none') ? T(ORIGIN_LABEL.none) : T({ or: `${od(c.mountsRaised)} ଉଠା`, hi: `${c.mountsRaised} उभरे`, en: `${c.mountsRaised} raised` }),
+      rekha: T({ or: `${n(7)} ରୁ ${n(c.linesKnown)}`, hi: `${n(7)} में ${n(c.linesKnown)}`, en: `${c.linesKnown} of 7` }),
+      parvat: T({ or: `${n(9)} ରୁ ${n(c.mountsKnown)}`, hi: `${n(9)} में ${n(c.mountsKnown)}`, en: `${c.mountsKnown} of 9` }),
       banavat: itemOrigin(reading, 'shape:hasta') === 'none' ? T(ORIGIN_LABEL.none) : shape.hasta.split(' · ')[0],
-      chinh: T({ or: `${od(c.marks)} ଚିହ୍ନ`, hi: `${c.marks} निशान`, en: `${c.marks} marks` }),
-      milan: T({ or: 'କୁଣ୍ଡଳୀ ମିଳାନ ଦେଖନ୍ତୁ', hi: 'कुण्डली मिलान देखें', en: 'See Kundali Milan' }),
-      patrika: T({ or: 'PDF · କାର୍ଡ · ଗ୍ରନ୍ଥ', hi: 'PDF · कार्ड · ग्रंथ', en: 'PDF · card · books' }),
+      chinh: c.marks + c.figures ? T({ or: `${n(c.marks + c.figures)} ଚିହ୍ନ`, hi: `${n(c.marks + c.figures)} निशान`, en: `${c.marks + c.figures} noted` }) : T({ or: 'ଗ୍ରନ୍ଥରୁ', hi: 'ग्रंथ से', en: 'from the books' }),
+      milan: T({ or: 'ମିଳାନ', hi: 'मिलान', en: 'matching' }),
+      patrika: T({ or: 'PDF, କାର୍ଡ', hi: 'PDF, कार्ड', en: 'PDF, card' }),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reading, lang]);
@@ -264,6 +344,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
       return {
         key: k,
         title: T(LINE_NAME[k]),
+        known,
         seen: known ? lineSeen(lang, reading.rekha[k]) : T(ORIGIN_LABEL.none),
         origin: originText(reading, `line:${k}`),
         meaning: T(t.meaning),
@@ -274,6 +355,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
     const mounts: PalmPdfItem[] = PARVAT_KEYS.map(k => ({
       key: k,
       title: T(MOUNT_NAME[k]),
+      known: itemOrigin(reading, `mount:${k}`) !== 'none',
       seen: itemOrigin(reading, `mount:${k}`) !== 'none' ? T(LEVEL_LABEL[reading.parvat[k].level]) : T(ORIGIN_LABEL.none),
       origin: originText(reading, `mount:${k}`),
       meaning: T(MOUNT_TRADITION[k].meaning),
@@ -283,13 +365,16 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
     // An item nobody picked (and the photo did not measure) shows "not picked yet", never the
     // default value the reading starts with.
     const shapeVal = (k: 'hasta' | 'flex' | 'tip' | 'knots') => (itemOrigin(reading, `shape:${k}`) === 'none' ? T(ORIGIN_LABEL.none) : s[k]);
-    const shape: PalmPdfItem[] = [
+    const shape: PalmPdfItem[] = ([
       { key: 'hasta', title: T({ or: 'ହାତର ଗଢ଼ଣ', hi: 'हाथ की बनावट', en: 'Hand shape' }), seen: shapeVal('hasta'), origin: originText(reading, 'shape:hasta'), refs: [refLabel(lang, HASTA_REF)] },
       { key: 'flex', title: T({ or: 'ବୁଢ଼ା ଆଙ୍ଗୁଠି', hi: 'अँगूठा', en: 'Thumb' }), seen: shapeVal('flex'), origin: originText(reading, 'shape:flex'), refs: [refLabel(lang, THUMB_REF)] },
       { key: 'tip', title: T({ or: 'ଆଙ୍ଗୁଠି ମୁନ', hi: 'उँगलियों के सिरे', en: 'Finger tips' }), seen: shapeVal('tip'), origin: originText(reading, 'shape:tip'), refs: [refLabel(lang, FINGERS_REF)] },
       { key: 'knots', title: T({ or: 'ଆଙ୍ଗୁଠି ଗଣ୍ଠି', hi: 'उँगलियों के जोड़', en: 'Finger joints' }), seen: shapeVal('knots'), origin: originText(reading, 'shape:knots'), refs: [refLabel(lang, FINGERS_REF)] },
-    ].filter(it => !(it.key === 'hasta' && reading.shape.hasta === 'akasha'));
-    const marks = seenMarks(reading).map(m => `${T(MARK_NAME[m.mark])} (${markPlace(lang, m)})`);
+    ]).map(it => ({ ...it, known: itemOrigin(reading, `shape:${it.key}` as PalmItemKey) !== 'none' })).filter(it => !(it.key === 'hasta' && reading.shape.hasta === 'akasha'));
+    const marks = [
+      ...seenMarks(reading).map(m => `${T(MARK_NAME[m.mark])} (${markPlace(lang, m)})`),
+      ...(reading.figures ?? []).filter(f => FIGURE_NAME[f]).map(f => `${T(FIGURE_NAME[f])} (${T(ORIGIN_LABEL.mine)})`),
+    ];
     return {
       lines,
       mounts,
@@ -305,9 +390,9 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
   const cardLines = useMemo(
     () =>
       reading
-        ? (['ayu', 'buddhi', 'hridaya'] as RekhaKey[]).map(k => ({
+        ? REKHA_KEYS.filter(k => itemOrigin(reading, `line:${k}`) !== 'none').slice(0, 3).map(k => ({
             title: T(LINE_NAME[k]),
-            seen: itemOrigin(reading, `line:${k}`) !== 'none' ? lineSeen(lang, reading.rekha[k]) : T(ORIGIN_LABEL.none),
+            seen: lineSeen(lang, reading.rekha[k]),
           }))
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -321,13 +406,13 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
     if (id.startsWith('line-')) return <LineTool lang={lang} reading={reading!} k={id.slice(5) as RekhaKey} onChange={commit} />;
     switch (id) {
       case 'mounts':
-        return <MountsTool lang={lang} reading={reading!} onChange={commit} />;
+        return <MountsTool lang={lang} reading={reading!} onChange={commit} k={mount} onK={setMount} />;
       case 'shape':
         return <ShapeTool lang={lang} reading={reading!} onChange={commit} />;
       case 'marks':
-        return <MarksTool lang={lang} reading={reading!} onOpenLine={k => setTool(`line-${k}` as PalmToolId)} />;
+        return <MarksTool lang={lang} reading={reading!} onOpenLine={k => goTool(`line-${k}` as PalmToolId)} />;
       case 'bs-figures':
-        return <FiguresTool lang={lang} />;
+        return <FiguresTool lang={lang} reading={reading} onChange={commit} />;
       case 'kundali-link':
         return (
           <MilanLinkTool
@@ -343,7 +428,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           />
         );
       case 'patrika':
-        return <PatrikaTool lang={lang} reading={reading!} onPdf={() => setPdfOpen(true)} onCard={() => setCardOpen(true)} />;
+        return <PatrikaTool lang={lang} reading={reading!} onPdf={() => setPdfOpen(true)} onCard={() => setCardOpen(true)} onPickLine={() => goTool('line-ayu')} />;
       case 'history':
         return (
           <HistoryTool
@@ -371,6 +456,28 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
     }
   };
 
+  const focusOf = (id: PalmToolId): PalmFocus | null => (id.startsWith('line-') ? { type: 'line', k: id.slice(5) as RekhaKey } : id === 'mounts' ? { type: 'mount', k: mount } : null);
+  const page = (id: PalmToolId, live: boolean) => {
+    const f = isPhone && reading ? focusOf(id) : null;
+    const picture = f && (
+      <div className={`dj-palm-window relative overflow-hidden ${look === 'pothi' ? 'mb-3 h-[13.5rem]' : '-mx-3 -mt-3 h-[14.5rem]'}`}>
+        {(live || look === 'pothi') && <PalmPicture language={language} look={look} reading={reading} hand={hand} focus={f} over top={8} bottom={8} onTap={openFocus} />}
+      </div>
+    );
+    const body = <div className="space-y-3 pt-1">{toolBody(id)}</div>;
+    return isPhone && look === 'pothi' ? (
+      <PothiPage>
+        {picture}
+        {body}
+      </PothiPage>
+    ) : (
+      <>
+        {picture}
+        {body}
+      </>
+    );
+  };
+
   const toolScreen = (() => {
     if (!tool) return null;
     const hub = hubOfPalmTool(tool);
@@ -384,13 +491,14 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
       <DetailScreen
         language={language}
         testId="palm-tool-screen"
-        title={hub ? T(hub.title) : ''}
-        subtitle={reading ? `${T(HAND_LABEL[reading.hand])} · ${fmtDate(reading.date)}` : undefined}
-        onClose={() => setTool(null)}
+        title={tool.startsWith('line-') ? T(LINE_NAME[tool.slice(5) as RekhaKey]) : hub ? T(hub.title) : ''}
+        subtitle={tool.startsWith('line-') ? T(LINE_WHERE[tool.slice(5) as RekhaKey]) : reading ? `${T(HAND_LABEL[reading.hand])} · ${fmtDate(reading.date)}` : undefined}
+        onClose={closeTool}
+        skin={isPhone ? `${palmLookClass(look)} dj-palm-screen` : undefined}
         footer={
           <div className="flex items-center gap-2">
             {prev ? (
-              <button type="button" data-testid="palm-tool-prev" onClick={() => setTool(prev.id)} className={navBtn}>
+              <button type="button" data-testid="palm-tool-prev" onClick={() => goTool(prev.id)} className={navBtn}>
                 <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="line-clamp-2 min-w-0 text-left leading-tight">{T(prev.label)}</span>
               </button>
@@ -398,7 +506,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
               <span className="flex-1" />
             )}
             {next ? (
-              <button type="button" data-testid="palm-tool-next" onClick={() => setTool(next.id)} className={`${navBtn} justify-end`}>
+              <button type="button" data-testid="palm-tool-next" onClick={() => goTool(next.id)} className={`${navBtn} justify-end`}>
                 <span className="line-clamp-2 min-w-0 text-right leading-tight">{T(next.label)}</span>
                 <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
@@ -409,7 +517,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
         }
       >
         {hub && hub.tools.length > 1 && (
-          <div data-testid="palm-hub-chips" className={`dj-tone-${hub.tone} sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg px-3 py-2`}>
+          <div data-testid="palm-hub-chips" className={`dj-tone-${hub.tone} dj-hub-row sticky -top-3 z-20 -mx-3 -mt-3 border-b border-dj-line bg-dj-bg px-3 py-2`}>
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
               {hub.tools.map(t => {
                 const Icon = t.icon;
@@ -419,7 +527,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
                     type="button"
                     data-testid={`palm-hub-chip-${t.id}`}
                     aria-current={t.id === tool}
-                    onClick={() => setTool(t.id)}
+                    onClick={() => goTool(t.id)}
                     className="dj-hub-chip inline-flex min-h-[2.75rem] shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold cursor-pointer active:scale-[0.98]"
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -430,39 +538,95 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
             </div>
           </div>
         )}
-        <div key={tool} className="space-y-3 pt-1">
-          {toolBody(tool)}
-        </div>
+        {isPhone && look === 'pothi' && reading ? (
+          <CalendarPageTurner
+            ref={pagesRef}
+            index={idx}
+            min={0}
+            max={all.length - 1}
+            onIndexChange={i => setTool(all[i].id)}
+            renderPage={(i, live) => (live ? page(all[i].id, true) : <div ref={quiet}>{page(all[i].id, false)}</div>)}
+          />
+        ) : (
+          <div key={tool}>{page(tool, true)}</div>
+        )}
       </DetailScreen>
     );
   })();
 
-  return (
-    <div data-testid="palm-page" className="mx-auto w-full max-w-xl space-y-3 px-3 pb-4 pt-3 text-dj-text">
+  const onNewScan = () => {
+    setMessage('');
+    setScanOpen(true);
+  };
+  const inputs = (
+    <>
       <input ref={fileRef} type="file" accept="image/*" className="hidden" data-testid="palm-file-input" onChange={e => void onGalleryFile(e.target.files?.[0])} />
-
       {message && (
-        <div data-testid="palm-message" role="status" className="rounded-2xl border border-dj-bad/40 bg-dj-bad/10 px-3 py-2 text-sm font-semibold text-dj-text">
+        <div data-testid="palm-message" role="status" className={`rounded-2xl border border-dj-bad/40 px-3 py-2 text-sm font-semibold text-dj-text ${isPhone ? 'absolute inset-x-3 top-[calc(var(--dj-head-h,3.75rem)+3.25rem)] z-10 bg-dj-surface' : 'bg-dj-bad/10'}`}>
           {message}
         </div>
       )}
-
-      {reading ? (
+    </>
+  );
+  // An empty reading is only shown inside its tool screen; the page behind it stays the first page
+  const shown = reading && !isEmptyReading(reading) ? reading : null;
+  const covered = scanOpen || pdfOpen || cardOpen || real3D || (tool !== null && !focusOf(tool));
+  const body = isPhone ? (
+    <PalmLookPage look={look}>
+      {inputs}
+      {shown ? (
+        <LookHome
+          language={language}
+          look={look}
+          reading={shown}
+          name={name}
+          dateLabel={fmtDate(shown.date)}
+          summary={readingSummary(lang, shown)}
+          hubFacts={hubFacts}
+          arrive={arrive}
+          otherKept={!!otherHand}
+          onLook={setLook}
+          onOpenHub={openHub}
+          onTap={openFocus}
+          onPdf={() => openPaper(setPdfOpen)}
+          onCard={() => openPaper(setCardOpen)}
+          onNewScan={onNewScan}
+          onOther={openOther}
+          onSwapHand={swapHand}
+          on3D={() => setReal3D(true)}
+        />
+      ) : (
+        <LookWelcome
+          language={language}
+          look={look}
+          hand={hand}
+          busy={busy}
+          onHand={setHand}
+          onLook={setLook}
+          onCamera={onNewScan}
+          onGallery={() => fileRef.current?.click()}
+          onManual={() => startManual()}
+          onSources={() => setTool('sources')}
+          on3D={() => setReal3D(true)}
+        />
+      )}
+    </PalmLookPage>
+  ) : (
+    <div className="mx-auto w-full max-w-xl space-y-3 px-3 pb-4 pt-3">
+      {inputs}
+      {shown ? (
         <PalmHome
           language={language}
-          reading={reading}
+          reading={shown}
           name={name}
-          dateLabel={fmtDate(reading.date)}
-          summary={readingSummary(lang, reading)}
-          hero={hero3D(reading)}
+          dateLabel={fmtDate(shown.date)}
+          summary={readingSummary(lang, shown)}
+          hero={hero3D(shown)}
           hubFacts={hubFacts}
           onOpenHub={openHub}
-          onPdf={() => setPdfOpen(true)}
-          onCard={() => setCardOpen(true)}
-          onNewScan={() => {
-            setMessage('');
-            setScanOpen(true);
-          }}
+          onPdf={() => openPaper(setPdfOpen)}
+          onCard={() => openPaper(setCardOpen)}
+          onNewScan={onNewScan}
           arrive={arrive}
         />
       ) : (
@@ -472,17 +636,28 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           onHand={setHand}
           hero={hero3D(null)}
           busy={busy}
-          onCamera={() => {
-            setMessage('');
-            setScanOpen(true);
-          }}
+          onCamera={onNewScan}
           onGallery={() => fileRef.current?.click()}
-          onManual={startManual}
+          onManual={() => startManual()}
           onSources={() => setTool('sources')}
         />
       )}
+    </div>
+  );
+
+  return (
+    <PalmSkinContext.Provider value={isPhone ? look : 'plain'}>
+    <PalmStageProvider look={isPhone ? look : null} reading={reading && !isEmptyReading(reading) ? reading : tool ? reading : null} hand={hand} hold={covered}>
+    <div data-testid="palm-page" className="text-dj-text">
+      {body}
 
       {toolScreen}
+
+      {real3D && (
+        <DetailScreen language={language} testId="palm-3d-screen" title={T({ or: 'ହାତ 3D ରେ', hi: 'हाथ 3D में', en: 'The hand in 3D' })} subtitle={T(HAND_LABEL[shown?.hand ?? hand])} onClose={() => setReal3D(false)} skin={isPhone ? `${palmLookClass(look)} dj-palm-screen` : undefined}>
+          <div className="dj-stage overflow-hidden rounded-3xl">{hero3D(shown, true)}</div>
+        </DetailScreen>
+      )}
 
       {scanOpen &&
         typeof document !== 'undefined' &&
@@ -512,6 +687,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
 
       {reading && pdfData && (
         <PalmPatrikaPdfModal
+          reading={reading}
           open={pdfOpen}
           onClose={() => setPdfOpen(false)}
           nativeName={name}
@@ -524,11 +700,12 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
       )}
       {reading && (
         <ViralPalmCardModal
+          reading={reading}
           open={cardOpen}
           onClose={() => setCardOpen(false)}
           nativeName={name}
           handLabel={T(HAND_LABEL[reading.hand])}
-          shapeLabel={reading.shape.hasta === 'akasha' ? T({ or: 'ସାମୁଦ୍ରିକ ପରମ୍ପରା', hi: 'सामुद्रिक परंपरा', en: 'Samudrika tradition' }) : T(HASTA_SHAPE[reading.shape.hasta].name)}
+          shapeLabel={itemOrigin(reading, 'shape:hasta') === 'none' ? '' : reading.shape.hasta === 'akasha' ? T({ or: 'ସାମୁଦ୍ରିକ ପରମ୍ପରା', hi: 'सामुद्रिक परंपरा', en: 'Samudrika tradition' }) : T(HASTA_SHAPE[reading.shape.hasta].name)}
           summary={readingSummary(lang, reading)}
           lines={cardLines}
           sourcesLine={T({ or: 'ଅର୍ଥର ଗ୍ରନ୍ଥ: ବୃହତ୍ ସଂହିତା · କାଇରୋ (୧୯୧୬)', hi: 'अर्थ के ग्रंथ: बृहत् संहिता · कीरो (1916)', en: 'Meanings from: Brihat Samhita · Cheiro (1916)' })}
@@ -537,6 +714,8 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
         />
       )}
     </div>
+    </PalmStageProvider>
+    </PalmSkinContext.Provider>
   );
 };
 

@@ -19,9 +19,12 @@ import {
   Shapes,
   ShieldCheck,
   Sparkles,
+  Spline,
   type LucideIcon,
 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
+import { LINE_PATH } from './palmGeometry';
+import { LineIcon } from './look/palmPics';
 import type { RekhaKey } from './palmShastra1';
 import { HAND_LABEL, HAND_NOTE, ORIGIN_LABEL, type PalmHand, type PalmReading } from './palmReading';
 import { LINE_NAME, PALM_NOTICE, PALM_PHOTO_NOTE, pick, type Tri } from './palmSources';
@@ -39,7 +42,10 @@ export type PalmToolId =
 
 export type PalmHubId = 'rekha' | 'parvat' | 'banavat' | 'chinh' | 'milan' | 'patrika';
 
-type IconT = LucideIcon;
+type IconT = LucideIcon | React.FC<{ className?: string }>;
+
+/** Every line has its own small picture: the palm with only that line. */
+const lineIcon = (k: RekhaKey): IconT => ({ className }: { className?: string }) => <LineIcon path={LINE_PATH[k]} className={className} />;
 
 export interface PalmHub {
   id: PalmHubId;
@@ -56,15 +62,15 @@ export const PALM_HUBS: PalmHub[] = [
     id: 'rekha',
     title: { or: 'ରେଖା', hi: 'रेखाएँ', en: 'Lines' },
     tone: 'accent',
-    icon: Hand,
-    tools: LINE_ORDER.map(k => ({ id: `line-${k}` as PalmToolId, label: LINE_NAME[k], icon: Hand })),
+    icon: Spline,
+    tools: LINE_ORDER.map(k => ({ id: `line-${k}` as PalmToolId, label: LINE_NAME[k], icon: lineIcon(k) })),
   },
   {
     id: 'parvat',
     title: { or: 'ପର୍ବତ', hi: 'पर्वत', en: 'Mounts' },
     tone: 'warm',
     icon: Mountain,
-    tools: [{ id: 'mounts', label: { or: '୯ ପର୍ବତ', hi: '9 पर्वत', en: '9 mounts' }, icon: Mountain }],
+    tools: [{ id: 'mounts', label: { or: 'ପର୍ବତ', hi: 'पर्वत', en: 'Mounts' }, icon: Mountain }],
   },
   {
     id: 'banavat',

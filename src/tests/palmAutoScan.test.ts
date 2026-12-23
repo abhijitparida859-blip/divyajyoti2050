@@ -1,66 +1,171 @@
-import { describe, it, expect } from 'vitest';
-import { analyzePalmImage, toRekhaObs, LineDet } from '../components/palm/palmAutoScan';
-import { Img } from '../components/palm/palmPixel';
+// The photo scanner on a picture of a real hand (the app's own 3D hand with its photo skin, on a grey wall),
+// turned, mirrored, resized and badly lit; and on things that are no open hand.
+import { brotliDecompressSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { analyzePalmImage, toRekhaObs, type LineDet } from '../components/palm/palmAutoScan';
+import { evenPath, LINE_PATH, modelMask, MASK_COLS } from '../components/palm/palmGeometry';
+import { skinMask, type Img } from '../components/palm/palmPixel';
+import { fitHand } from '../components/palm/palmTrace';
 
-const W = 200, H = 260;
-function px(r: number, g: number, b: number, a = 255) { return [r, g, b, a]; }
-function fillRect(d: Uint8ClampedArray, x0: number, y0: number, x1: number, y1: number, c: number[]) {
-  for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
-    const i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = c[3];
-  }
+const W0 = 432;
+const H0 = 576;
+const rgb = brotliDecompressSync(readFileSync('src/tests/fixtures/palmPhoto432.rgb.br'));
+const WALL = [150, 164, 178];
+
+interface Shot {
+  zoom?: number;
+  deg?: number;
+  mirror?: boolean;
+  light?: (x: number, y: number) => number;
+  noise?: number;
+  narrow?: number;
 }
-function syntheticPalm(): Img {
+const W = 480;
+const H = 640;
+function shot({ zoom = 1, deg = 0, mirror = false, light = () => 1, noise = 0, narrow = 1 }: Shot): Img {
   const data = new Uint8ClampedArray(W * H * 4);
-  fillRect(data, 0, 0, W - 1, H - 1, px(40, 60, 200)); // blue bg
-  fillRect(data, 30, 30, 170, 230, px(225, 175, 145)); // skin palm
-  const line = px(120, 80, 65);
-  fillRect(data, 45, 129, 160, 131, line);            // heart
-  fillRect(data, 88, 129, 97, 131, px(225, 175, 145)); // heart gap 1 (full line height)
-  fillRect(data, 122, 129, 131, 131, px(225, 175, 145)); // heart gap 2 -> broken
-  fillRect(data, 60, 169, 155, 171, line);            // head
-  fillRect(data, 99, 118, 101, 228, line);            // fate (vertical)
-  fillRect(data, 54, 118, 56, 225, line);             // life (left vertical)
+  const c = Math.cos((deg * Math.PI) / 180);
+  const s = Math.sin((deg * Math.PI) / 180);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5) * 2;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const a = (x - W / 2) / zoom;
+      const b = (y - H / 2) / zoom;
+      let u = a * c + b * s + W0 / 2;
+      const v = -a * s + b * c + H0 / 2;
+      if (mirror) u = W0 - 1 - u;
+      u = (u - W0 / 2) * narrow + W0 / 2;
+      const xi = Math.floor(u);
+      const yi = Math.floor(v);
+      const fu = u - xi;
+      const fv = v - yi;
+      const o = (y * W + x) * 4;
+      for (let k = 0; k < 3; k++) {
+        const q = (m: number, n: number) => (m < 0 || n < 0 || m >= W0 || n >= H0 ? WALL[k] : rgb[(n * W0 + m) * 3 + k]);
+        data[o + k] = ((q(xi, yi) * (1 - fu) + q(xi + 1, yi) * fu) * (1 - fv) + (q(xi, yi + 1) * (1 - fu) + q(xi + 1, yi + 1) * fu) * fv) * light(x / W, y / H) + rnd() * noise;
+      }
+      data[o + 3] = 255;
+    }
+  }
   return { data, width: W, height: H };
 }
-describe('auto palm scan from photo pixels', () => {
-  it('detects palm + quality fair/good on synthetic hand', () => {
-    const a = analyzePalmImage(syntheticPalm());
-    expect(a.quality === 'fair' || a.quality === 'good').toBe(true);
-    expect(a.skinPct).toBeGreaterThan(0.3);
-    expect(Object.keys(a.lines).length).toBe(7);
-    expect(Object.keys(a.mounts).length).toBe(9);
+const flat = (on: (x: number, y: number) => boolean): Img => {
+  const data = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) data.set(on(x, y) ? [215, 165, 135, 255] : [...WALL, 255], (y * W + x) * 4);
+  return { data, width: W, height: H };
+};
+
+describe('Palm scan: the lines of a real hand', () => {
+  const shots: [string, Shot, 'right' | 'left'][] = [
+    ['straight', {}, 'right'],
+    ['a left hand', { mirror: true }, 'left'],
+    ['turned by 15 degrees', { deg: 15 }, 'right'],
+    ['a left hand turned the other way, small', { deg: -20, zoom: 0.8, mirror: true }, 'left'],
+    ['light from the side, grainy', { deg: 5, light: x => 0.62 + 0.48 * x, noise: 4 }, 'right'],
+    ['close, the wrist outside the picture', { zoom: 1.25, noise: 3 }, 'right'],
+  ];
+  for (const [name, s, hand] of shots) {
+    it(name, () => {
+      const a = analyzePalmImage(shot(s));
+      expect(a.quality).not.toBe('poor');
+      expect(a.fit).toBeGreaterThan(0.9);
+      expect(a.hand).toBe(hand);
+      // Life, head and heart line are plain to see on this hand; the fate line is thin; there is no sun or Mercury line
+      for (const k of ['ayu', 'buddhi', 'hridaya'] as const) expect(toRekhaObs(a.lines[k]).visible, k).toBe('clear');
+      for (const k of ['ayu', 'hridaya'] as const) expect(toRekhaObs(a.lines[k]).length, k).toBe('long');
+      expect(toRekhaObs(a.lines.bhagya).visible).toBe('faint');
+      for (const k of ['surya', 'swasthya'] as const) expect(toRekhaObs(a.lines[k]).visible, k).toBe('absent');
+      // A photo gives no marks
+      for (const d of Object.values(a.lines)) expect(toRekhaObs(d).marks).toEqual([]);
+    });
+  }
+
+  it('the way it follows lies on the crease of the picture', () => {
+    const img = shot({ deg: 12 });
+    const a = analyzePalmImage(img);
+    const c = Math.cos((12 * Math.PI) / 180);
+    const s = Math.sin((12 * Math.PI) / 180);
+    for (const k of ['ayu', 'buddhi', 'hridaya'] as const) {
+      // Where the crease really is: from the hand model to the picture (240 pixels a unit), then turned as the shot was
+      const want = evenPath(LINE_PATH[k], 60).map(([x, y]) => {
+        const u = (x + 0.9) * 240 - W0 / 2;
+        const v = (1.2 - y) * 240 - H0 / 2;
+        return [u * c - v * s + W / 2, u * s + v * c + H / 2];
+      });
+      for (const [x, y] of a.lines[k].path) {
+        const d = Math.min(...want.map(q => Math.hypot(q[0] - x * W, q[1] - y * H)));
+        expect(d / 240, k).toBeLessThan(0.045);
+      }
+    }
   });
-  it('heart with two gaps -> broken; head intact -> not broken', () => {
-    const a = analyzePalmImage(syntheticPalm());
-    const heart = toRekhaObs(a.lines.hridaya);
-    expect(heart.visible).toBe('broken');
-    const head = toRekhaObs(a.lines.buddhi);
-    expect(head.visible === 'clear' || head.visible === 'faint').toBe(true);
-    expect(head.visible).not.toBe('broken');
+
+  it('a line cut in two is called broken', () => {
+    const img = shot({});
+    const fit = fitHand(skinMask(img), W, H)!;
+    // Skin of the place beside it is laid over a piece of the heart line
+    const mid = evenPath(LINE_PATH.hridaya, 100)[48];
+    const [cx, cy] = fit.toPhoto(mid[0], mid[1]);
+    const r = Math.round(fit.scale * 0.13);
+    const src = new Uint8ClampedArray(img.data);
+    const at = (x: number, y: number) => ((Math.round(cy) + y) * W + Math.round(cx) + x) * 4;
+    for (let k = 0; k < 3; k++) {
+      let sum = 0;
+      let n = 0;
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++, n++) sum += src[at(x, y) + k];
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+        const soft = Math.min(1, Math.max(0, (1 - Math.hypot(x, y) / r) * 4));
+        img.data[at(x, y) + k] = src[at(x, y) + k] * (1 - soft) + ((sum / n) * 1.02) * soft;
+      }
+    }
+    const cut = analyzePalmImage(img).lines.hridaya;
+    const o = toRekhaObs(cut);
+    expect(o.visible).toBe('broken');
   });
-  it('life line detected long + deep', () => {
-    const a = analyzePalmImage(syntheticPalm());
-    expect(a.lines.ayu.conf).toBeGreaterThan(0.4);
-    const obs = toRekhaObs(a.lines.ayu);
-    expect(obs.length).toBe('long');
-    expect(obs.depth).toBe('deep');
+
+  it('a long narrow hand is not called broad', () => {
+    expect(['jala', 'vayu']).toContain(analyzePalmImage(shot({ narrow: 1.2 })).hasta);
+    expect(analyzePalmImage(shot({})).hasta).toBe('agni');
   });
-  it('non-hand image -> poor quality with warning', () => {
-    const data = new Uint8ClampedArray(W * H * 4);
-    fillRect(data, 0, 0, W - 1, H - 1, px(40, 60, 200));
-    const a = analyzePalmImage({ data, width: W, height: H });
-    expect(a.quality).toBe('poor');
-    expect(a.warnings.length).toBeGreaterThan(0);
+});
+
+describe('Palm scan: no hand, no reading', () => {
+  const things: [string, Img][] = [
+    ['a wall', flat(() => false)],
+    ['a card of skin colour', flat((x, y) => x > 90 && x < 390 && y > 60 && y < 560)],
+    ['a face', flat((x, y) => ((x - 240) / 140) ** 2 + ((y - 300) / 200) ** 2 < 1)],
+    ['a fist', flat((x, y) => ((x - 240) / 150) ** 2 + ((y - 280) / 150) ** 2 < 1 || (Math.abs(x - 240) < 90 && y > 280))],
+    ['an arm', flat(x => Math.abs(x - 240) < 90)],
+    ['skin from edge to edge', flat(() => true)],
+  ];
+  for (const [name, img] of things) {
+    it(name, () => {
+      const a = analyzePalmImage(img);
+      expect(a.quality).toBe('poor');
+      expect(a.warnings.length).toBeGreaterThan(0);
+      expect(a.lines).toEqual({});
+    });
+  }
+});
+
+describe('Palm scan: words for what was measured', () => {
+  const d = (p: Partial<LineDet>): LineDet => ({ cover: 0.9, reach: 0.9, dark: 12, gaps: 0, path: [], ...p });
+  it('clear, faint, broken, not seen', () => {
+    expect(toRekhaObs(d({}))).toMatchObject({ visible: 'clear', length: 'long', depth: 'deep' });
+    expect(toRekhaObs(d({ dark: 4 }))).toMatchObject({ visible: 'faint', depth: 'shallow' });
+    expect(toRekhaObs(d({ gaps: 1, cover: 0.65 })).visible).toBe('broken');
+    expect(toRekhaObs(d({ cover: 0.1, reach: 0.1 })).visible).toBe('absent');
+    expect(toRekhaObs(d({ cover: 0.6, reach: 0.6 })).length).toBe('medium');
   });
-  it('toRekhaObs mapping + cross mark', () => {
-    const good: LineDet = { conf: 0.6, frac: 0.5, dark: 40, gaps: 0, runs: 1, thick: 2, cross: false };
-    const o = toRekhaObs(good);
-    expect(o.visible).toBe('clear');
-    expect(o.length).toBe('medium');
-    expect(o.depth).toBe('deep');
-    const weak = toRekhaObs({ ...good, conf: 0.1 });
-    expect(weak.visible).toBe('absent');
-    const crossed = toRekhaObs({ ...good, cross: true });
-    expect(crossed.marks).toContain('cross');
+  it('the outline of the model is a hand: five fingers high up, one palm lower down', () => {
+    const m = modelMask();
+    const runs = (r: number) => {
+      let n = 0;
+      for (let c = 0; c < MASK_COLS; c++) if (m[r * MASK_COLS + c] && !m[r * MASK_COLS + c - 1]) n++;
+      return n;
+    };
+    expect(runs(24)).toBe(4);
+    expect(runs(50)).toBe(1);
   });
 });

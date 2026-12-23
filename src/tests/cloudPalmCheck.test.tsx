@@ -72,9 +72,10 @@ describe('Palm cloud check (CLOUD_KAAM task 3)', () => {
 
   it('option card counts are written in Odia digits in Odia', () => {
     const src = read('components/palm/AdvancePalmReader.tsx');
-    expect(src).toContain('${od(c.linesKnown)}/୭ ରୁ ${od(c.linesClear)} ସ୍ପଷ୍ଟ');
-    expect(src).toContain('${od(c.mountsRaised)} ଉଠା');
-    expect(src).toContain('${od(c.marks)} ଚିହ୍ନ');
+    expect(src).toContain('`${n(7)} ରୁ ${n(c.linesKnown)}`');
+    expect(src).toContain('`${n(9)} ରୁ ${n(c.mountsKnown)}`');
+    expect(src).toContain('const n = (x: number) => palmDigits(lang, x);');
+    expect(src).toContain('${n(c.marks + c.figures)} ଚିହ୍ନ');
   });
 
   it('a long name breaks on the PDF instead of running off the sheet', () => {

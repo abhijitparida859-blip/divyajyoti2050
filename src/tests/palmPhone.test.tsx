@@ -45,19 +45,15 @@ const useStore = (lang: 'or' | 'hi' | 'en', extra: Record<string, string> = {}) 
   return store;
 };
 
-const det = (conf: number): LineDet => ({ conf, frac: 0.8, dark: 0.5, gaps: 0, runs: 1, thick: 2, cross: false });
+const det = (cover: number): LineDet => ({ cover, reach: 0.85, dark: 11, gaps: 0, path: [] });
 const SCAN = {
   lines: Object.fromEntries(REKHA_KEYS.map((k, i) => [k, det(i < 4 ? 0.8 : 0.1)])),
-  mounts: Object.fromEntries(PARVAT_KEYS.map((k, i) => [k, { level: i % 2 ? 'raised' : 'normal', marks: [] }])),
   hasta: 'agni',
   skinPct: 0.5,
-  aspect: 1.4,
+  aspect: 1,
+  fit: 0.95,
   quality: 'good',
   warnings: [],
-  thumbFlex: 'stiff',
-  fingerTip: 'square',
-  fingerKnots: 'smooth',
-  manibandhaCount: 2,
 } as unknown as AutoPalm;
 
 // 100% inside a CSS gradient stop ("100%)") is not a claim.
@@ -102,13 +98,13 @@ describe('Palm page: home after a reading', () => {
 });
 
 describe('Palm reading: each item says where it came from', () => {
-  it('a photo reading marks lines, mounts, shape and wrist lines as guessed, not thumb or fingers', () => {
+  it('a photo reading marks lines and shape as guessed; mounts, thumb, fingers and wrist are left to the user', () => {
     const r = readingFromScan(SCAN, 'left');
     expect(itemOrigin(r, 'line:ayu')).toBe('photo');
-    expect(itemOrigin(r, 'mount:guru')).toBe('photo');
+    // A flat photo knows no height
+    for (const k of PARVAT_KEYS) expect(itemOrigin(r, `mount:${k}`)).toBe('none');
     expect(itemOrigin(r, 'shape:hasta')).toBe('photo');
-    expect(itemOrigin(r, 'shape:manibandha')).toBe('photo');
-    for (const k of ['flex', 'tip', 'knots'] as const) expect(itemOrigin(r, `shape:${k}`)).toBe('none');
+    for (const k of ['flex', 'tip', 'knots', 'manibandha'] as const) expect(itemOrigin(r, `shape:${k}`)).toBe('none');
     const r2 = setShape(setLine(r, 'ayu', { visible: 'broken' }), 'flex', 'flexible');
     expect(itemOrigin(r2, 'line:ayu')).toBe('mine');
     expect(itemOrigin(r2, 'shape:flex')).toBe('mine');
@@ -120,7 +116,7 @@ describe('Palm reading: each item says where it came from', () => {
     for (const k of REKHA_KEYS) expect(itemOrigin(r, `line:${k}`)).toBe('none');
     expect(readingSummary('en', r)).toMatch(/Nothing picked yet/);
     const r2 = setLine(r, 'hridaya', { visible: 'clear' });
-    expect(readingSummary('en', r2)).toBe('1 of 1 lines clear · 0 of 0 mounts raised · 0 marks');
+    expect(readingSummary('en', r2)).toBe('1 line (1 clear)');
   });
 });
 
@@ -222,7 +218,7 @@ describe('Palm wiring', () => {
     expect(setup).toContain('android.permission.CAMERA');
     expect(setup).toContain('RESOURCE_VIDEO_CAPTURE');
     const dir = resolve(__dirname, '..', 'components', 'palm');
-    const files = readdirSync(dir);
+    const files = [...readdirSync(dir).filter(f => /\.tsx?$/.test(f)), ...readdirSync(resolve(dir, 'look')).map(f => `look/${f}`)];
     expect(files).not.toContain('palmShastra2.ts');
     expect(files).not.toContain('palmShastraPro.ts');
     for (const f of files) {
@@ -232,7 +228,7 @@ describe('Palm wiring', () => {
     }
     const pdf = read('components/palm/PalmPatrikaPdfModal.tsx');
     expect(pdf).toContain('data-disclaimer="palm"');
-    expect(pdf.match(/data-book-sheet=""/g)).toHaveLength(2);
+    expect(pdf.match(/data-book-sheet=""/g)).toHaveLength(3);
     expect(read('components/palm/ViralPalmCardModal.tsx')).not.toMatch(/backdrop-blur|a\.download/);
   });
 });

@@ -38,7 +38,7 @@ Android 16 (API 36, Billing 9) is in `main` since 22 Dec 2026.
 The new Panchang first screen "Jeevant Aakash" is in `main` (22 Dec 2026).
 **Owner, 22 Dec 2026: only Panchang and Calendar are final.** Kundali, Milan, Planner, Mala, Dhyan, Palm, Services and
 Settings, with every tool in them, get a design of the same level: open each tool, show design pictures, wait for the pick, build.
-Before launch: find the source and licence of the 22 state photos in `public/textures/shrines` that name none (3D temple), or replace them.
+Before launch: find the source and licence of the 22 state photos in `public/textures/shrines` that name none (3D temple), or replace them. The same for the hand photos of the 3D hand (`palm_front_real.jpg`, `hand_back_real.jpg`): no source is written anywhere.
 
 **Settings: new look built on `feature/settings-sky` (23 Dec 2026, owner's pick "1+3").** All faults of the check are put right (old dark windows, untrue words
 about sign-in and cloud sync, the second Acharya form, hidden sources, Odisha's tradition without a city). Not tried on a real phone yet: the six bells in a real
@@ -47,7 +47,15 @@ notification, dragging the Sun with a finger, the photo from the phone's gallery
 `/privacy-policy.html#delete` is the link for Play's data deletion question (no account in the app, so no separate page is asked for). `home/SevaMandala.tsx` is used by no page and still has old words.
 **Milan faults of the cloud report** (lost wedding days, sample couple's city, time box on wide screens): fixed on `feature/milan-fixes`, 23 Dec 2026. Still open from it: the welcome abroad mixes the phone's clock with the Indian sky.
 **Planner: all three looks built on `feature/planner-ghadi` (23 Dec 2026, owner: "tino rakho"): Rajsi Ghadi, Samay ki Nadi, Kamal Sarovar.** In `main`. Not tried on a real phone yet.
-**Dhyan: all three looks built on `feature/dhyan-looks` (23 Dec 2026, owner: "Teeno banao"): Pran Yogi, Him Sarovar, Shvaas Rangoli.** Waiting for the owner's merge yes. Not tried on a real phone yet: smoothness and heat of Him Sarovar in a long sitting, vibration, the sounds by ear, the screen staying on. Next pages, pictures first: Palm, Services.
+**Palm: all three looks built on `feature/palm-looks` (23 Dec 2026, owner: "Teeno banao"): Hast Dweep, Graha Hast, Samudrik Pothi**, with a new 3-page PDF and card and all eight faults of the old page put right. Not tried on a real phone yet: smoothness and heat of the island, the scan with the real camera, dragging the hand.
+**Right after Palm (owner, 23 Dec 2026), in this order:**
+1. **Every sound of the app, one by one:** all music, bells, tones and notification sounds: does each one play rightly, is it good, does it suit its place? Weak or unsuitable ones are replaced by a better one made for that place (own synthesiser, or CC0 / public domain with its source proved; downloads need the owner's yes).
+2. **Greetings (शुभ संदेश): take out every wedding card and wedding video choice**, because the wedding card and video live on the Milan page. The owner decided this on 23 Dec 2026, so the question below about the old wedding invite is answered: remove it.
+3. Then the Services page, pictures first.
+
+**Sources (owner, 23 Dec 2026):** the owner wants the app to say that its data comes from old books and not from AI. `DataNote` (Settings → About, and Sources) says what is true today: no AI makes answers, the numbers are worked out, a book is named where one was used. The stronger sentence "every reading is from an old book" is allowed only after Phal Granth and Jeevan saar have a source for each sentence or are taken out. The same words go into the Play listing.
+
+**Dhyan: all three looks (Pran Yogi, Him Sarovar, Shvaas Rangoli) are in `main` (23 Dec 2026).** Not tried on a real phone yet: smoothness and heat of Him Sarovar in a long sitting, vibration, the sounds by ear, the screen staying on.
 **Mala left over (cloud report, 23 Dec 2026):** three looks are in `main`. Not tried on a real phone: smoothness and heat in a long sitting (Tapovan is the heaviest), eyes-closed japa, vibration and sound. Open: an unfinished mala starts at 0 after the app is opened again; the Odia word under the count says rudraksha for every mala; the eyes-closed screen names the Space key on phones; ads are not built.
 
 ## Order of work (owner's yes, 20 Dec 2026)
@@ -114,7 +122,7 @@ One page is finished before the next begins. Details of each piece are in the li
    One match or wedding = one couple: the same couple again, a put-right name, date or place costs nothing. These are launch prices.
    Ads of the page (with the list above): a strip under the result's options; one full-screen ad a session, only when a second
    couple is started; none on the birth form, dosha pages, PDF or while a card is made or sent; none for who has a pass.
-   Later: remove the old wedding invite inside Greetings (owner leans to removing it, ask once before).
+   Decided 23 Dec 2026: the old wedding invite inside Greetings is removed (see "Right after Palm").
    Acharya Studio is new on `feature/acharya-studio` (own page with photo, services, QR, signature; after the Milan merge).
    Left: the same page in the Kundali PDF (with the Kundali page work), (the details are in the Drive backup since 23 Dec 2026).
    Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026). Names (typed or spoken) show spellings to tap, same date; the mic and the voice typing window still need a check on a real phone.

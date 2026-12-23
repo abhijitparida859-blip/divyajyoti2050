@@ -265,7 +265,7 @@ describe('the page', () => {
 
   it('dark looks keep dark cards in the light themes (the rule must come after the light sheen)', () => {
     const css = read('src/index.css');
-    const at = css.indexOf('.dj-dhyan .dj-gloss, .dj-ml-setu .dj-gloss, .dj-ml-yantra .dj-gloss {');
+    const at = css.indexOf('.dj-dhyan .dj-gloss, .dj-ml-setu .dj-gloss, .dj-ml-yantra .dj-gloss, ');
     expect(at).toBeGreaterThan(css.lastIndexOf("[data-dj-mode='light'] .dj-gloss {"));
     expect(at).toBeGreaterThan(css.lastIndexOf("[data-dj-theme='chandan-kesar'] .dj-gloss {"));
   });

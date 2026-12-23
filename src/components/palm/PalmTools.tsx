@@ -1,25 +1,31 @@
 // The tool screens of the Palm page. Each one shows what the reading holds, lets the user change
 // it (the change is marked "you picked"), and gives the book's view with the book and place.
-import React, { useState } from 'react';
-import { BookOpen, ExternalLink, FileText, Heart, MessageCircle, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { BookOpen, Check, ExternalLink, FileText, Heart, MapPin, MessageCircle, Trash2 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import type { HastaType, ParvatKey, RekhaKey, RekhaObs, ParvatObs } from './palmShastra1';
+import { FigurePic, HandShapePic, KnotPic, LevelPic, LineStatePic, MarkPic, ThumbPic, TipPic, WristPic, type FigureId } from './look/palmPics';
 import {
   DEPTH_LABEL,
   HAND_LABEL,
+  isEmptyReading,
   itemOrigin,
   LENGTH_LABEL,
   LEVEL_LABEL,
+  lineField,
   lineSeen,
   MARK_KEYS,
   markPlace,
+  mountLevel,
   ORIGIN_LABEL,
+  palmDigits,
   PARVAT_KEYS,
   readingSummary,
   seenMarks,
   setLine,
   setMount,
   setShape,
+  toggleFigure,
   VISIBLE_LABEL,
   type ItemOrigin,
   type PalmItemKey,
@@ -89,28 +95,34 @@ export const RefChips: React.FC<{ lang: Lang; refs: PalmRef[] }> = ({ lang, refs
     </div>
   ) : null;
 
-function Seg<T extends string>({ lang, value, options, labels, onPick, testId, dim }: { lang: Lang; value: T; options: readonly T[]; labels: Record<T, Tri>; onPick: (v: T) => void; testId: string; dim?: boolean }) {
+/**
+ * One question, one answer. While nobody has picked (`value` null) no answer looks picked: the old page showed the
+ * stand-in value as chosen.
+ */
+function Choice<T extends string>({ lang, value, options, labels, onPick, testId, pic, label, cols }: { lang: Lang; value: T | null; options: readonly T[]; labels: Record<T, Tri>; onPick: (v: T) => void; testId: string; pic?: (o: T, on: boolean) => React.ReactNode; label: Tri; cols?: string }) {
   return (
-    <div className="flex flex-wrap gap-1.5" role="radiogroup" data-testid={testId}>
-      {options.map(o => (
-        <button
-          key={o}
-          type="button"
-          role="radio"
-          aria-checked={value === o}
-          data-testid={`${testId}-${o}`}
-          onClick={() => onPick(o)}
-          className={`min-h-[2.75rem] rounded-xl border px-3 text-sm font-semibold cursor-pointer ${
-            value === o
-              ? dim
-                ? 'border-dj-accent/50 bg-dj-surface-2 text-dj-text'
-                : 'border-dj-accent bg-dj-accent text-dj-on-accent'
-              : 'border-dj-line bg-dj-surface text-dj-muted'
-          }`}
-        >
-          {L(lang, labels[o])}
-        </button>
-      ))}
+    <div role="radiogroup" aria-label={L(lang, label)} data-testid={testId} className={pic ? `grid gap-2 ${cols ?? 'grid-cols-4'}` : 'dj-palm-seg flex overflow-hidden rounded-[0.875rem] bg-dj-surface-2'}>
+      {options.map(o => {
+        const on = value === o;
+        return (
+          <button
+            key={o}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            data-testid={`${testId}-${o}`}
+            onClick={() => onPick(o)}
+            className={
+              pic
+                ? `dj-palm-pick flex min-h-[4.5rem] min-w-0 flex-col items-center justify-between rounded-2xl border p-1 pb-1.5 text-center text-[0.8125rem] font-bold leading-tight cursor-pointer active:scale-[0.97] ${on ? 'dj-palm-on border-transparent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface-2 text-dj-text'}`
+                : `min-h-[2.75rem] min-w-0 flex-1 px-1 text-[0.8125rem] font-semibold leading-tight cursor-pointer ${on ? 'dj-palm-on bg-dj-accent text-dj-on-accent' : 'text-dj-text'}`
+            }
+          >
+            {pic?.(o, on)}
+            <span className={pic ? 'mt-1 block max-w-full [overflow-wrap:anywhere]' : 'block'}>{L(lang, labels[o])}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -123,10 +135,11 @@ const MarkToggles: React.FC<{ lang: Lang; marks: string[]; onToggle: (m: string)
         type="button"
         aria-pressed={marks.includes(m)}
         onClick={() => onToggle(m)}
-        className={`min-h-[2.75rem] rounded-full border px-3 text-xs font-semibold cursor-pointer ${
-          marks.includes(m) ? 'border-dj-accent bg-dj-accent/15 text-dj-text' : 'border-dj-line bg-dj-surface text-dj-muted'
+        className={`inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-semibold cursor-pointer ${
+          marks.includes(m) ? 'dj-palm-on border-transparent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface-2 text-dj-text'
         }`}
       >
+        <MarkPic mark={m} className="h-5 w-5" />
         {L(lang, MARK_NAME[m])}
       </button>
     ))}
@@ -140,41 +153,52 @@ const toggle = (list: string[], m: string) => (list.includes(m) ? list.filter(x 
 export const LineTool: React.FC<{ lang: Lang; reading: PalmReading; k: RekhaKey; onChange: (r: PalmReading) => void }> = ({ lang, reading, k, onChange }) => {
   const o = reading.rekha[k];
   const origin = itemOrigin(reading, `line:${k}`);
+  const visible = lineField(reading, k, 'visible');
   const t = LINE_TRADITION[k];
   const patch = (p: Partial<RekhaObs>) => onChange(setLine(reading, k, p));
+  const [marksOpen, setMarksOpen] = useState(o.marks.length > 0);
+  const there = visible !== null && visible !== 'absent';
   return (
     <div className="space-y-3" data-testid={`palm-line-${k}`}>
       <div className={card}>
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-base font-black text-dj-text">{L(lang, LINE_NAME[k])}</div>
-            <div className="text-xs text-dj-muted">{L(lang, LINE_WHERE[k])}</div>
-          </div>
+          <div className="text-base font-bold leading-snug text-dj-text">{L(lang, { or: 'ଆପଣଙ୍କ ହାତରେ ଏହା କିପରି?', hi: 'आपके हाथ में यह कैसी है?', en: 'How does it look on your hand?' })}</div>
           <OriginPill lang={lang} origin={origin} testId={`palm-line-origin-${k}`} />
         </div>
-        <div data-testid={`palm-line-seen-${k}`} className="rounded-xl bg-dj-surface-2 px-3 py-2 text-sm font-semibold text-dj-text">
-          {origin === 'none' ? L(lang, { or: 'ତଳେ ଆପଣଙ୍କ ରେଖା ବାଛନ୍ତୁ', hi: 'नीचे अपनी रेखा चुनें', en: 'Pick your line below' }) : lineSeen(lang, o)}
-        </div>
-      </div>
-
-      <div className={card}>
-        <div className={h2}>{L(lang, { or: 'ଆପଣଙ୍କ ହାତରେ ଏହା କିପରି', hi: 'आपके हाथ में यह कैसी है', en: 'How it looks on your hand' })}</div>
-        <Seg lang={lang} value={o.visible} options={['clear', 'faint', 'broken', 'absent'] as const} labels={VISIBLE_LABEL} onPick={v => patch({ visible: v })} testId={`palm-line-visible-${k}`} dim={origin === 'none'} />
-        {o.visible !== 'absent' && (
+        <Choice lang={lang} label={LINE_NAME[k]} value={visible} options={['clear', 'faint', 'broken', 'absent'] as const} labels={VISIBLE_LABEL} onPick={v => patch({ visible: v })} testId={`palm-line-visible-${k}`} pic={v => <LineStatePic state={v} />} />
+        {there && (
+          <div className="grid gap-2.5 min-[380px]:grid-cols-2">
+            <div className="min-w-0 space-y-1">
+              <div className="text-xs font-semibold text-dj-muted">{L(lang, LENGTH_WORD)}</div>
+              <Choice lang={lang} label={LENGTH_WORD} value={lineField(reading, k, 'length')} options={['long', 'medium', 'short'] as const} labels={LENGTH_LABEL} onPick={v => patch({ length: v })} testId={`palm-line-length-${k}`} />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <div className="text-xs font-semibold text-dj-muted">{L(lang, DEPTH_WORD)}</div>
+              <Choice lang={lang} label={DEPTH_WORD} value={lineField(reading, k, 'depth')} options={['deep', 'medium', 'shallow'] as const} labels={DEPTH_LABEL} onPick={v => patch({ depth: v })} testId={`palm-line-depth-${k}`} />
+            </div>
+          </div>
+        )}
+        {there && (
           <>
-            <Seg lang={lang} value={o.length} options={['long', 'medium', 'short'] as const} labels={LENGTH_LABEL} onPick={v => patch({ length: v })} testId={`palm-line-length-${k}`} dim={origin === 'none'} />
-            <Seg lang={lang} value={o.depth} options={['deep', 'medium', 'shallow'] as const} labels={DEPTH_LABEL} onPick={v => patch({ depth: v })} testId={`palm-line-depth-${k}`} dim={origin === 'none'} />
-            <div className="text-xs font-semibold text-dj-muted">{L(lang, { or: 'ଏହି ରେଖାରେ ଚିହ୍ନ', hi: 'इस रेखा पर निशान', en: 'Marks on this line' })}</div>
-            <MarkToggles lang={lang} marks={o.marks} onToggle={m => patch({ marks: toggle(o.marks, m) })} testId={`palm-line-marks-${k}`} />
+            <button type="button" data-testid={`palm-line-marks-open-${k}`} aria-expanded={marksOpen} onClick={() => setMarksOpen(v => !v)} className="inline-flex min-h-[2.75rem] items-center gap-2 rounded-full border border-dj-line bg-dj-surface-2 px-3.5 text-sm font-semibold text-dj-text cursor-pointer">
+              <MapPin className="h-4 w-4 text-dj-accent" aria-hidden="true" />
+              {L(lang, { or: 'ଏହା ଉପରେ ଚିହ୍ନ', hi: 'इस पर निशान', en: 'Marks on it' })}
+              {o.marks.length > 0 && <span className="rounded-full bg-dj-accent px-1.5 text-xs font-bold text-dj-on-accent">{palmDigits(lang, o.marks.length)}</span>}
+            </button>
+            {marksOpen && <MarkToggles lang={lang} marks={o.marks} onToggle={m => patch({ marks: toggle(o.marks, m) })} testId={`palm-line-marks-${k}`} />}
           </>
+        )}
+        {visible !== null && (
+          <div data-testid={`palm-line-seen-${k}`} className="text-[0.8125rem] font-semibold text-dj-muted">
+            {lineSeen(lang, o)}
+          </div>
         )}
       </div>
 
       <div className={card} data-testid={`palm-line-book-${k}`}>
-        <div className={h2}>{L(lang, { or: 'ଗ୍ରନ୍ଥ କ’ଣ କହେ', hi: 'ग्रंथ क्या कहता है', en: 'What the books say' })}</div>
-        <p className="text-sm leading-snug text-dj-text">{L(lang, t.meaning)}</p>
+        <p className="text-base font-semibold leading-snug text-dj-text">{L(lang, t.meaning)}</p>
         <RefChips lang={lang} refs={t.refs} />
-        <p className="text-xs leading-snug text-dj-muted">{L(lang, LINE_QUALITY_NOTE.text)}</p>
+        <p className="border-t border-dj-line pt-2 text-[0.8125rem] leading-snug text-dj-muted">{L(lang, LINE_QUALITY_NOTE.text)}</p>
         <RefChips lang={lang} refs={[LINE_QUALITY_NOTE.ref]} />
         {t.leftOut && (
           <p data-testid={`palm-line-leftout-${k}`} className="rounded-xl bg-dj-surface-2 px-3 py-2 text-xs leading-snug text-dj-muted">
@@ -185,119 +209,129 @@ export const LineTool: React.FC<{ lang: Lang; reading: PalmReading; k: RekhaKey;
     </div>
   );
 };
+const LENGTH_WORD: Tri = { or: 'ଲମ୍ବ', hi: 'लंबाई', en: 'Length' };
+const DEPTH_WORD: Tri = { or: 'ଗଭୀରତା', hi: 'गहराई', en: 'Depth' };
 
 // ---------------------------------------------------------------- mounts
 
-export const MountsTool: React.FC<{ lang: Lang; reading: PalmReading; onChange: (r: PalmReading) => void }> = ({ lang, reading, onChange }) => (
-  <div className="space-y-3" data-testid="palm-mounts">
-    <div className={card}>
-      <p className="text-xs leading-snug text-dj-muted">{L(lang, MOUNT_LEVEL_NOTE.text)}</p>
-      <RefChips lang={lang} refs={[MOUNT_LEVEL_NOTE.ref]} />
-      {reading.source === 'photo' && (
-        <p className="text-xs leading-snug text-dj-muted">
-          {L(lang, {
-            or: 'ଫଟୋରୁ ପର୍ବତର ଉଚ୍ଚତା କେବଳ ଆଲୋକ ଓ ଛାଇରୁ ଅନୁମାନ। ହାତ ଛୁଇଁ ଦେଖି ଠିକ୍ କରନ୍ତୁ।',
-            hi: 'फोटो से पर्वत का उभार सिर्फ़ रोशनी और छाया से अंदाज़ा है। हाथ छूकर देखें और ठीक करें।',
-            en: 'From a photo the height of a mount is only guessed from light and shade. Feel your palm and correct it.',
-          })}
-        </p>
-      )}
-    </div>
-    {PARVAT_KEYS.map((k: ParvatKey) => {
-      const o = reading.parvat[k];
-      const origin = itemOrigin(reading, `mount:${k}`);
-      const t = MOUNT_TRADITION[k];
-      return (
-        <div key={k} className={card} data-testid={`palm-mount-${k}`}>
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-[0.9375rem] font-bold text-dj-text">{L(lang, MOUNT_NAME[k])}</div>
-              <div className="text-xs text-dj-muted">{L(lang, MOUNT_WHERE[k])}</div>
-            </div>
-            <OriginPill lang={lang} origin={origin} />
+const GRAHA_PIC: Partial<Record<ParvatKey, string>> = { guru: 'guru', shani: 'shani', surya: 'surya', budha: 'budha', mangalPos: 'mangala', mangalNeg: 'mangala', chandra: 'chandra', shukra: 'shukra' };
+
+/** One mount at a time, its planet in a row below to go to the next. */
+export const MountsTool: React.FC<{ lang: Lang; reading: PalmReading; onChange: (r: PalmReading) => void; k?: ParvatKey; onK?: (k: ParvatKey) => void }> = ({ lang, reading, onChange, k: asked, onK }) => {
+  const [own, setOwn] = useState<ParvatKey>('guru');
+  const k = asked ?? own;
+  const go = onK ?? setOwn;
+  const t = MOUNT_TRADITION[k];
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current?.children[PARVAT_KEYS.indexOf(k)] as HTMLElement | undefined;
+    if (el) row.current?.scrollTo?.({ left: el.offsetLeft - row.current.offsetLeft - (row.current.clientWidth - el.offsetWidth) / 2 });
+  }, [k]);
+  return (
+    <div className="space-y-3" data-testid="palm-mounts">
+      <div ref={row} className="dj-palm-row no-scrollbar -mx-3 flex gap-1.5 overflow-x-auto px-3 pb-1" data-testid="palm-mount-row" onPointerDown={e => e.stopPropagation()}>
+        {PARVAT_KEYS.map(p => {
+          const level = mountLevel(reading, p);
+          return (
+            <button key={p} type="button" data-testid={`palm-mount-go-${p}`} aria-pressed={p === k} onClick={() => go(p)} className={`flex w-[4.25rem] shrink-0 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-center text-xs font-semibold leading-tight cursor-pointer ${p === k ? 'text-dj-accent' : 'text-dj-muted'}`}>
+              <span className={`relative grid h-11 w-11 place-items-center rounded-full border-2 bg-dj-surface-2 ${p === k ? 'border-dj-accent' : 'border-dj-line'}`}>
+                {GRAHA_PIC[p] ? <img src={`/textures/graha/${GRAHA_PIC[p]}.webp`} alt="" className={p === 'shani' ? 'w-10' : 'h-7 w-7 object-contain'} /> : <span className="h-4 w-4 rounded-full border-2 border-dj-muted" />}
+                {level && (
+                  <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-dj-accent text-dj-on-accent">
+                    <Check className="h-3 w-3" strokeWidth={3.5} aria-hidden="true" />
+                  </span>
+                )}
+              </span>
+              {L(lang, MOUNT_NAME[p]).replace(/ (पर्वत|ପର୍ବତ|mount)$/, '')}
+            </button>
+          );
+        })}
+      </div>
+      <div className={card} data-testid={`palm-mount-${k}`}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-base font-bold leading-snug text-dj-text">{L(lang, MOUNT_NAME[k])}</div>
+            <div className="text-xs text-dj-muted">{L(lang, MOUNT_WHERE[k])}</div>
           </div>
-          <Seg lang={lang} value={o.level} options={['raised', 'normal', 'flat', 'depressed'] as const} labels={LEVEL_LABEL} onPick={v => onChange(setMount(reading, k, { level: v as ParvatObs['level'] }))} testId={`palm-mount-level-${k}`} dim={origin === 'none'} />
-          <p className="text-sm leading-snug text-dj-text">{L(lang, t.meaning)}</p>
-          <RefChips lang={lang} refs={t.refs} />
+          <OriginPill lang={lang} origin={itemOrigin(reading, `mount:${k}`)} />
         </div>
-      );
-    })}
-  </div>
-);
+        <div className="text-sm font-semibold text-dj-text">{L(lang, LEVEL_ASK)}</div>
+        <Choice lang={lang} label={LEVEL_ASK} value={mountLevel(reading, k)} options={['raised', 'normal', 'flat', 'depressed'] as const} labels={LEVEL_LABEL} onPick={v => onChange(setMount(reading, k, { level: v as ParvatObs['level'] }))} testId={`palm-mount-level-${k}`} pic={(v, on) => <LevelPic level={v} on={on} />} />
+        {reading.source === 'photo' && (
+          <p className="text-xs leading-snug text-dj-muted">
+            {L(lang, {
+              or: 'ଫଟୋରୁ ପର୍ବତର ଉଚ୍ଚତା ଜଣାପଡ଼େ ନାହିଁ। ହାତ ଛୁଇଁ ଦେଖନ୍ତୁ ଓ ବାଛନ୍ତୁ।',
+              hi: 'फोटो से पर्वत का उभार पता नहीं चलता। हाथ छूकर देखें और चुनें।',
+              en: 'A photo cannot show how high a mount is. Feel your palm and pick.',
+            })}
+          </p>
+        )}
+      </div>
+      <div className={card}>
+        <p className="text-base font-semibold leading-snug text-dj-text">{L(lang, t.meaning)}</p>
+        <RefChips lang={lang} refs={t.refs} />
+        {t.refs.length > 0 && (
+          <>
+            <p className="border-t border-dj-line pt-2 text-[0.8125rem] leading-snug text-dj-muted">{L(lang, MOUNT_LEVEL_NOTE.text)}</p>
+            <RefChips lang={lang} refs={[MOUNT_LEVEL_NOTE.ref]} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+const LEVEL_ASK: Tri = { or: 'ଏହି ଅଂଶ କେତେ ଉଠିଛି?', hi: 'यह हिस्सा कितना उभरा है?', en: 'How far does this part stand out?' };
 
 // ---------------------------------------------------------------- shape
+
+const HASTA_OPTS = ['jala', 'vayu', 'agni', 'prithvi'] as const;
+const HASTA_LABELS = Object.fromEntries(HASTA_OPTS.map(h => [h, HASTA_SHAPE[h].name])) as Record<(typeof HASTA_OPTS)[number], Tri>;
+const WRIST_OPTS = ['0', '1', '2', '3', '4'] as const;
+const WRIST_LABELS = Object.fromEntries(WRIST_OPTS.map(n => [n, { or: palmDigits('or', n), hi: palmDigits('hi', n), en: n }])) as Record<(typeof WRIST_OPTS)[number], Tri>;
+const SHAPE_ASK: Record<keyof PalmShape, Tri> = {
+  hasta: { or: 'ହାତର ଗଢ଼ଣ', hi: 'हाथ की बनावट', en: 'Shape of the hand' },
+  flex: { or: 'ବୁଢ଼ା ଆଙ୍ଗୁଠି', hi: 'अँगूठा', en: 'Thumb' },
+  tip: { or: 'ଆଙ୍ଗୁଠି ମୁନ', hi: 'उँगलियों के सिरे', en: 'Finger tips' },
+  knots: { or: 'ଆଙ୍ଗୁଠି ଗଣ୍ଠି', hi: 'उँगलियों के जोड़', en: 'Finger joints' },
+  manibandha: { or: 'ମଣିବନ୍ଧ ରେଖା', hi: 'कलाई की रेखाएँ', en: 'Wrist lines' },
+};
 
 export const ShapeTool: React.FC<{ lang: Lang; reading: PalmReading; onChange: (r: PalmReading) => void }> = ({ lang, reading, onChange }) => {
   const s = reading.shape;
   const set = <K extends keyof PalmShape>(k: K, v: PalmShape[K]) => onChange(setShape(reading, k, v));
   const o = (k: keyof PalmShape) => itemOrigin(reading, `shape:${k}` as PalmItemKey);
-  const hint = (k: keyof PalmShape) =>
-    reading.source === 'photo' && o(k) === 'none' ? (
-      <p className="text-[0.6875rem] leading-snug text-dj-muted">
-        {L(lang, { or: 'ଫଟୋରୁ କେବଳ ସଙ୍କେତ ମିଳେ, ଆପଣ ବାଛନ୍ତୁ।', hi: 'फोटो से बस संकेत मिलता है, आप चुनें।', en: 'A photo only hints at this, please pick.' })}
-      </p>
-    ) : null;
-  const hastaOpts = ['jala', 'vayu', 'agni', 'prithvi'] as const;
-  const hastaLabels = Object.fromEntries(hastaOpts.map(h => [h, HASTA_SHAPE[h].name])) as Record<(typeof hastaOpts)[number], Tri>;
+  const val = <K extends keyof PalmShape>(k: K): PalmShape[K] | null => (o(k) === 'none' ? null : s[k]);
+  const head = (k: keyof PalmShape) => (
+    <div className="flex items-start justify-between gap-2">
+      <div className={h2}>{L(lang, SHAPE_ASK[k])}</div>
+      <OriginPill lang={lang} origin={o(k)} />
+    </div>
+  );
   return (
     <div className="space-y-3" data-testid="palm-shape">
       <div className={card}>
-        <div className="flex items-start justify-between gap-2">
-          <div className={h2}>{L(lang, { or: 'ହାତର ଗଢ଼ଣ', hi: 'हाथ की बनावट', en: 'Shape of the hand' })}</div>
-          <OriginPill lang={lang} origin={o('hasta')} />
-        </div>
-        <div className="rounded-xl bg-dj-surface-2 px-3 py-2 text-sm font-semibold text-dj-text">
-          {L(lang, HASTA_SHAPE[s.hasta].name)} · {L(lang, HASTA_SHAPE[s.hasta].shape)}
-        </div>
-        <Seg lang={lang} value={s.hasta as (typeof hastaOpts)[number]} options={hastaOpts} labels={hastaLabels} onPick={v => set('hasta', v as HastaType)} testId="palm-shape-hasta" dim={o('hasta') === 'none'} />
+        {head('hasta')}
+        <Choice lang={lang} label={SHAPE_ASK.hasta} value={val('hasta') as (typeof HASTA_OPTS)[number] | null} options={HASTA_OPTS} labels={HASTA_LABELS} onPick={v => set('hasta', v as HastaType)} testId="palm-shape-hasta" pic={v => <HandShapePic hasta={v} />} />
+        {val('hasta') && s.hasta !== 'akasha' && <div className="text-sm font-semibold text-dj-text">{L(lang, HASTA_SHAPE[s.hasta].shape)}</div>}
         <p className="text-xs leading-snug text-dj-muted">{L(lang, HASTA_NOTE)}</p>
         <RefChips lang={lang} refs={[HASTA_REF]} />
       </div>
       <div className={card}>
-        <div className="flex items-start justify-between gap-2">
-          <div className={h2}>{L(lang, { or: 'ବୁଢ଼ା ଆଙ୍ଗୁଠି', hi: 'अँगूठा', en: 'Thumb' })}</div>
-          <OriginPill lang={lang} origin={o('flex')} />
-        </div>
-        <Seg lang={lang} value={s.flex} options={['flexible', 'medium', 'stiff'] as const} labels={FLEX_LABEL} onPick={v => set('flex', v)} testId="palm-shape-flex" dim={o('flex') === 'none'} />
-        {hint('flex')}
+        {head('flex')}
+        <Choice lang={lang} label={SHAPE_ASK.flex} value={val('flex')} options={['flexible', 'medium', 'stiff'] as const} labels={FLEX_LABEL} onPick={v => set('flex', v)} testId="palm-shape-flex" pic={v => <ThumbPic flex={v} />} cols="grid-cols-3" />
         <p className="text-sm leading-snug text-dj-text">{L(lang, THUMB_MEANING)}</p>
         <RefChips lang={lang} refs={[THUMB_REF]} />
       </div>
       <div className={card}>
-        <div className="flex items-start justify-between gap-2">
-          <div className={h2}>{L(lang, { or: 'ଆଙ୍ଗୁଠି ମୁନ', hi: 'उँगलियों के सिरे', en: 'Finger tips' })}</div>
-          <OriginPill lang={lang} origin={o('tip')} />
-        </div>
-        <Seg lang={lang} value={s.tip} options={['pointed', 'conic', 'square', 'spatulate', 'mixed'] as const} labels={TIP_LABEL} onPick={v => set('tip', v)} testId="palm-shape-tip" dim={o('tip') === 'none'} />
-        {hint('tip')}
-        <div className="flex items-start justify-between gap-2 pt-1">
-          <div className={h2}>{L(lang, { or: 'ଆଙ୍ଗୁଠି ଗଣ୍ଠି', hi: 'उँगलियों के जोड़', en: 'Finger joints' })}</div>
-          <OriginPill lang={lang} origin={o('knots')} />
-        </div>
-        <Seg lang={lang} value={s.knots} options={['smooth', 'knotted', 'mixed'] as const} labels={KNOT_LABEL} onPick={v => set('knots', v)} testId="palm-shape-knots" dim={o('knots') === 'none'} />
-        {hint('knots')}
+        {head('tip')}
+        <Choice lang={lang} label={SHAPE_ASK.tip} value={val('tip')} options={['pointed', 'conic', 'square', 'spatulate', 'mixed'] as const} labels={TIP_LABEL} onPick={v => set('tip', v)} testId="palm-shape-tip" pic={v => <TipPic tip={v} />} cols="grid-cols-3 min-[480px]:grid-cols-5" />
+        <div className="pt-1">{head('knots')}</div>
+        <Choice lang={lang} label={SHAPE_ASK.knots} value={val('knots')} options={['smooth', 'knotted', 'mixed'] as const} labels={KNOT_LABEL} onPick={v => set('knots', v)} testId="palm-shape-knots" pic={v => <KnotPic knots={v} />} cols="grid-cols-3" />
         <RefChips lang={lang} refs={[FINGERS_REF]} />
       </div>
       <div className={card}>
-        <div className="flex items-start justify-between gap-2">
-          <div className={h2}>{L(lang, { or: 'ମଣିବନ୍ଧ ରେଖା', hi: 'कलाई की रेखाएँ', en: 'Wrist lines' })}</div>
-          <OriginPill lang={lang} origin={o('manibandha')} />
-        </div>
-        <div className="flex flex-wrap gap-1.5" data-testid="palm-shape-manibandha">
-          {[0, 1, 2, 3, 4].map(n => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={s.manibandha === n}
-              onClick={() => set('manibandha', n)}
-              className={`min-h-[2.75rem] min-w-[2.75rem] rounded-xl border px-3 text-sm font-bold cursor-pointer ${
-                s.manibandha === n ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : 'border-dj-line bg-dj-surface text-dj-muted'
-              }`}
-            >
-              {lang === 'or' ? '୦୧୨୩୪'[n] : n}
-            </button>
-          ))}
-        </div>
+        {head('manibandha')}
+        <Choice lang={lang} label={SHAPE_ASK.manibandha} value={val('manibandha') === null ? null : (String(s.manibandha) as (typeof WRIST_OPTS)[number])} options={WRIST_OPTS} labels={WRIST_LABELS} onPick={v => set('manibandha', Number(v))} testId="palm-shape-manibandha" pic={v => <WristPic n={Number(v)} />} cols="grid-cols-5" />
         <p className="text-xs leading-snug text-dj-muted">
           {L(lang, {
             or: 'କେବଳ ଗଣନା ଦେଖାଉ। ପୁସ୍ତକ ଏହାକୁ ଆୟୁ ସହ ଯୋଡ଼େ, ତାହା ଆମେ କହୁ ନାହିଁ।',
@@ -317,7 +351,7 @@ export const MarksTool: React.FC<{ lang: Lang; reading: PalmReading; onOpenLine:
   return (
     <div className="space-y-3" data-testid="palm-marks">
       <div className={card}>
-        <p className="text-xs leading-snug text-dj-muted">{L(lang, MARKS_NOTE)}</p>
+        <p className="text-sm leading-snug text-dj-text">{L(lang, MARKS_NOTE)}</p>
         <RefChips lang={lang} refs={MARKS_REFS} />
       </div>
       {list.length === 0 ? (
@@ -336,7 +370,8 @@ export const MarksTool: React.FC<{ lang: Lang; reading: PalmReading; onOpenLine:
             onClick={() => m.where === 'line' && onOpenLine(m.key as RekhaKey)}
             className={`${card} flex w-full min-h-[2.75rem] items-center justify-between gap-2 text-left cursor-pointer`}
           >
-            <span className="min-w-0">
+            <MarkPic mark={m.mark} className="h-8 w-8 text-dj-accent" />
+            <span className="min-w-0 flex-1">
               <span className="block text-sm font-bold text-dj-text">{L(lang, MARK_NAME[m.mark])}</span>
               <span className="block text-xs text-dj-muted">{markPlace(lang, m)}</span>
             </span>
@@ -348,24 +383,55 @@ export const MarksTool: React.FC<{ lang: Lang; reading: PalmReading; onOpenLine:
   );
 };
 
-export const FiguresTool: React.FC<{ lang: Lang }> = ({ lang }) => (
+/** The figures Brihat Samhita names, drawn; the user may note which ones they see on their own hand. */
+export const FiguresTool: React.FC<{ lang: Lang; reading?: PalmReading | null; onChange?: (r: PalmReading) => void }> = ({ lang, reading, onChange }) => (
   <div className="space-y-3" data-testid="palm-bs-figures">
+    {BS_HAND_FIGURES.map(g => (
+      <div key={g.id} className={card}>
+        <div className="grid grid-cols-3 gap-2">
+          {g.figs.map(f => {
+            const on = !!reading?.figures?.includes(f.id);
+            return (
+              <button
+                key={f.id}
+                type="button"
+                data-testid={`palm-figure-${f.id}`}
+                aria-pressed={on}
+                disabled={!reading || !onChange}
+                onClick={() => reading && onChange?.(toggleFigure(reading, f.id))}
+                className={`relative flex min-w-0 flex-col items-center gap-1 rounded-2xl border p-2 text-sm font-bold text-dj-text cursor-pointer active:scale-[0.97] disabled:cursor-default ${on ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}
+              >
+                <FigurePic id={f.id as FigureId} className="h-[4.75rem] w-full max-w-[4.75rem]" />
+                {L(lang, f.name)}
+                {on && (
+                  <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-dj-accent text-dj-on-accent">
+                    <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-sm leading-snug text-dj-text">{L(lang, g.says)}</p>
+        <RefChips lang={lang} refs={[g.ref]} />
+      </div>
+    ))}
     <div className={card}>
+      <p className="text-[0.8125rem] leading-snug text-dj-text">
+        {L(lang, {
+          or: 'ଆପଣଙ୍କ ହାତରେ କୌଣସି ଆକୃତି ଦେଖାଗଲେ ତାହାକୁ ଛୁଅନ୍ତୁ, ଆପଣଙ୍କ ପଢ଼ାରେ ଲେଖାଯିବ।',
+          hi: 'अपने हाथ में कोई आकृति दिखे तो उसे छुएँ, आपकी पढ़ाई में लिख ली जाएगी।',
+          en: 'If you see one of these on your hand, tap it and it is noted in your reading.',
+        })}
+      </p>
       <p className="text-xs leading-snug text-dj-muted">
         {L(lang, {
-          or: 'ବୃହତ୍ ସଂହିତା ହାତରେ କିଛି ଆକାରର ଚିହ୍ନର ନାମ ନେଇଛି। ଏହା ଫଟୋରୁ ଖୋଜା ଯାଏ ନାହିଁ, କେବଳ ଜାଣିବା ପାଇଁ।',
-          hi: 'बृहत् संहिता हथेली पर कुछ आकृतियों के नाम लेती है। फोटो से इन्हें खोजा नहीं जाता, यह सिर्फ़ जानकारी है।',
-          en: 'Brihat Samhita names some figures on the hands. The photo is not searched for them; this is for reading only.',
+          or: 'ଏହାକୁ ଫଟୋରୁ ଖୋଜା ଯାଏ ନାହିଁ।',
+          hi: 'फोटो से इन्हें खोजा नहीं जाता।',
+          en: 'The photo is not searched for them.',
         })}
       </p>
     </div>
-    {BS_HAND_FIGURES.map(f => (
-      <div key={f.id} className={card}>
-        <div className="text-[0.9375rem] font-bold text-dj-text">{L(lang, f.name)}</div>
-        <p className="text-sm leading-snug text-dj-text">{L(lang, f.says)}</p>
-        <RefChips lang={lang} refs={[f.ref]} />
-      </div>
-    ))}
     <p data-testid="palm-bs-leftout" className="rounded-xl bg-dj-surface-2 px-3 py-2 text-xs leading-snug text-dj-muted">
       {L(lang, BS_LEFT_OUT)}
     </p>
@@ -402,17 +468,33 @@ export const MilanLinkTool: React.FC<{ lang: Lang; onMilan: () => void; onKundal
 
 // ---------------------------------------------------------------- report, history, sources
 
-export const PatrikaTool: React.FC<{ lang: Lang; reading: PalmReading; onPdf: () => void; onCard: () => void }> = ({ lang, reading, onPdf, onCard }) => (
+export const PatrikaTool: React.FC<{ lang: Lang; reading: PalmReading; onPdf: () => void; onCard: () => void; onPickLine?: () => void }> = ({ lang, reading, onPdf, onCard, onPickLine }) => (
   <div className="space-y-3" data-testid="palm-patrika">
-    <div className={`${card} text-sm font-semibold text-dj-text`}>{readingSummary(lang, reading)}</div>
-    <button type="button" data-testid="palm-open-pdf" onClick={onPdf} className="dj-3d-press flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl border border-dj-accent bg-dj-accent px-4 text-[0.9375rem] font-bold text-dj-on-accent cursor-pointer">
-      <FileText className="h-5 w-5" aria-hidden="true" />
-      {L(lang, { or: 'PDF ପତ୍ରିକା (୨ ପୃଷ୍ଠା)', hi: 'PDF पत्रिका (2 पेज)', en: 'PDF report (2 pages)' })}
-    </button>
-    <button type="button" data-testid="palm-open-card" onClick={onCard} className="dj-3d-press flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-4 text-[0.9375rem] font-bold text-dj-text cursor-pointer">
-      <MessageCircle className="h-5 w-5 text-dj-accent" aria-hidden="true" />
-      {L(lang, { or: 'WhatsApp କାର୍ଡ', hi: 'WhatsApp कार्ड', en: 'WhatsApp card' })}
-    </button>
+    <div className={`${card} text-sm font-semibold text-dj-text`}>
+      {isEmptyReading(reading)
+        ? L(lang, {
+            or: 'ପତ୍ରିକା ଓ କାର୍ଡରେ ଆପଣଙ୍କ ପଢ଼ା ଲେଖାଯାଏ। ପ୍ରଥମେ ଅତି କମରେ ଗୋଟିଏ ରେଖା ବା ପର୍ବତ ବାଛନ୍ତୁ।',
+            hi: 'पत्रिका और कार्ड में आपकी पढ़ाई लिखी जाती है। पहले कम से कम एक रेखा या पर्वत चुनें।',
+            en: 'The report and the card carry your reading. First pick at least one line or mount.',
+          })
+        : readingSummary(lang, reading)}
+    </div>
+    {isEmptyReading(reading) ? (
+      <button type="button" data-testid="palm-pick-first" onClick={onPickLine} className="dj-3d-press flex min-h-[3.25rem] w-full items-center justify-center rounded-2xl border border-dj-accent bg-dj-accent px-4 text-[0.9375rem] font-bold text-dj-on-accent cursor-pointer">
+        {L(lang, { or: 'ରେଖା ବାଛନ୍ତୁ', hi: 'रेखा चुनें', en: 'Pick a line' })}
+      </button>
+    ) : (
+      <>
+        <button type="button" data-testid="palm-open-pdf" onClick={onPdf} className="dj-3d-press flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl border border-dj-accent bg-dj-accent px-4 text-[0.9375rem] font-bold text-dj-on-accent cursor-pointer">
+          <FileText className="h-5 w-5" aria-hidden="true" />
+          {L(lang, { or: 'PDF ପତ୍ରିକା (୩ ପୃଷ୍ଠା)', hi: 'PDF पत्रिका (३ पेज)', en: 'PDF report (3 pages)' })}
+        </button>
+        <button type="button" data-testid="palm-open-card" onClick={onCard} className="dj-3d-press flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-4 text-[0.9375rem] font-bold text-dj-text cursor-pointer">
+          <MessageCircle className="h-5 w-5 text-dj-accent" aria-hidden="true" />
+          {L(lang, { or: 'WhatsApp କାର୍ଡ', hi: 'WhatsApp कार्ड', en: 'WhatsApp card' })}
+        </button>
+      </>
+    )}
     <p className="text-xs leading-snug text-dj-muted">
       {L(lang, {
         or: 'PDF ଓ କାର୍ଡରେ ପ୍ରତି ଅର୍ଥର ଗ୍ରନ୍ଥ ଓ ସୂଚନା ଲେଖାଯାଏ।',
@@ -465,7 +547,7 @@ export const HistoryTool: React.FC<{ lang: Lang; list: PalmReading[]; currentId?
           <p className="text-sm font-semibold leading-snug text-dj-text">
             {L(lang, {
               or: `${String(list.length).replace(/[0-9]/g, d => '୦୧୨୩୪୫୬୭୮୯'[Number(d)])}ଟି ପଢ଼ା ଓ ସେମାନଙ୍କ ଫଟୋ ଏହି ଫୋନରୁ ସବୁଦିନ ପାଇଁ ଡିଲିଟ୍ ହେବ। ପକ୍କା?`,
-              hi: `${list.length} पढ़ाई और उनकी फोटो इस फ़ोन से हमेशा के लिए मिट जाएँगी। पक्का?`,
+              hi: `${palmDigits('hi', list.length)} पढ़ाई और उनकी फोटो इस फ़ोन से हमेशा के लिए मिट जाएँगी। पक्का?`,
               en: `${list.length} readings and their photos will be deleted from this phone for good. Are you sure?`,
             })}
           </p>

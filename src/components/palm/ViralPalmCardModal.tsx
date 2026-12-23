@@ -1,5 +1,5 @@
 // WhatsApp card of a palm reading (1080 × 1350). It shows only what the reading holds: the
-// hand, what was seen on three main lines, plain counts, the books the meanings come from and
+// hand as an old engraving with what was picked beside it, what was seen on three main lines, plain counts, the books the meanings come from and
 // one line that palm reading is a tradition. No verdict, no yoga, no stamp of approval.
 import React, { useEffect, useState } from 'react';
 import { MessageCircle, Download } from 'lucide-react';
@@ -8,6 +8,8 @@ import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 import { BottomSheet } from '../ui/BottomSheet';
+import { paintLabelledHand } from './look/handPicture';
+import type { PalmReading } from './palmReading';
 import { savePosterImage, sharePosterImage } from '../../core/share/mobilePosterShare';
 
 export type ViralPalmTheme = 'gold' | 'indigo' | 'emerald';
@@ -18,6 +20,7 @@ export interface PalmCardLine {
 }
 
 interface Props {
+  reading: PalmReading;
   open: boolean;
   onClose: () => void;
   nativeName: string;
@@ -63,7 +66,7 @@ const CARD_THEMES: Record<ViralPalmTheme, { top: string; mid: string; bot: strin
   },
 };
 
-export const ViralPalmCardModal: React.FC<Props> = ({ open, onClose, nativeName, handLabel, shapeLabel, summary, lines, sourcesLine, dateLabel, palmPhotoUrl }) => {
+export const ViralPalmCardModal: React.FC<Props> = ({ reading, open, onClose, nativeName, handLabel, shapeLabel, summary, lines, sourcesLine, dateLabel, palmPhotoUrl }) => {
   const { language, formatNumber } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const [theme, setTheme] = useState<ViralPalmTheme>('gold');
@@ -90,7 +93,7 @@ export const ViralPalmCardModal: React.FC<Props> = ({ open, onClose, nativeName,
       ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = pal.edge;
       ctx.lineWidth = 5;
-      ctx.strokeRect(30, 30, W - 60, H - 60);
+      ctx.strokeRect(24, 24, W - 48, H - 48);
 
       const sans = 'system-ui, "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif';
       const serif = 'Georgia, "Noto Serif Oriya", "Noto Serif Devanagari", serif';
@@ -128,73 +131,83 @@ export const ViralPalmCardModal: React.FC<Props> = ({ open, onClose, nativeName,
       if (logo) {
         ctx.save();
         ctx.beginPath();
-        ctx.arc(W / 2, 120, 50, 0, Math.PI * 2);
+        ctx.arc(W / 2, 92, 40, 0, Math.PI * 2);
         ctx.clip();
-        ctx.drawImage(logo, W / 2 - 50, 70, 100, 100);
+        ctx.drawImage(logo, W / 2 - 40, 52, 80, 80);
         ctx.restore();
       }
       const safe = W - 180;
       ctx.textAlign = 'center';
       ctx.fillStyle = pal.accent;
-      fit(L('ସାମୁଦ୍ରିକ ପରମ୍ପରା · ହସ୍ତରେଖା', 'सामुद्रिक परंपरा · हस्तरेखा', 'Samudrika tradition · Palm reading'), W / 2, 214, safe, 30, 700, sans);
+      fit(L('ସାମୁଦ୍ରିକ ପରମ୍ପରା · ହସ୍ତରେଖା', 'सामुद्रिक परंपरा · हस्तरेखा', 'Samudrika tradition · Palm reading'), W / 2, 172, safe - 160, 28, 700, sans);
       ctx.fillStyle = '#ffffff';
-      fit(nativeName.trim() || L('ମୋ ହାତ', 'मेरी हथेली', 'My palm'), W / 2, 282, safe, 50, 800, serif);
+      fit(nativeName.trim() || L('ମୋ ହାତ', 'मेरी हथेली', 'My palm'), W / 2, 234, safe - 160, 50, 800, serif);
       ctx.fillStyle = '#e2e8f0';
-      fit(`${handLabel} · ${formatNumber(dateLabel)}`, W / 2, 330, safe, 28, 600, sans);
+      fit(`${handLabel} · ${formatNumber(dateLabel)}`, W / 2, 280, safe - 160, 28, 600, sans);
 
-      box(72, 368, W - 144, 300);
-      let textX = W / 2;
-      let textW = safe;
       if (palmPhotoUrl) {
         const p = await loadImg(palmPhotoUrl);
         if (p) {
           ctx.save();
           ctx.beginPath();
-          ctx.roundRect(100, 396, 190, 244, 18);
+          ctx.roundRect(72, 72, 160, 212, 18);
           ctx.clip();
-          const k = Math.max(190 / p.width, 244 / p.height);
-          ctx.drawImage(p, 100 + (190 - p.width * k) / 2, 396 + (244 - p.height * k) / 2, p.width * k, p.height * k);
+          const k = Math.max(160 / p.width, 212 / p.height);
+          ctx.drawImage(p, 72 + (160 - p.width * k) / 2, 72 + (212 - p.height * k) / 2, p.width * k, p.height * k);
           ctx.restore();
-          textX = W / 2 + 110;
-          textW = safe - 230;
         }
       }
-      ctx.fillStyle = pal.accent;
-      fit(shapeLabel, textX, 470, textW, 36, 800, serif);
-      ctx.fillStyle = '#ffffff';
-      const words = summary.split(' · ');
-      words.forEach((w, i) => fit(w, textX, 530 + i * 44, textW, 30, 600, sans));
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(72, 308, W - 144, 672, 28);
+      ctx.fillStyle = '#f8e9c6';
+      ctx.fill();
+      ctx.strokeStyle = pal.edge;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.clip();
+      try {
+        await paintLabelledHand(ctx, reading, language, 92, 320, W - 184, 648, 27);
+      } catch {
+        /* without the picture the card still has its words */
+      }
+      ctx.restore();
 
-      box(72, 700, W - 144, 360);
-      ctx.textAlign = 'left';
-      lines.slice(0, 3).forEach((ln, i) => {
-        const y = 772 + i * 104;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#ffffff';
+      fit([shapeLabel, summary].filter(Boolean).join(' · '), W / 2, 1026, W - 160, 30, 700, sans);
+      const seen = lines.slice(0, 3);
+      const each = (W - 144 - 16 * (seen.length - 1)) / Math.max(1, seen.length);
+      seen.forEach((ln, i) => {
+        const bx = 72 + i * (each + 16);
+        box(bx, 1048, each, 84);
         ctx.fillStyle = pal.accent;
-        fit(ln.title, 110, y, W - 260, 34, 800, sans);
+        fit(ln.title, bx + each / 2, 1084, each - 24, 28, 800, sans);
         ctx.fillStyle = '#f1f5f9';
-        fit(ln.seen, 110, y + 46, W - 260, 30, 500, sans);
+        fit(ln.seen, bx + each / 2, 1118, each - 24, 26, 500, sans);
       });
 
       ctx.textAlign = 'center';
       ctx.fillStyle = '#cbd5e1';
-      fit(sourcesLine, W / 2, 1100, safe, 24, 500, sans);
-      fit(L('ପରମ୍ପରାର କଥା, ବିଜ୍ଞାନ ପ୍ରମାଣିତ ନୁହେଁ', 'परंपरा की बात है, विज्ञान से साबित नहीं', 'A tradition, not proven by science'), W / 2, 1138, safe, 24, 500, sans);
+      fit(sourcesLine, W / 2, 1164, W - 160, 24, 500, sans);
+      fit(L('ପରମ୍ପରାର କଥା, ବିଜ୍ଞାନ ପ୍ରମାଣିତ ନୁହେଁ', 'परंपरा की बात है, विज्ञान से साबित नहीं', 'A tradition, not proven by science'), W / 2, 1194, W - 160, 24, 500, sans);
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#ffffff';
-      fit(L('ଦିବ୍ୟଜ୍ୟୋତି ଆପରେ ନିଜ ହାତ ଦେଖନ୍ତୁ', 'दिव्यज्योति ऐप में अपनी हथेली देखें', 'See your own palm in the DivyaJyoti app'), 100, 1222, 700, 30, 700, sans);
+      fit(L('ଦିବ୍ୟଜ୍ୟୋତି ଆପରେ ନିଜ ହାତ ଦେଖନ୍ତୁ', 'दिव्यज्योति ऐप में अपनी हथेली देखें', 'See your own palm in the DivyaJyoti app'), 84, 1254, 730, 30, 700, sans);
       ctx.fillStyle = pal.accent;
-      fit(L('ଆପ୍ ପାଇଁ QR ସ୍କାନ୍ କରନ୍ତୁ', 'ऐप के लिए QR स्कैन करें', 'Scan the QR for the app'), 100, 1266, 700, 26, 600, sans);
+      fit(L('ଆପ୍ ପାଇଁ QR ସ୍କାନ୍ କରନ୍ତୁ', 'ऐप के लिए QR स्कैन करें', 'Scan the QR for the app'), 84, 1294, 730, 26, 600, sans);
       const qr = generateQrMatrix(APP_PLAY_STORE_URL);
       const n = qr.length || 1;
-      const size = 150;
-      const qx = W - 80 - size;
-      const qy = 1166;
+      const size = 112;
+      const qx = W - 64 - size;
+      const qy = 1204;
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.roundRect(qx, qy, size, size, 14);
       ctx.fill();
-      const pad = 10;
+      const pad = 8;
       const cell = (size - pad * 2) / n;
       ctx.fillStyle = '#090d16';
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr[r][c]) ctx.fillRect(qx + pad + c * cell, qy + pad + r * cell, Math.ceil(cell), Math.ceil(cell));
@@ -207,7 +220,7 @@ export const ViralPalmCardModal: React.FC<Props> = ({ open, onClose, nativeName,
     };
     // L / formatNumber follow `language`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, theme, nativeName, handLabel, shapeLabel, summary, lines, sourcesLine, dateLabel, palmPhotoUrl, language]);
+  }, [open, theme, nativeName, handLabel, shapeLabel, summary, lines, sourcesLine, dateLabel, palmPhotoUrl, language, reading]);
 
   const fileName = `DivyaJyoti_Palm_${dateLabel}.png`;
   const caption = `${L('ମୋ ହାତର ପଢ଼ା (ସାମୁଦ୍ରିକ ପରମ୍ପରା)', 'मेरी हथेली की पढ़ाई (सामुद्रिक परंपरा)', 'My palm reading (Samudrika tradition)')}\n${APP_PLAY_STORE_URL}`;

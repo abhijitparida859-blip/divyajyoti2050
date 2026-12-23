@@ -71,7 +71,7 @@ export const SETTING_ENTRIES: ReadonlyArray<SettingEntry> = [
   { id: 'support', page: 'help', label: { or: 'ଆପ୍‌କୁ ସହଯୋଗ', hi: 'ऐप को सहयोग', en: 'Support the app' }, keys: 'donate donation daan sahyog support tip gift upi' },
   { id: 'crash', page: 'help', label: { or: 'ତ୍ରୁଟି ରିପୋର୍ଟ', hi: 'गड़बड़ी की रिपोर्ट', en: 'Crash reports' }, keys: 'crash report error gadbadi band' },
   { id: 'about', page: 'help', label: { or: 'ଆପ୍ ବିଷୟରେ ଓ ସୂଚନା', hi: 'ऐप के बारे में व सूचना', en: 'About the app and notes' }, keys: 'about version privacy policy gopniyata niyam disclaimer' },
-  { id: 'sources', page: 'help', label: { or: 'ତଥ୍ୟର ଉତ୍ସ ଓ ଶ୍ରେୟ', hi: 'जानकारी के स्रोत और श्रेय', en: 'Sources and credits' }, keys: 'source srot credit licence license nasa data book kitab' },
+  { id: 'sources', page: 'help', label: { or: 'ତଥ୍ୟର ଉତ୍ସ ଓ ଶ୍ରେୟ', hi: 'जानकारी के स्रोत और श्रेय', en: 'Sources and credits' }, keys: 'source srot credit licence license nasa data book kitab pothi granth ai kahan se' },
 ];
 
 /** Settings matching the words typed, names before everyday words. */
