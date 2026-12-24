@@ -10,6 +10,7 @@ Har page ki jaanch apna hissa jodti hai. Kuch bhi yahan se aapki haan ke bina na
 |---|---|---|---|---|
 | Asli phone par ek baar poora page | 360 px, 3D aur aawaz cloud se nahi dikhte | sasta aur accha, do phone par har tool kholna | local, aap | medium |
 | Upar ke alag-alag tyohar par faisla | user apne pandit ki tareekh se milayega | `audit-panchang.md` ki table mein har line par "app wali" ya "doosri" | aap | low |
+| Website khuli ho aur beech mein naya version aa jaye | jo tool pehle nahi khola tha woh chhune par kuch nahi hota, galti ka note sheet ke peeche chhup jaata hai (test app par compass ke saath dekha; phone wale app mein nahi hoga) | naya version aane par page apne aap ek baar khul jaye | cloud, part 9 | low |
 | QR card "Google Play" kehta hai | app Play par aane se pehle bheja card kahin nahi pahunchega | launch ke din link ek baar scan karke dekhna | local, aap | low |
 
 ### Launch ke baad

@@ -81,13 +81,16 @@ Bina chhape source ki parampara: Dishashool ke upay ("dahi khakar jaayein"), tit
 - Doosra round: Odia aur English; Bhagwa Prabhat, Mandir Laal, Kamal; sabse bade akshar; Bhubaneswar aur Thiruvananthapuram; 500, 800 aur 1400 px;
   1920 aur 2049 ki tareekh. Kitaab ka text 36 rajya x 3 bhasha (648 kitaabein) program se padha: koi galat shabd nahi.
 - Doosre round mein 6 chhoti galtiyan mili aur theek hui, isliye teesra round program se: 2,052 din, 0 galti.
-- Screen chalu app (main) ki thi. Is branch ke naye shabd test se jaanche hain.
+- Upar ke round chalu app (main) par the. 24 Dec raat is branch ka test app bhi khola: Odia, Puri, gehra rang, 500 px.
+  Bina 3D wala Chand, grahon ka note, theek ki hui Hera Panchami (20 Jul 2026) aur sab tools ki patti theek dikhe.
+- Wahan 3 cheezein aur mili, theek ki: Purnima ki raat "Margasira, Krishna Paksha" likha aata tha, ab naya mahina "Pausha" (dakshin aur pashchim mein
+  Amavasya ke baad); pahad ke peeche aadha chhupa grah ka naam ab nahi likha jaata; Odia ke 3 shabd (ଛାଡ଼ନ୍ତୁ, ପଡ଼ୁଥିବା, ବଡ଼ବଡ଼ୁଆ).
 
 ## Nahi dekha
 - 360 aur 414 px ki asli chaudai (mera browser 500 se chhota nahi hota), asli phone, tablet.
 - 3D: Chand, Navagraha aur mandir ghoomte hue; panna palatne ki aawaz.
 - Baaki 5 rang; compass kholna; PDF save aur WhatsApp par bhejna.
-- Is branch ka 3D-na-chale wala note screen par.
+- Is branch ka test app Hindi aur English mein; yeh aakhri 3 sudhaar screen par.
 
 ## Tools ki jagah
 Upar ki patti (Muhurat, Rashifal, Grah, Tyohar, Sab) aur teen group user ke kaam ke kram mein hain, isliye kuch nahi hilaya. Ek idea neeche hai.
@@ -97,7 +100,7 @@ Dono isi Surya-Chandra hisaab par chalte hain. 600 janm: sabse bada farak pehle 
 Surya rashi badli, sab theek kinare wale. 300 jodi: Guna mein koi badlaav nahi.
 
 ## Test
-24 Dec, aakhri badlaav ke baad: `npx tsc --noEmit` 0 galti; `npx vitest run` 1,726 paas, 1 fail; `npm run build` theek (25 second).
+24 Dec, aakhri badlaav ke baad: `npx tsc --noEmit` 0 galti; `npx vitest run` 1,729 paas, 1 fail; `npm run build` theek (25 second).
 Fail wala `nativeAlarms.test.tsx` hai: woh `android/` folder ki apne aap bani file dekhta hai, main par bhi cloud mein yahi fail hota hai.
 Naye test: `sunAccuracy`, `tibetanCalendar`, `panchangFestivalRules`, `panchangBookWording`, aur `grahaGochar` mein ek naya.
 
