@@ -61,7 +61,7 @@ describe('nothing of the old Settings is lost', () => {
   });
 
   it('search still finds every one of them by its own name', () => {
-    expect(SETTING_ENTRIES.length).toBe(24);
+    expect(SETTING_ENTRIES.length).toBe(25);
     for (const e of SETTING_ENTRIES.filter((x) => x.id !== 'support')) {
       for (const name of [e.label.or, e.label.hi, e.label.en]) expect(searchSettings(name).map((h) => h.id), name).toContain(e.id);
     }

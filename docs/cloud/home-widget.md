@@ -29,8 +29,10 @@ nakshatra), aur "Home screen par lagayein" button (Android 8 se, jahan phone det
   "app kholein". Purana din kabhi "aaj" nahi bana.
 - **Phone band-chalu, app update, ghadi, time zone, phone ki bhasha:** Android 7, 8, 11, 12, 14 aur 16 ke naqli
   classes par har ek ke baad phir se bana. Tooti ya purani list par sirf sandesh aata hai.
-- **Aakar:** 19 aakar x 3 bhasha x 3 jagah x 30 din, akshar 1x, 1.3x, 2x: 5130 chitron mein koi shabd kata nahi, sirf 110x40 dp
-  jaise sabse chhote aakar ko chhod kar (wo phone par khadi screen mein aata hi nahi).
+- **Aakar:** 19 aakar x 3 bhasha x 3 jagah x 30 din = 5130 chitra, char baar (akshar 1x, 1.3x, 2x; Android 7, 12, 14 ke
+  hisaab se): koi shabd kata nahi.
+- **Poori app ke test:** 1701 mein 1700 pass. Ek (`nativeAlarms`) sirf isliye rukta hai ki repo mein rakhi `android/` purani copy hai;
+  main par bhi yahi hai, aur `node setup_android.cjs` chalane ke baad pass hota hai. `tsc` aur `npm run build` saaf.
 - Ye jaanch Android ke chhote naqli classes par hai (asli layout files padh kar chitra banta hai), asli Android par nahi.
 
 ## Jo nahi kar sakte bina nayi ijazat ke
