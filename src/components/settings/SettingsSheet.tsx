@@ -10,6 +10,7 @@ import {
   HandHeart,
   Info,
   Languages,
+  LayoutGrid,
   LocateFixed,
   MapPin,
   Music,
@@ -64,6 +65,7 @@ import { SettingsHome } from './SettingsHome';
 import { SOURCES_TITLE, SourcesSheet } from './SourcesSheet';
 import { TextSizer, ThemeMirrors } from './ThemeMirror';
 import { TraditionPicker } from './TraditionPicker';
+import { WidgetSettings } from './WidgetSettings';
 import { SETTINGS_PAGES, type SettingId, type SettingsPageId, type Tri } from './settingsIndex';
 
 export const LANGUAGE_OPTIONS: { id: Language; native: string }[] = [
@@ -404,6 +406,10 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
               en: 'Pick "Lite" if your phone heats up or lags.',
             })}
           </p>
+        </Section>
+
+        <Section id="widget" focus={focus} icon={<LayoutGrid className="h-5 w-5" />} title={pick({ or: 'ହୋମ୍ ସ୍କ୍ରିନ୍ ୱିଜେଟ୍', hi: 'होम स्क्रीन विजेट', en: 'Home screen widget' })}>
+          <WidgetSettings />
         </Section>
       </>
     ),

@@ -5,6 +5,7 @@ import { saveAll } from '../../core/storage/bigStore';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { sendNativeAlarms } from '../../core/todo/nativeAlarms';
 import { syncDailyReminders } from '../../core/daily/dailyReminders';
+import { widgetBridge } from '../../core/widget/homeWidget';
 
 /** Removes everything, then the planned alarms and reminders of the phone, and opens the app afresh. */
 export function deleteEverything(language: Language): void {
@@ -19,6 +20,8 @@ export function deleteEverything(language: Language): void {
     alarmTitle: L('ପ୍ଲାନର ଆଲାର୍ମ', 'प्लानर अलार्म', 'Planner alarm'),
   });
   syncDailyReminders(language);
+  // The home screen widget keeps the place and the coming days by itself
+  widgetBridge()?.clear?.();
 }
 
 /** Two steps: what goes, then a clear yes. The Drive backup is not touched. */

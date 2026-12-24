@@ -98,10 +98,12 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
         <receiver
             android:name=".PanchangWidget"
             android:label="@string/dj_widget_label"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
@@ -1169,8 +1171,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         return true;
     }
 
-    /** Planner alarms on the phone: see AlarmStore / AlarmScheduler / AlarmReceiver. */
-    /** Home screen widget: the app sends a few days of the Panchang (src/core/widget/homeWidget.ts). */
+    /** Home screen widget: the app sends the coming days of the Panchang (src/core/widget/homeWidget.ts). */
     public class AndroidWidgetBridge {
         @JavascriptInterface
         public boolean setDays(String json) {
@@ -1182,8 +1183,41 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 return false;
             }
         }
+
+        /** Colours of the app's theme and the extra lines the user picked (src/core/widget/widgetLook.ts). */
+        @JavascriptInterface
+        public boolean setLook(String json) {
+            try {
+                new JSONObject(json);
+                PanchangWidget.saveLook(MainActivity.this, json);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String info() {
+            return PanchangWidget.info(MainActivity.this);
+        }
+
+        /** The phone asks the user itself before the widget lands on the home screen. */
+        @JavascriptInterface
+        public boolean pin() {
+            try {
+                return PanchangWidget.pin(MainActivity.this);
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void clear() {
+            PanchangWidget.clear(MainActivity.this);
+        }
     }
 
+    /** Planner alarms on the phone: see AlarmStore / AlarmScheduler / AlarmReceiver. */
     public class AndroidAlarmBridge {
         @JavascriptInterface
         public boolean isSupported() {
@@ -1805,7 +1839,8 @@ else fs.rmSync(appFirebaseFile, { force: true });
 if (!firebase.on && firebase.reason !== 'missing') {
   console.warn(`Crash reports stay off: native/android/google-services.json is ${firebase.reason === 'not-json' ? 'not a valid JSON file' : 'made for another app package'}.`);
 }
-for (const sub of ['res/drawable', 'res/layout', 'res/raw', 'res/xml']) {
+for (const sub of ['res/drawable', 'res/layout', 'res/raw', 'res/xml', 'res/values', 'res/values-night', 'res/values-v31', 'res/values-hi', 'res/values-or']) {
+  fs.mkdirSync(path.join(base, 'app/src/main', sub), { recursive: true });
   for (const f of fs.readdirSync(path.join(nativeDir, sub))) {
     fs.copyFileSync(path.join(nativeDir, sub, f), path.join(base, 'app/src/main', sub, f));
   }
@@ -1818,7 +1853,7 @@ const strings = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DivyaJyoti Vedic Panchang</string>
     <string name="dj_widget_label">Today\\'s Panchang</string>
-    <string name="dj_widget_description">Tithi, Nakshatra, sunrise, sunset, Rahu Kaal and the festival of the day at your saved place.</string>
+    <string name="dj_widget_description">The running Tithi with the time it ends, and today\\'s Rahu Kaal at your place.</string>
 </resources>`;
 fs.writeFileSync(path.join(base, 'app/src/main/res/values/strings.xml'), strings);
 

@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 4 x 2 cells at first; can be made as small as 2 x 1. The widget sets its own alarms that never
+     wake the phone (PanchangWidget.java); updatePeriodMillis (6 hours) is only the safety net. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="110dp"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
-    android:minResizeWidth="180dp"
-    android:minResizeHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:updatePeriodMillis="1800000"
+    android:updatePeriodMillis="21600000"
     android:initialLayout="@layout/dj_widget"
+    android:previewLayout="@layout/dj_widget"
     android:description="@string/dj_widget_description" />

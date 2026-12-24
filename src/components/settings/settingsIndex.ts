@@ -15,6 +15,7 @@ export type SettingId =
   | 'lens'
   | 'pageTurn'
   | 'threeD'
+  | 'widget'
   | 'morning'
   | 'family'
   | 'planner'
@@ -56,6 +57,7 @@ export const SETTING_ENTRIES: ReadonlyArray<SettingEntry> = [
   { id: 'lens', page: 'look', label: { or: 'ଜୁମ୍ ଲେନ୍ସ', hi: 'ज़ूम लेंस', en: 'Zoom lens' }, keys: 'zoom lens magnify bada karke' },
   { id: 'pageTurn', page: 'look', label: { or: 'ପୃଷ୍ଠା ଓଲଟା', hi: 'पन्ना पलटना', en: 'Page turn' }, keys: 'panna page turn curl speed book kitab' },
   { id: 'threeD', page: 'look', label: { or: '3D ଗୁଣବତ୍ତା', hi: '3D क्वालिटी', en: '3D quality' }, keys: '3d quality lite hang slow garam battery' },
+  { id: 'widget', page: 'look', label: { or: 'ହୋମ୍ ସ୍କ୍ରିନ୍ ୱିଜେଟ୍', hi: 'होम स्क्रीन विजेट', en: 'Home screen widget' }, keys: 'widget wijet home screen tithi rahu kaal bina app khole bahar' },
   { id: 'morning', page: 'notify', label: { or: 'ପ୍ରତି ସକାଳର ସୂଚନା', hi: 'हर सुबह की सूचना', en: 'A note every morning' }, keys: 'subah morning note reminder notification daily roz' },
   { id: 'family', page: 'notify', label: { or: 'ପରିବାର ତିଥିର ସୂଚନା', hi: 'परिवार की तिथि की सूचना', en: 'Family Tithi reminders' }, keys: 'family parivar tithi birthday shraddha reminder notification' },
   { id: 'planner', page: 'notify', label: { or: 'କାମର ଆଲାର୍ମ', hi: 'काम का अलार्म', en: 'Alarms for tasks' }, keys: 'alarm planner kaam todo task' },
