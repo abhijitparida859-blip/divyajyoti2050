@@ -7,17 +7,23 @@
 //  • `pages`: pages drawn one by one, when making all of them at once is too slow.
 //  • The whole page fits the screen. "A+", a double tap or two fingers enlarge it;
 //    an enlarged page is moved with the finger, and a swipe at its edge turns it.
+//  • The lens button opens the magnifying glass on the page; the settings button holds how the page
+//    turns, its sound and the lens (BookSettings.tsx).
+//  • `books`: a page with more than one book (Kundali 4, Milan 3) shows them above the open one.
 //  • The page where the reader stopped is remembered on the phone (`rememberKey`).
 // ============================================================================
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, ListOrdered, Lock, SlidersHorizontal, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, ListOrdered, Lock, Search, Settings2, SlidersHorizontal, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
-import { isPageTurnSoundOn, playPageTurnSound, setPageTurnSoundOn } from '../../core/audio/pageTurnSound';
+import { playPageTurnSound, savePageSound, usePageSound } from '../../core/audio/pageTurnSound';
 import { useBackToClose } from '../../core/ui/useBackToClose';
+import { askForLens } from '../../core/ui/zoomLens';
 import { BottomSheet } from '../ui/BottomSheet';
 import type { SheetPage } from '../panjika/bookFlip';
 import { BookOpening, useBookOpenOnPage } from './BookOpening';
+import { BookPicker, type BookChoices } from './BookPicker';
+import { BookSettingsSheet } from './BookSettings';
 import { BookStage } from './BookStage';
 import { useBookTurn } from './useBookTurn';
 import { clampZoom, fitScale, nextZoom, readPlace, savePlace } from './bookZoom';
@@ -47,9 +53,11 @@ interface Props {
   rememberKey?: string;
   /** Opens on the last page instead of the cover or the page read last. */
   startOnLast?: boolean;
+  /** The books of this page, shown above the open one. `rememberKey` must differ for each. */
+  books?: BookChoices;
   /** Buttons under the book. */
   actions?: React.ReactNode;
-  /** Choices (edition, colour…) behind one button. */
+  /** Choices (colour, print…) behind one button. */
   panel?: React.ReactNode;
   panelLabel?: string;
   notice?: { good: boolean; text: string } | null;
@@ -79,8 +87,10 @@ interface Sheets {
   width: number;
   height: number;
   version: number;
+  /** The book (`rememberKey`) these sheets belong to. */
+  of: string | null;
 }
-const NO_SHEETS: Sheets = { els: [], headings: [], width: 794, height: 1123, version: 0 };
+const NO_SHEETS: Sheets = { els: [], headings: [], width: 794, height: 1123, version: 0, of: null };
 
 /** A copy of a sheet with the wrappers that give it its colours and font. */
 function copySheet(page: HTMLElement, host: HTMLElement): HTMLElement {
@@ -141,14 +151,15 @@ const whenIdle = (fn: () => void): (() => void) => {
 };
 
 export const BookScreen: React.FC<Props> = (p) => {
-  const { open, onClose, title, subtitle, testId, backKey, source, pageSelector, headingSelector, pages, rememberKey = '', startOnLast, actions, panel, panelLabel, notice, onPage, wall, rootProps } = p;
+  const { open, onClose, title, subtitle, testId, backKey, source, pageSelector, headingSelector, pages, rememberKey = '', startOnLast, books, actions, panel, panelLabel, notice, onPage, rootProps } = p;
   const { language, formatNumber } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [contentsOpen, setContentsOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [soundOn, setSoundOn] = useState(isPageTurnSoundOn);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const soundOn = usePageSound().on;
   const [hint, setHint] = useState(() => {
     try {
       return localStorage.getItem(HINT_KEY) !== '1';
@@ -192,6 +203,8 @@ export const BookScreen: React.FC<Props> = (p) => {
   // ── The sheets behind the book ──
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [sheets, setSheets] = useState<Sheets>(NO_SHEETS);
+  const wantedRef = useRef(rememberKey);
+  const readAgainRef = useRef<() => void>(() => undefined);
   useIsoLayoutEffect(() => {
     if (!open || !host || !pageSelector) {
       setSheets(NO_SHEETS);
@@ -211,6 +224,7 @@ export const BookScreen: React.FC<Props> = (p) => {
         width: Math.max(1, ...els.map((el) => el.offsetWidth)),
         height: Math.max(1, ...els.map((el) => el.offsetHeight)),
         version: was.version + 1,
+        of: wantedRef.current,
       }));
     };
     const later = () => {
@@ -218,6 +232,7 @@ export const BookScreen: React.FC<Props> = (p) => {
       timer = window.setTimeout(read, 150);
     };
     read();
+    readAgainRef.current = later;
     (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready.then(later).catch(() => undefined);
     const mo = new MutationObserver(later); // another edition, colour or name
     // Only changes that can alter a page: another edition, colour, name or picture.
@@ -225,11 +240,44 @@ export const BookScreen: React.FC<Props> = (p) => {
     host.addEventListener('load', later, true); // pictures
     return () => {
       live = false;
+      readAgainRef.current = () => undefined;
       window.clearTimeout(timer);
       mo.disconnect();
       host.removeEventListener('load', later, true);
     };
   }, [open, host, pageSelector, headingSelector]);
+  useIsoLayoutEffect(() => {
+    if (wantedRef.current === rememberKey) return;
+    wantedRef.current = rememberKey;
+    readAgainRef.current();
+  }, [rememberKey]);
+
+  // ── Another book of the same page ──
+  // The one tapped is marked at once; its sheets are made while the old book stays (dimmed) on
+  // screen, and page, place and lock change together when they are ready. So each book keeps its
+  // own page, and no page of one book is ever shown or saved as a page of another.
+  const [making, startMaking] = useTransition();
+  const [pickedBook, setPickedBook] = useState(books?.value);
+  useEffect(() => setPickedBook(books?.value), [books?.value]);
+  /** The book on screen, which for a moment is still the one before. */
+  const shownKey = sheets.of ?? rememberKey;
+  const changing = open && !pages && (making || shownKey !== rememberKey);
+  const wallRef = useRef(p.wall);
+  const wall = changing ? wallRef.current : p.wall;
+  useEffect(() => {
+    if (!changing) wallRef.current = p.wall;
+  });
+  const bookRow: BookChoices | null = books
+    ? {
+        ...books,
+        value: pickedBook ?? books.value,
+        items: books.items.map((b) => (b.more ? { ...b, more: { ...b.more, onPick: (v: number) => startMaking(() => b.more?.onPick(v)) } } : b)),
+        onPick: (id) => {
+          setPickedBook(id);
+          startMaking(() => books.onPick(id));
+        },
+      }
+    : null;
 
   const allPages = pages ? pages.total : sheets.els.length;
   const walled = !!wall && allPages > wall.free;
@@ -246,13 +294,14 @@ export const BookScreen: React.FC<Props> = (p) => {
   const zoomRef = useRef(1);
   const pinchRef = useRef(false);
   const canDrag = useCallback(() => zoomRef.current < 1.02 && !pinchRef.current, []);
-  const startAt = useMemo(() => (!open ? 0 : startOnLast ? Number.MAX_SAFE_INTEGER - 1 : readPlace(rememberKey)), [open, rememberKey, startOnLast]);
+  const startAt = useMemo(() => (!open ? 0 : startOnLast ? Number.MAX_SAFE_INTEGER - 1 : readPlace(shownKey)), [open, shownKey, startOnLast]);
   const turn = useBookTurn({
     open,
     total,
     startAt,
-    bookKey: rememberKey,
+    bookKey: shownKey,
     canDrag,
+    warm: true,
     spreadQuery: pageW > pageH ? '(min-width: 1280px) and (min-height: 600px)' : '(min-width: 768px) and (min-height: 600px)',
   });
   const { viewStart, goNext, goPrev, jumpTo, scrollRef, bookRef } = turn;
@@ -261,6 +310,7 @@ export const BookScreen: React.FC<Props> = (p) => {
   const onPageRef = useRef(onPage);
   onPageRef.current = onPage;
   const firstView = useRef(true);
+  const placeKeyRef = useRef(shownKey);
   useEffect(() => {
     if (!open) {
       firstView.current = true;
@@ -268,13 +318,15 @@ export const BookScreen: React.FC<Props> = (p) => {
     }
     if (!total) return;
     onPageRef.current?.(viewStart);
-    if (firstView.current) {
+    // Opened just now, or another book has come: this is where it was left, not a page turned.
+    if (firstView.current || placeKeyRef.current !== shownKey) {
       firstView.current = false;
+      placeKeyRef.current = shownKey;
       return;
     }
-    savePlace(rememberKey, viewStart);
+    savePlace(shownKey, viewStart);
     hintSeen();
-  }, [open, total, viewStart, rememberKey, hintSeen]);
+  }, [open, total, viewStart, shownKey, hintSeen]);
 
   // ── Size on screen ──
   const [room, setRoom] = useState({ w: 340, h: 480 });
@@ -302,7 +354,7 @@ export const BookScreen: React.FC<Props> = (p) => {
   }, [open, pages, host, sheets, viewStart]);
   const fit = fitScale({ roomW: room.w - PAD * 2, roomH: room.h - PAD * 2, pageW, pageH, across: isSpread ? 2 : 1, gap: GAP });
   const scale = fit * zoom;
-  useEffect(() => setZoom(1), [open, rememberKey, isSpread]);
+  useEffect(() => setZoom(1), [open, shownKey, isSpread]);
 
   /** The point of the page under the finger stays there while the page grows. */
   const anchorRef = useRef<{ fx: number; fy: number; x: number; y: number } | null>(null);
@@ -394,6 +446,7 @@ export const BookScreen: React.FC<Props> = (p) => {
 
   const tapRef = useRef({ at: 0, x: 0, y: 0 });
   const onBookClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (turn.edgeTap(e)) return;
     const was = tapRef.current;
     const now = Date.now();
     if (now - was.at < 320 && Math.hypot(e.clientX - was.x, e.clientY - was.y) < 30) {
@@ -403,11 +456,12 @@ export const BookScreen: React.FC<Props> = (p) => {
   };
 
   // ── Keys, focus, page behind held still ──
-  const sheetOpen = contentsOpen || panelOpen;
+  const sheetOpen = contentsOpen || panelOpen || settingsOpen;
   useEffect(() => {
     if (!open) {
       setContentsOpen(false);
       setPanelOpen(false);
+      setSettingsOpen(false);
       return;
     }
     const was = document.body.style.overflow;
@@ -426,15 +480,21 @@ export const BookScreen: React.FC<Props> = (p) => {
       if (dialog && dialog !== rootRef.current) return; // something lies on top of the book
       if (e.key === 'Escape') {
         if (panelOpen) setPanelOpen(false);
-        else if (!contentsOpen) onClose();
+        else if (!contentsOpen && !settingsOpen) onClose();
       } else if (sheetOpen) return;
       else if (e.key === 'ArrowRight') goNext();
       else if (e.key === 'ArrowLeft') goPrev();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, panelOpen, contentsOpen, sheetOpen, onClose, goNext, goPrev]);
+  }, [open, panelOpen, contentsOpen, settingsOpen, sheetOpen, onClose, goNext, goPrev]);
   const closeContents = useCallback(() => setContentsOpen(false), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const openLens = () => {
+    const area = scrollRef.current?.getBoundingClientRect();
+    if (area) askForLens(area.left + area.width / 2, area.top + area.height * 0.35);
+    hintSeen();
+  };
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -506,8 +566,7 @@ export const BookScreen: React.FC<Props> = (p) => {
               aria-pressed={soundOn}
               aria-label={L('ପୃଷ୍ଠା ଓଲଟାଇବା ଶବ୍ଦ', 'पन्ना पलटने की आवाज़', 'Page-turn sound')}
               onClick={() => {
-                setPageTurnSoundOn(!soundOn);
-                setSoundOn(!soundOn);
+                savePageSound({ on: !soundOn });
                 if (!soundOn) playPageTurnSound();
               }}
               className={iconBtn}
@@ -519,19 +578,26 @@ export const BookScreen: React.FC<Props> = (p) => {
             </button>
           </>
         )}
+        <button type="button" data-testid={`${testId}-settings`} onClick={() => setSettingsOpen(true)} aria-label={L('ବହିର ସେଟିଂସ', 'किताब की सेटिंग', 'Book settings')} className={iconBtn}>
+          <Settings2 className="h-5 w-5" aria-hidden="true" />
+        </button>
       </div>
+
+      {bookRow && <BookPicker {...bookRow} testId={testId} />}
 
       {/* The book. At full view a sideways drag turns the page; enlarged, the finger moves the page. */}
       <div className="dj-book-desk relative min-h-0 flex-1 print:hidden">
       <div
         ref={scrollRef}
         data-no-drag-scroll=""
-        className="absolute inset-0 select-none overflow-auto overscroll-contain"
+        aria-busy={changing || undefined}
+        className={`absolute inset-0 select-none overflow-auto overscroll-contain ${bookRow ? 'transition-opacity duration-150' : ''} ${changing ? 'opacity-40' : ''}`}
         style={{ touchAction: zoom > 1.02 ? 'pan-x pan-y' : 'pan-y' }}
         {...turn.dragProps}
       >
         {total === 0 ? null : (
-          <div className="grid min-h-full w-max min-w-full content-center" style={{ padding: PAD }}>
+          /* Clipped here: a swinging page comes nearer to the eye and would make the desk scroll for a moment. */
+          <div className="grid min-h-full w-max min-w-full content-center overflow-clip" style={{ padding: PAD }}>
             <BookStage
               turn={{ ...turn, isSpread }}
               total={total}
@@ -544,6 +610,11 @@ export const BookScreen: React.FC<Props> = (p) => {
           </div>
         )}
       </div>
+      {changing && !coverOn && (
+        <p role="status" data-testid={`${testId}-changing`} className="pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 whitespace-nowrap rounded-full bg-dj-surface px-4 py-2 text-sm font-semibold shadow-lg">
+          {L('ପୁସ୍ତକ ପ୍ରସ୍ତୁତ ହେଉଛି…', 'पुस्तक तैयार हो रही है…', 'Preparing the book…')}
+        </p>
+      )}
       {coverOn && (
         <BookOpening
           testId={testId}
@@ -592,6 +663,9 @@ export const BookScreen: React.FC<Props> = (p) => {
                 </p>
               )}
             </div>
+            <button type="button" data-testid={`${testId}-lens`} onClick={openLens} aria-label={L('ଜୁମ୍ ଲେନ୍ସ', 'ज़ूम लेंस', 'Zoom lens')} className={barBtn}>
+              <Search className="h-5 w-5" aria-hidden="true" />
+            </button>
             <button
               type="button"
               data-testid={`${testId}-zoom`}
@@ -676,6 +750,7 @@ export const BookScreen: React.FC<Props> = (p) => {
           })}
         </ol>
       </BottomSheet>
+      <BookSettingsSheet open={settingsOpen} onClose={closeSettings} backKey={`${backKey}Set`} />
     </div>,
     document.body
   );

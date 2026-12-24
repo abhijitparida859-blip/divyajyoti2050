@@ -33,12 +33,18 @@ export function soundContext(): AudioContext | null {
 
 const kept = new Map<string, AudioBuffer>();
 
+/** The samples as the phone's audio wants them. */
+export function toBuffer(ac: AudioContext, s: KitSound): AudioBuffer {
+  const b = ac.createBuffer(s.channels.length, s.channels[0].length, s.sampleRate);
+  s.channels.forEach((c, i) => b.getChannelData(i).set(c));
+  return b;
+}
+
 function bufferOf(ac: AudioContext, key: string, make: () => KitSound): AudioBuffer {
   const old = kept.get(key);
   if (old) return old;
   const s = make();
-  const b = ac.createBuffer(s.channels.length, s.channels[0].length, s.sampleRate);
-  s.channels.forEach((c, i) => b.getChannelData(i).set(c));
+  const b = toBuffer(ac, s);
   // Long background loops are big: keep the last few only.
   if (s.loop) {
     const loops = [...kept.keys()].filter((k) => k.startsWith('loop:'));
@@ -62,6 +68,10 @@ export interface PlayOptions {
   onEnded?: () => void;
   /** Volume the fade starts from (0 = silence). */
   from?: number;
+  /** A little quicker or slower (1 = as made). */
+  rate?: number;
+  /** Seconds of the sound to leave out at its beginning. */
+  skip?: number;
 }
 
 export function playBuffer(ac: AudioContext, buffer: AudioBuffer, o: PlayOptions = {}): Playing {
@@ -69,6 +79,7 @@ export function playBuffer(ac: AudioContext, buffer: AudioBuffer, o: PlayOptions
   const gain = ac.createGain();
   src.buffer = buffer;
   src.loop = o.loop === true;
+  if (o.rate) src.playbackRate.value = o.rate;
   const t = ac.currentTime;
   const volume = o.volume ?? 1;
   if (o.fadeIn) {
@@ -92,7 +103,7 @@ export function playBuffer(ac: AudioContext, buffer: AudioBuffer, o: PlayOptions
       o.onEnded?.();
     }
   };
-  src.start(t);
+  src.start(t, o.skip ?? 0);
   const ramp = (to: number, sec: number) => {
     const now = ac.currentTime;
     const at = gain.gain.value;

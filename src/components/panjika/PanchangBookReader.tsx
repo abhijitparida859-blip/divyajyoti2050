@@ -22,6 +22,8 @@ import {
   Download,
   ListOrdered,
   Loader2,
+  Search,
+  Settings2,
   Share2,
   Volume2,
   VolumeX,
@@ -38,7 +40,9 @@ import { PANCHANG_BOOK_PDF_PASS, entitlementService } from '../../core/commerce/
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
-import { isPageTurnSoundOn, playPageTurnSound, setPageTurnSoundOn } from '../../core/audio/pageTurnSound';
+import { playPageTurnSound, savePageSound, usePageSound } from '../../core/audio/pageTurnSound';
+import { askForLens } from '../../core/ui/zoomLens';
+import { BookSettingsSheet } from '../book/BookSettings';
 
 type Tr = { or: string; hi: string; en: string };
 const pick = (language: Language, t: Tr) => (language === 'or' ? t.or : language === 'hi' ? t.hi : t.en);
@@ -61,9 +65,11 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
   const L = (or: string, hi: string, en: string) => pick(language, { or, hi, en });
   const total = data?.pages.length ?? 0;
 
-  const turn = useBookTurn({ open, total });
+  const turn = useBookTurn({ open, total, warm: true });
   const { isSpread, viewStart, canPrev, canNext, goNext, goPrev, jumpTo, scrollRef } = turn;
-  const [soundOn, setSoundOn] = useState<boolean>(() => isPageTurnSoundOn());
+  const soundOn = usePageSound().on;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const [pdfProgress, setPdfProgress] = useState<{ done: number; total: number } | null>(null);
   const [renderPrint, setRenderPrint] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
@@ -107,7 +113,10 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
         /* history unavailable */
       }
     }
-    const onPop = () => onCloseRef.current();
+    const onPop = () => {
+      if ((history.state as { djPanchangBook?: boolean } | null)?.djPanchangBook) return; // only its settings were closed
+      onCloseRef.current();
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [open]);
@@ -121,6 +130,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
   }, [open]);
   useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
   const requestClose = useCallback(() => {
+    if (settingsOpen) return setSettingsOpen(false); // Esc closes the settings first
     if (closingRef.current) return;
     closingRef.current = true;
     const state = typeof history !== 'undefined' ? (history.state as { djPanchangBook?: boolean } | null) : null;
@@ -131,7 +141,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
     } else {
       onCloseRef.current();
     }
-  }, []);
+  }, [settingsOpen]);
 
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
@@ -249,8 +259,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
 
   const toggleSound = () => {
     const next = !soundOn;
-    setPageTurnSoundOn(next);
-    setSoundOn(next);
+    savePageSound({ on: next });
     if (next) playPageTurnSound();
   };
 
@@ -311,7 +320,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
         data-testid="panchang-book-reader"
         className="fixed inset-0 z-[10050] flex flex-col bg-dj-bg text-dj-text outline-none"
       >
-        {/* Top bar: close · title · sound · contents */}
+        {/* Top bar: close · title · sound · contents · settings */}
         <div className="flex items-center gap-1.5 border-b border-dj-line bg-dj-surface px-2 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))]">
           <button
             type="button"
@@ -357,24 +366,37 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
           >
             <ListOrdered className="h-5 w-5" aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            data-testid="panchang-book-settings"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={L('ବହିର ସେଟିଂସ', 'किताब की सेटिंग', 'Book settings')}
+            className={iconBtn}
+          >
+            <Settings2 className="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
 
         {/* The book: sideways drags turn the page, up/down still scrolls */}
         <div className="dj-book-desk relative min-h-0 flex-1">
         <div
           ref={scrollRef}
-          className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4 sm:px-6 touch-pan-y touch-pinch-zoom select-none"
+          className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y touch-pinch-zoom select-none"
           {...turn.dragProps}
         >
           {!data ? null : (
-            <BookStage
-              turn={turn}
-              total={total}
-              testId="panchang-book"
-              sizer={sizerLayer}
-              renderSheet={renderSheet}
-              className={isSpread ? 'max-w-[60rem]' : 'max-w-[30rem]'}
-            />
+            /* Clipped here: a swinging page comes nearer to the eye and would make the desk scroll for a moment. */
+            <div className="min-h-full overflow-clip px-3 py-4 sm:px-6">
+              <BookStage
+                turn={turn}
+                total={total}
+                testId="panchang-book"
+                sizer={sizerLayer}
+                renderSheet={renderSheet}
+                onClick={turn.edgeTap}
+                className={isSpread ? 'max-w-[60rem]' : 'max-w-[30rem]'}
+              />
+            </div>
           )}
         </div>
         {coverOn && (
@@ -425,6 +447,18 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
             </div>
             <button
               type="button"
+              data-testid="panchang-book-lens"
+              onClick={() => {
+                const area = scrollRef.current?.getBoundingClientRect();
+                if (area) askForLens(area.left + area.width / 2, area.top + area.height * 0.35);
+              }}
+              aria-label={L('ଜୁମ୍ ଲେନ୍ସ', 'ज़ूम लेंस', 'Zoom lens')}
+              className={`${iconBtn} border border-dj-line bg-dj-surface-2`}
+            >
+              <Search className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               data-testid="panchang-book-next"
               onClick={goNext}
               disabled={!canNext}
@@ -470,6 +504,8 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
           </div>
         </div>
       </div>
+
+      <BookSettingsSheet open={settingsOpen} onClose={closeSettings} backKey="djPanchangBookSet" zClass="z-[10060]" />
 
       {/* Off-screen A5 pages for the PDF (fixed size, independent of the user's text size) */}
       {renderPrint && data && (
