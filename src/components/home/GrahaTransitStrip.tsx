@@ -825,7 +825,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     const n = Math.round(Math.abs(ms) / DAY_MS);
     return ahead
       ? L(`${formatNumber(n)} ଦିନ ପରେ`, `${formatNumber(n)} दिन बाद`, `in ${n} ${n === 1 ? 'day' : 'days'}`)
-      : L(`${formatNumber(n)} ଦିନ ପୂର୍ବେ`, `${formatNumber(n)} दिन पहले`, `${n} days ago`);
+      : L(`${formatNumber(n)} ଦିନ ପୂର୍ବେ`, `${formatNumber(n)} दिन पहले`, `${n} ${n === 1 ? 'day' : 'days'} ago`);
   };
   const fmtSpeed = (deg: number) => {
     const a = Math.abs(deg);
@@ -1689,8 +1689,8 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         ? L('ଏବେ', 'अभी', 'Now')
         : L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')
       : offsetDays > 0
-      ? L(`+${formatNumber(offsetDays)} ଦିନ`, `+${formatNumber(offsetDays)} दिन`, `+${offsetDays} days`)
-      : L(`${formatNumber(offsetDays)} ଦିନ`, `${formatNumber(offsetDays)} दिन`, `${offsetDays} days`);
+      ? L(`+${formatNumber(offsetDays)} ଦିନ`, `+${formatNumber(offsetDays)} दिन`, `+${offsetDays} ${offsetDays === 1 ? 'day' : 'days'}`)
+      : L(`${formatNumber(offsetDays)} ଦିନ`, `${formatNumber(offsetDays)} दिन`, `${offsetDays} ${offsetDays === -1 ? 'day' : 'days'}`);
 
   const stepBtn =
     'inline-flex h-11 min-w-[2.75rem] items-center justify-center gap-0.5 rounded-xl border border-white/15 bg-slate-950/80 px-2 text-[0.75rem] font-bold text-slate-200 hover:border-amber-300/50 hover:text-amber-200 transition-colors cursor-pointer active:scale-95';

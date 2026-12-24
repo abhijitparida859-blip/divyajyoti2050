@@ -115,6 +115,14 @@ describe('Panchang book wording', () => {
     }
   });
 
+  it('does not tie the Pada of sunrise to the end of the whole Nakshatra', () => {
+    for (const lang of ['or', 'hi', 'en'] as const) {
+      const row = rowsOf(book('Odisha', '2027-01-14', lang).data, 'limbs')[2];
+      expect(row.value, lang).toMatch(/ପାଦ|पाद|चरण|Pada/);
+      expect(row.note, lang).not.toMatch(/ପାଦ|पाद|चरण|Pada/);
+    }
+  });
+
   it('never gives the same date or the Samvatsara in two rows', () => {
     for (const stateEn of ['Odisha', 'Tamil Nadu', 'Maharashtra', 'Karnataka', 'Kerala', 'Gujarat', 'West Bengal']) {
       for (const lang of ['or', 'hi', 'en'] as const) {

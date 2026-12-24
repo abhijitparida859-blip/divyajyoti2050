@@ -3295,16 +3295,18 @@ export function calculateOdiaCalendarDay(
   const nakNextDayPrefixOr = nakEndsNextDay ? 'ପରଦିନ ' : '';
   const nakNextDayPrefixHi = nakEndsNextDay ? 'अगले दिन ' : '';
   const nakNextDayTagEn = nakEndsNextDay ? ' (Next Day)' : '';
+  // The Pada is not named here: it is the Pada at sunrise, and beside the end of the whole
+  // Nakshatra it read as if that Pada lasted till then.
   const nakshatraTiming = {
     durationStrOr: isNakAhoratra
-      ? `${curNakNameOr} ଅହୋରାତ୍ର ଭୋଗ (ପାଦ ${formatOdiaNum(pada)})`
-      : `${curNakNameOr} ${nakNextDayPrefixOr}${minutesToOdiaTimeStr(nakEndClock)} ପର୍ଯ୍ୟନ୍ତ (ପାଦ ${formatOdiaNum(pada)}), ତଦନ୍ତେ ${nextNakNameOr}`,
+      ? `${curNakNameOr} ଅହୋରାତ୍ର ଭୋଗ`
+      : `${curNakNameOr} ${nakNextDayPrefixOr}${minutesToOdiaTimeStr(nakEndClock)} ପର୍ଯ୍ୟନ୍ତ, ତଦନ୍ତେ ${nextNakNameOr}`,
     durationStrHi: isNakAhoratra
-      ? `${curNakNameHi} अहोरात्र (पाद ${toHiDigits(pada)})`
-      : `${nakNextDayPrefixHi}${minutesToHindiTimeStr(nakEndClock)} तक (पाद ${toHiDigits(pada)}), उपरांत ${nextNakNameHi}`,
+      ? `${curNakNameHi} अहोरात्र`
+      : `${nakNextDayPrefixHi}${minutesToHindiTimeStr(nakEndClock)} तक, उपरांत ${nextNakNameHi}`,
     durationStrEn: isNakAhoratra
-      ? `Full day and night (Pada ${pada})`
-      : `Until ${minutesToTimeStr(nakEndClock)}${nakNextDayTagEn} (Pada ${pada}), then ${nextNakNameEn}`,
+      ? 'Full day and night'
+      : `Until ${minutesToTimeStr(nakEndClock)}${nakNextDayTagEn}, then ${nextNakNameEn}`,
     endHour: nakEndHour,
     endMinute: nakEndMin,
     endsNextDay: nakEndsNextDay || isNakAhoratra,
