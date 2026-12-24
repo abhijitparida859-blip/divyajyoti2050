@@ -596,7 +596,8 @@ export const BookScreen: React.FC<Props> = (p) => {
         {...turn.dragProps}
       >
         {total === 0 ? null : (
-          <div className="grid min-h-full w-max min-w-full content-center" style={{ padding: PAD }}>
+          /* Clipped here: a swinging page comes nearer to the eye and would make the desk scroll for a moment. */
+          <div className="grid min-h-full w-max min-w-full content-center overflow-clip" style={{ padding: PAD }}>
             <BookStage
               turn={{ ...turn, isSpread }}
               total={total}

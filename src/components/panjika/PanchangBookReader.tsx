@@ -381,19 +381,22 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
         <div className="dj-book-desk relative min-h-0 flex-1">
         <div
           ref={scrollRef}
-          className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-4 sm:px-6 touch-pan-y touch-pinch-zoom select-none"
+          className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y touch-pinch-zoom select-none"
           {...turn.dragProps}
         >
           {!data ? null : (
-            <BookStage
-              turn={turn}
-              total={total}
-              testId="panchang-book"
-              sizer={sizerLayer}
-              renderSheet={renderSheet}
-              onClick={turn.edgeTap}
-              className={isSpread ? 'max-w-[60rem]' : 'max-w-[30rem]'}
-            />
+            /* Clipped here: a swinging page comes nearer to the eye and would make the desk scroll for a moment. */
+            <div className="min-h-full overflow-clip px-3 py-4 sm:px-6">
+              <BookStage
+                turn={turn}
+                total={total}
+                testId="panchang-book"
+                sizer={sizerLayer}
+                renderSheet={renderSheet}
+                onClick={turn.edgeTap}
+                className={isSpread ? 'max-w-[60rem]' : 'max-w-[30rem]'}
+              />
+            </div>
           )}
         </div>
         {coverOn && (
