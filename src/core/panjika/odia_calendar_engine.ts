@@ -2461,11 +2461,11 @@ export function calculateOdiaCalendarDay(
     if (isDeepavaliToday) {
       festivals.push({
         id: 'deepavali',
-        nameOr: isKaliPujaToday ? 'ଦୀପାବଳି ଓ କାଳୀ ପୂଜା (କଉଁରିଆ କାଠି ଜଳାଇ ବଡ଼ବଡୁଆ ଡାକ)' : 'ଦୀପାବଳି (କଉଁରିଆ କାଠି ଜଳାଇ ବଡ଼ବଡୁଆ ଡାକ)',
+        nameOr: isKaliPujaToday ? 'ଦୀପାବଳି ଓ କାଳୀ ପୂଜା (କଉଁରିଆ କାଠି ଜଳାଇ ବଡ଼ବଡ଼ୁଆ ଡାକ)' : 'ଦୀପାବଳି (କଉଁରିଆ କାଠି ଜଳାଇ ବଡ଼ବଡ଼ୁଆ ଡାକ)',
         nameHi: isKaliPujaToday ? 'दीपावली एवं काली पूजा (बड़बडुआ डाक)' : 'दीपावली (बड़बडुआ डाक)',
         nameEn: isKaliPujaToday ? 'Deepavali & Kali Puja (Badabadua Daka)' : 'Deepavali (Badabadua Daka)',
         type: 'major',
-        descriptionOr: 'ପିତୃଲୋକଙ୍କୁ ଆଲୋକ ଦେଖାଇବା ପାଇଁ "ବଡ଼ବଡୁଆ ହୋ, ଅନ୍ଧାରରେ ଆସ ଆଲୁଅରେ ଯାଅ" ଡାକ ଓ ଆଲୋକର ମହୋତ୍ସବ।',
+        descriptionOr: 'ପିତୃଲୋକଙ୍କୁ ଆଲୋକ ଦେଖାଇବା ପାଇଁ "ବଡ଼ବଡ଼ୁଆ ହୋ, ଅନ୍ଧାରରେ ଆସ ଆଲୁଅରେ ଯାଅ" ଡାକ ଓ ଆଲୋକର ମହୋତ୍ସବ।',
         descriptionHi: 'प्रकाश महापर्व दीपावली, माँ काली पूजन एवं ओडिशा की पावन पितृ-वंदना बड़बडुआ डाक परंपरा।',
         descriptionEn: 'Festival of Lights, Maa Kali worship, and lighting jute stems to guide departed ancestors.',
         isGovernmentHoliday: true

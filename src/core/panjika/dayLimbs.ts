@@ -27,6 +27,17 @@ export interface LimbSpan {
 
 const pct = (at: number, a: number, b: number) => (b > a ? Math.max(0, Math.min(100, ((at - a) / (b - a)) * 100)) : 0);
 
+/**
+ * Whether the Tithi running now lies in the lunar month before (-1) or after (1) the month of the
+ * day's sunrise. On the night of Purnima (Purnimanta) or Amavasya (Amanta) the new month has
+ * already begun, and "Margasira, Krishna Paksha" would name the month that is over.
+ */
+export function lunarMonthShift(sunriseTithi: number, liveTithi: number, amanta: boolean): -1 | 0 | 1 {
+  const place = (n: number) => (amanta ? n : ((n + 14) % 30) + 1);
+  const step = place(liveTithi) - place(sunriseTithi);
+  return step < -15 ? 1 : step > 15 ? -1 : 0;
+}
+
 /** Sunrise instant (epoch ms) of an IST civil date given as Y, M (0-based), D. */
 export function sunriseInstant(y: number, m: number, d: number, lat: number, lon: number): number {
   const st = calculateSunTimes(new Date(y, m, d), lat, lon, IST_MIN);

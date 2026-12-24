@@ -5,6 +5,7 @@ import { I18nProvider, useI18n } from '../localization/i18n';
 import { OFFICIAL_INDIA_DISTRICTS_BY_STATE } from '../core/geo/indiaOfficialDistricts';
 import { calculateOdiaCalendarDay } from '../core/panjika/odia_calendar_engine';
 import { getRecommendedPanjikaForState } from '../core/panjika/indianStateFestivals';
+import { lunarMonthShift } from '../core/panjika/dayLimbs';
 import { civilDate } from '../core/astronomy/istTime';
 import { buildPanchangBook, type BookRow, type PanchangBookData } from '../components/panjika/panchangBook';
 import { buildShubhAshubhItems } from '../components/panjika/PanjikaTodayCards';
@@ -152,6 +153,25 @@ describe('Panchang book wording', () => {
       const night = dayInfo.ratrimana!;
       const palas = (dayLen.danda + night.danda) * 60 + dayLen.pala + night.pala;
       expect(Math.abs(palas - 3600), day).toBeLessThanOrEqual(Math.abs(dayLen.totalMinutes + night.totalMinutes - 1440) * 3);
+    }
+  });
+});
+
+describe('The month beside the Tithi of this moment', () => {
+  it('is the new month once Purnima (north, Odisha) or Amavasya (south, west) is over', () => {
+    // 24 Dec 2026, Puri: Purnima at sunrise, Krishna Pratipada from 06:58 AM, so Pausha has begun
+    expect(lunarMonthShift(15, 16, false)).toBe(1);
+    expect(lunarMonthShift(15, 16, true)).toBe(0);
+    expect(lunarMonthShift(30, 1, true)).toBe(1);
+    expect(lunarMonthShift(30, 1, false)).toBe(0);
+  });
+  it('is still the old month before sunrise of the first day', () => {
+    expect(lunarMonthShift(16, 15, false)).toBe(-1);
+    expect(lunarMonthShift(1, 30, true)).toBe(-1);
+  });
+  it('does not move on any other day', () => {
+    for (const amanta of [true, false]) for (let n = 2; n <= 14; n++) for (const off of [0, 15]) {
+      expect(lunarMonthShift(n + off, n + off + 1 > 30 ? 30 : n + off + 1, amanta)).toBe(0);
     }
   });
 });
