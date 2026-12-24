@@ -6,6 +6,7 @@
 //  Everything is stored on-device in localStorage — zero network calls.
 // ============================================================================
 import { useEffect, useState } from 'react';
+import { isMeasuredSlow } from '../perf/phonePace';
 
 export type ThemeId = 'divya-raat' | 'mandir-laal' | 'tulsi-van' | 'neelkanth' | 'bhagwa-prabhat' | 'gangajal' | 'chandan-kesar' | 'kamal' | 'basanti';
 export type TextSizeId = 'sm' | 'md' | 'lg' | 'xl';
@@ -183,9 +184,8 @@ export function applyAppearanceToDocument(state: AppearanceState): void {
   const meta = getThemeMeta(state.theme);
   root.setAttribute('data-dj-theme', meta.id);
   root.setAttribute('data-dj-mode', meta.mode);
-  // Decorative motion (twinkling stars): calm on "Lite" 3D and on low-end phones to save battery.
+  // Decorative motion (twinkling stars, the light over the cards): calm on "Lite" and on weak phones.
   root.setAttribute('data-dj-motion', isDecorMotionCalm(state.threeD) ? 'calm' : 'full');
-  // The user's own 3D choice: "lite" stops even the gentle card glaze (index.css .dj-gloss).
   root.setAttribute('data-dj-3d', state.threeD);
   root.style.setProperty('--dj-text-scale', String(getTextScale(state.textSize)));
   root.style.colorScheme = meta.mode;
@@ -212,13 +212,13 @@ export function saveAppearance(patch: Partial<AppearanceState>): AppearanceState
   return next;
 }
 
-/** True on phones with little RAM / few CPU cores (used by 3D "auto"). */
+/** True on phones with little RAM, few CPU cores, or found slow when measured (used by 3D "auto"). */
 export function isLowEndDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
   const nav = navigator as Navigator & { deviceMemory?: number };
   const mem = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 8;
   const cores = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 8;
-  return mem <= 3 || cores <= 4;
+  return mem <= 3 || cores <= 4 || isMeasuredSlow();
 }
 
 /** True when small decorative animations should hold still (3D "Lite", or "Auto" on a low-end phone). */

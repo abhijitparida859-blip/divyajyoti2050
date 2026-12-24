@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Lock, Search } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
 import {
   FREE_WATCH_LOGO_IDS,
   VEDIC_WATCH_LOGOS,
@@ -65,16 +66,7 @@ const WatchFaceThumbCanvas: React.FC<{
     drawFrame();
     if (!live) return;
 
-    let rafId = 0;
-    let last = 0;
-    const loop = (at: number) => {
-      rafId = requestAnimationFrame(loop);
-      if (at - last < 31) return;
-      last = at;
-      drawFrame();
-    };
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
+    return loopWhileSeen(canvas, drawFrame, 1000 / 30);
   }, [logo, size, language, live, windows, panchanga, compact]);
 
   return (

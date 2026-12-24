@@ -251,6 +251,29 @@
       })();
     </script>
     <div id="root"></div>
+    <script>
+      // Below WebView / Chrome 87 the app cannot start at all: say what helps instead of waiting for ever.
+      // (Written so that even those old ones can read it.)
+      (function () {
+        if (window.CSS && CSS.supports && CSS.supports('inset', '0px')) return;
+        var box = document.createElement('div');
+        box.id = 'dj-too-old';
+        box.setAttribute('role', 'alert');
+        box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;overflow:auto;box-sizing:border-box;padding:18vh 24px 24px;background:#0b1026;color:#fff;font:18px/1.6 sans-serif;text-align:center';
+        var say = [
+          'ଏହି ଫୋନର Android System WebView ବହୁତ ପୁରୁଣା। Play Store ରେ ତାହାକୁ ଅପଡେଟ୍ କରନ୍ତୁ, ତାପରେ ଆପ୍ ପୁଣି ଖୋଲନ୍ତୁ।',
+          'इस फ़ोन का Android System WebView बहुत पुराना है। Play Store में उसे अपडेट करें, फिर ऐप दोबारा खोलें।',
+          'The Android System WebView of this phone is too old. Update it in the Play Store, then open the app again.'
+        ];
+        for (var i = 0; i < say.length; i++) {
+          var p = document.createElement('p');
+          p.style.margin = '0 0 20px';
+          p.appendChild(document.createTextNode(say[i]));
+          box.appendChild(p);
+        }
+        document.body.appendChild(box);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

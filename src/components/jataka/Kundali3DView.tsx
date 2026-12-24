@@ -1,4 +1,7 @@
 import { getSafePixelRatio } from '../../core/ui/appearance';
+import { frameLoop } from '../../core/perf/frameLoop';
+import { watchSeen } from '../../core/perf/pageLife';
+import { fitTexture, releaseGl, sceneGapMs, textureLimit } from '../../core/perf/webgl';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { PlanetName, PlanetPosition, HouseInfo, VargaType, ZodiacSign } from '../../types/jataka';
@@ -66,7 +69,7 @@ const PLANET_SPECS: Record<PlanetName, {
 const JATAKA_NASA_TEX_CACHE = new Map<string, THREE.Texture>();
 let jatakaTexLoader: THREE.TextureLoader | null = null;
 
-function loadNasaTexture(url: string, onLoad: (tex: THREE.Texture) => void): void {
+function loadNasaTexture(url: string, limit: number, onLoad: (tex: THREE.Texture) => void): void {
   if (typeof window === 'undefined') return;
   const cached = JATAKA_NASA_TEX_CACHE.get(url);
   if (cached) {
@@ -79,6 +82,7 @@ function loadNasaTexture(url: string, onLoad: (tex: THREE.Texture) => void): voi
     loaded => {
       loaded.colorSpace = THREE.SRGBColorSpace;
       loaded.needsUpdate = true;
+      fitTexture(loaded, limit);
       onLoad(loaded);
     },
     undefined,
@@ -643,6 +647,8 @@ export const Kundali3DView: React.FC<Props> = ({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.28;
     rendererRef.current = renderer;
+    const earthWidth = textureLimit(width, 'centre');
+    const grahaWidth = textureLimit(width, 'graha');
 
     container.replaceChildren(renderer.domElement);
 
@@ -721,11 +727,11 @@ export const Kundali3DView: React.FC<Props> = ({
       emissive: 0x0c4a6e,
       emissiveIntensity: 0.18
     });
-    loadNasaTexture('/textures/earth_day_4096.jpg', loaded => {
+    loadNasaTexture('/textures/earth_day_4096.jpg', earthWidth, loaded => {
       earthMat.map = loaded;
       earthMat.needsUpdate = true;
     });
-    loadNasaTexture('/textures/earth_specular_2048.jpg', loaded => {
+    loadNasaTexture('/textures/earth_specular_2048.jpg', earthWidth, loaded => {
       earthMat.roughnessMap = loaded;
       earthMat.needsUpdate = true;
     });
@@ -742,7 +748,7 @@ export const Kundali3DView: React.FC<Props> = ({
       depthWrite: false,
       blending: THREE.AdditiveBlending
     });
-    loadNasaTexture('/textures/earth_clouds_1024.png', loaded => {
+    loadNasaTexture('/textures/earth_clouds_1024.png', earthWidth, loaded => {
       cloudMat.map = loaded;
       cloudMat.alphaMap = loaded;
       cloudMat.opacity = 0.54;
@@ -941,7 +947,7 @@ export const Kundali3DView: React.FC<Props> = ({
           emissive: spec.color,
           emissiveIntensity: pName === 'Surya' ? 0.68 : 0.14
         });
-        loadNasaTexture(spec.textureUrl, loaded => {
+        loadNasaTexture(spec.textureUrl, grahaWidth, loaded => {
           planetMat.map = loaded;
           planetMat.needsUpdate = true;
         });
@@ -1082,42 +1088,9 @@ export const Kundali3DView: React.FC<Props> = ({
     domElement.addEventListener('pointercancel', handlePointerUp);
     domElement.addEventListener('wheel', handleWheel, { passive: false });
 
-    // Animation Loop (visibility-gated & throttled to ~35 FPS for smooth zero-lag scrolling)
-    let animationId = 0;
-    let isCanvasVisible = true;
-    let lastRenderMs = 0;
-    const MIN_FRAME_MS = 1000 / 35;
+    // Animation loop: about 35 pictures a second (fewer on a weak phone), and none while the scene is not seen
+    const gapMs = sceneGapMs();
     const clock = new THREE.Clock();
-
-    const handleVisibilityChange = () => {
-      if (!document.hidden) {
-        clock.getDelta();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    let observer: IntersectionObserver | null = null;
-    if (typeof IntersectionObserver !== 'undefined') {
-      observer = new IntersectionObserver(
-        entries => {
-          const entry = entries[0];
-          isCanvasVisible = Boolean(entry?.isIntersecting);
-          if (isCanvasVisible) {
-            clock.getDelta();
-            const cw = container.clientWidth;
-            const ch = container.clientHeight;
-            if (cw > 20 && ch > 20) {
-              camera.aspect = cw / ch;
-              camera.updateProjectionMatrix();
-              renderer.setSize(cw, ch);
-            }
-            renderer.render(scene, camera);
-          }
-        },
-        { threshold: 0.01 }
-      );
-      observer.observe(container);
-    }
 
     let resizeObs: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
@@ -1137,12 +1110,7 @@ export const Kundali3DView: React.FC<Props> = ({
     // Immediate first paint so mobile WebGL canvas never opens as blank black frame
     renderer.render(scene, camera);
 
-    const animate = (nowMs = 0) => {
-      animationId = requestAnimationFrame(animate);
-      if (document.hidden || !isCanvasVisible) return;
-      if (nowMs > 0 && nowMs - lastRenderMs < MIN_FRAME_MS) return;
-      lastRenderMs = nowMs;
-
+    const animate = () => {
       const delta = Math.min(clock.getDelta(), 0.06);
       const elapsed = clock.elapsedTime;
 
@@ -1181,7 +1149,22 @@ export const Kundali3DView: React.FC<Props> = ({
       renderer.render(scene, camera);
     };
 
-    animate(0);
+    const loop = frameLoop(animate, () => (isDraggingRef.current ? 0 : gapMs));
+    const unwatch = watchSeen(container, seen => {
+      if (!seen) {
+        loop.stop();
+        return;
+      }
+      clock.getDelta();
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      if (cw > 20 && ch > 20) {
+        camera.aspect = cw / ch;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cw, ch);
+      }
+      loop.start();
+    });
 
     const handleResize = () => {
       if (!container || !renderer || !camera) return;
@@ -1194,10 +1177,9 @@ export const Kundali3DView: React.FC<Props> = ({
     window.addEventListener('resize', handleResize);
 
     return () => {
-      cancelAnimationFrame(animationId);
-      observer?.disconnect();
+      unwatch();
+      loop.stop();
       resizeObs?.disconnect();
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('resize', handleResize);
       domElement.removeEventListener('pointerdown', handlePointerDown);
       domElement.removeEventListener('pointermove', handlePointerMove);
@@ -1213,8 +1195,10 @@ export const Kundali3DView: React.FC<Props> = ({
           if (child.material && !Array.isArray(child.material)) child.material.dispose();
         }
       }
-      renderer.dispose();
       disposables.forEach(d => d.dispose());
+      // The pictures stay ready for the next time; only their copy on the graphics chip goes
+      JATAKA_NASA_TEX_CACHE.forEach(t => t.dispose());
+      releaseGl(renderer);
       drishtiGroupRef.current = null;
       selectionRingRef.current = null;
     };

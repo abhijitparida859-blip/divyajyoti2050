@@ -2,12 +2,13 @@ import { getSafePixelRatio } from '../../core/ui/appearance';
 // ============================================================================
 //  MOON ORB 3D — Photorealistic NASA-Textured 3D Lunar Observatory
 //  • Zero main-thread lag: loads pre-baked NASA LRO albedo/relief texture asynchronously
-//  • Offscreen & hidden-tab WebGL pausing via observeCanvasVisibility
+//  • Offscreen & hidden-tab WebGL pausing via loopWhileSeen (core/perf/frameLoop.ts)
 //  • Continuous 3D axial rotation (6.68° lunar obliquity) + 100% Live-Time Accuracy
 // ============================================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import * as THREE from 'three';
+import type * as Three from 'three';
+import { withThree } from '../../core/perf/loadThree';
 import { Moon, Compass, Sparkles, Eye, X, Orbit, Sun, Pause, Play, Clock } from 'lucide-react';
 import { DayPanjika } from '../../types/panjika';
 import { useI18n } from '../../localization/i18n';
@@ -20,7 +21,12 @@ import {
   getIstClockMinutes,
   istInstantFromMinutes,
 } from '../../core/astronomy/istTime';
-import { observeCanvasVisibility, useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
+import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
+import { releaseGl, sceneGapMs } from '../../core/perf/webgl';
+
+/** The 3D library, there once a scene is built (withThree). */
+let THREE: typeof Three;
 
 const MOON_TEXTURE_BASE =
   ((import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL || '/');
@@ -171,6 +177,9 @@ export const MoonOrb3D: React.FC<Props> = ({
     const mount = mountRef.current;
     if (!mount) return;
 
+    // What follows is not moved to the right, so that the history of the scene stays readable
+    return withThree((lib) => {
+      THREE = lib;
     const width = mount.clientWidth || 280;
     const height = mount.clientHeight || 220;
 
@@ -179,7 +188,7 @@ export const MoonOrb3D: React.FC<Props> = ({
     camera.position.set(0, 0.04, 3.35);
     camera.lookAt(0, 0, 0);
 
-    let renderer: THREE.WebGLRenderer;
+    let renderer: Three.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -277,19 +286,10 @@ export const MoonOrb3D: React.FC<Props> = ({
     };
     updateLunarLighting();
 
-    let frameId = 0;
-    let isCanvasVisible = true;
     let lastTime = performance.now();
+    const gap = sceneGapMs();
 
     const animate = (now: number) => {
-      if (!isCanvasVisible) {
-        frameId = 0;
-        return;
-      }
-      if (!dragRef.current.active && now - lastTime < 28) {
-        frameId = requestAnimationFrame(animate);
-        return;
-      }
       const delta = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
 
@@ -302,19 +302,9 @@ export const MoonOrb3D: React.FC<Props> = ({
 
       updateLunarLighting();
       renderer.render(scene, camera);
-      frameId = requestAnimationFrame(animate);
     };
 
-    const stopVisObserver = observeCanvasVisibility(mount, (visible) => {
-      isCanvasVisible = visible;
-      if (visible && frameId === 0) {
-        lastTime = performance.now();
-        frameId = requestAnimationFrame(animate);
-      } else if (!visible && frameId !== 0) {
-        cancelAnimationFrame(frameId);
-        frameId = 0;
-      }
-    });
+    const endLoop = loopWhileSeen(mount, animate, () => (dragRef.current.active ? 0 : gap), 140);
 
     const handleResize = () => {
       if (!mount) return;
@@ -327,17 +317,17 @@ export const MoonOrb3D: React.FC<Props> = ({
     window.addEventListener('resize', handleResize);
 
     return () => {
-      stopVisObserver();
+      endLoop();
       window.removeEventListener('resize', handleResize);
-      if (frameId !== 0) cancelAnimationFrame(frameId);
       geom.dispose();
       mat.dispose();
       glowGeom.dispose();
       glowMat.dispose();
       albedoTex.dispose();
       bumpTex.dispose();
-      renderer.dispose();
+      releaseGl(renderer);
     };
+    });
   }, []);
 
   const onPointerDown = (e: React.PointerEvent) => {

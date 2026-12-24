@@ -7,6 +7,8 @@
 //    3D "Lite" and low-end phones (html[data-dj-motion='calm']).
 // ============================================================================
 import React, { useEffect, useRef } from 'react';
+import { frameLoop } from '../../core/perf/frameLoop';
+import { watchSeen } from '../../core/perf/pageLife';
 import {
   createOrbitStars,
   createStars,
@@ -32,7 +34,9 @@ export interface StarfieldCanvasProps {
   focusRef?: React.RefObject<HTMLElement | null>;
 }
 
-const FRAME_MS = 1000 / 30;
+/** A shooting star needs quick pictures, twinkling and drifting do not. */
+const METEOR_MS = 1000 / 30;
+const STARS_MS = 1000 / 15;
 
 /** Read on the canvas itself: a page look (velvet, night) sets its own star colour. */
 function readStarColour(el: Element): string {
@@ -81,7 +85,6 @@ export const StarfieldCanvas: React.FC<StarfieldCanvasProps> = ({
     let calm = motionIsCalm();
     let light = isLightMode(canvas);
     let visible = true;
-    let raf = 0;
     let last = 0;
     let clock = 0;
 
@@ -112,35 +115,25 @@ export const StarfieldCanvas: React.FC<StarfieldCanvasProps> = ({
       paint();
     };
 
-    const loop = (now: number) => {
-      raf = 0;
-      if (!visible || calm) return;
-      if (!last) last = now;
-      const elapsed = now - last;
-      if (elapsed >= FRAME_MS) {
-        const dt = Math.min(0.1, elapsed / 1000);
-        last = now;
-        clock += dt;
-        driftStars(stars, dt);
-        meteors = meteors.filter(m => stepMeteor(m, dt));
-        if (clock >= nextMeteorAt && width > 0) {
-          meteors.push(spawnMeteor(rnd, width, height, focus));
-          nextMeteorAt = clock + nextMeteorDelay(rnd);
-        }
-        paint();
+    const loop = frameLoop((now) => {
+      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+      last = now;
+      clock += dt;
+      driftStars(stars, dt);
+      meteors = meteors.filter(m => stepMeteor(m, dt));
+      if (clock >= nextMeteorAt && width > 0) {
+        meteors.push(spawnMeteor(rnd, width, height, focus));
+        nextMeteorAt = clock + nextMeteorDelay(rnd);
       }
-      raf = requestAnimationFrame(loop);
-    };
+      paint();
+    }, () => (meteors.length > 0 ? METEOR_MS : STARS_MS));
 
     const start = () => {
-      if (raf || calm || !visible) return;
+      if (calm || !visible) return;
       last = 0;
-      raf = requestAnimationFrame(loop);
+      loop.start();
     };
-    const stop = () => {
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
-    };
+    const stop = () => loop.stop();
 
     resize();
     start();
@@ -149,23 +142,11 @@ export const StarfieldCanvas: React.FC<StarfieldCanvasProps> = ({
     ro?.observe(canvas);
     if (focusRef?.current) ro?.observe(focusRef.current);
 
-    const io =
-      typeof IntersectionObserver === 'function'
-        ? new IntersectionObserver(entries => {
-            const onScreen = entries.some(e => e.isIntersecting);
-            visible = onScreen && !document.hidden;
-            if (visible) start();
-            else stop();
-          })
-        : null;
-    io?.observe(canvas);
-
-    const onVisibility = () => {
-      visible = !document.hidden;
+    const unwatch = watchSeen(canvas, seen => {
+      visible = seen;
       if (visible) start();
       else stop();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
+    });
 
     // Theme, 3D quality or motion setting changed: new colour, maybe hold still.
     const mo =
@@ -189,9 +170,8 @@ export const StarfieldCanvas: React.FC<StarfieldCanvasProps> = ({
     return () => {
       stop();
       ro?.disconnect();
-      io?.disconnect();
+      unwatch();
       mo?.disconnect();
-      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [seed, strength, focusRef]);
 

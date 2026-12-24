@@ -25,7 +25,7 @@ import { MilanPdfStudio, MILAN_PDF_EDITIONS } from './MilanPdfStudio';
 import { milanShareText } from '../../core/milan/milanShareText';
 import { gunSure, gunText, gunVaries, gunVariesLabel, plainScoreNote } from '../../core/milan/gunText';
 import { VIVAH_LOOKS } from '../../core/wedding/vivahLooks';
-import { MilanSynastry3D } from './MilanSynastry3D';
+import { MilanSynastry3DLazy } from './MilanSynastry3DLazy';
 import { MilanDatePicker, MilanTimePicker, MilanLocationSearch } from './MilanPickers';
 import { MILAN_HUBS, MILAN_SCREEN_TOOLS, MilanPhoneHome, MilanWelcome, hubOfMilanTool, type MilanHubId, type MilanToolId } from './MilanPhoneHome';
 import { useAppearance, getThemeMeta } from '../../core/ui/appearance';
@@ -1856,7 +1856,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     <>
       {/* ============ INTERACTIVE 3D SYNASTRY COSMODROME ============ */}
       <div className="dj-stage rounded-2xl">
-        <MilanSynastry3D groomChart={groomChart} brideChart={brideChart} result={result} />
+        <MilanSynastry3DLazy groomChart={groomChart} brideChart={brideChart} result={result} />
       </div>
     </>
   );

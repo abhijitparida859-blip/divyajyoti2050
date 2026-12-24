@@ -1,4 +1,6 @@
 import { getSafePixelRatio } from '../../core/ui/appearance';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
+import { releaseGl, sceneGapMs } from '../../core/perf/webgl';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { BreathPhaseKind } from '../../core/meditation/sadhanaCatalog';
@@ -125,7 +127,7 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
     const host = hostRef.current;
     if (!host || typeof window === 'undefined') return;
     let renderer: THREE.WebGLRenderer | null = null;
-    let raf = 0;
+    let endLoop: (() => void) | null = null;
     let ro: ResizeObserver | null = null;
     let group: THREE.Group | null = null;
     let cosmosGroup: THREE.Group | null = null;
@@ -409,9 +411,14 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
       const targetRing = new THREE.Color();
 
       const clock = new THREE.Clock();
-      const render = () => {
-        raf = requestAnimationFrame(render);
+      let before = 0;
+      const render = (at = performance.now()) => {
         if (!group || pausedRef.current) return;
+        // Everything below moves by 1/60 second at a time; a picture that comes later takes as many steps
+        const steps = before ? Math.min(6, (at - before) / (1000 / 60)) : 1;
+        before = at;
+        const near = 1 - Math.pow(1 - 0.08, steps);
+        const blend = 1 - Math.pow(1 - 0.06, steps);
         const t = clock.getElapsedTime();
         const now = readRef.current?.();
         const ph = now?.kind ?? phaseRef.current;
@@ -434,13 +441,13 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
           ? 1.34
           : 1;
         if (mode !== 'sriyantra') group.rotation.x = 0;
-        const s = group.scale.x + (target - group.scale.x) * 0.08;
+        const s = group.scale.x + (target - group.scale.x) * near;
         group.scale.setScalar(s);
 
         if (mode === 'orb') {
-          group.rotation.y += run ? 0.0035 : 0.0012;
-          ring.rotation.z += 0.004;
-          outerHalo.rotation.z -= 0.003;
+          group.rotation.y += (run ? 0.0035 : 0.0012) * steps;
+          ring.rotation.z += 0.004 * steps;
+          outerHalo.rotation.z -= 0.003 * steps;
           shell.rotation.x = t * 0.12;
           shell.rotation.y = t * 0.18;
         } else if (mode === 'trataka') {
@@ -466,10 +473,10 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
         targetColor.setHex(palette.core);
         targetEmissive.setHex(palette.emissive);
         targetRing.setHex(palette.ring);
-        coreMat.color.lerp(targetColor, 0.06);
-        coreMat.emissive.lerp(targetEmissive, 0.06);
-        ringMat.color.lerp(targetRing, 0.06);
-        rim.color.lerp(targetRing, 0.06);
+        coreMat.color.lerp(targetColor, blend);
+        coreMat.emissive.lerp(targetEmissive, blend);
+        ringMat.color.lerp(targetRing, blend);
+        rim.color.lerp(targetRing, blend);
 
         coreMat.emissiveIntensity = 0.45 + Math.sin(t * (ph === 'hold' || ph === 'holdEmpty' ? 4.5 : 2.2)) * 0.18;
 
@@ -494,6 +501,7 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
         renderer!.render(scene, camera);
       };
       render();
+      endLoop = loopWhileSeen(host, render, sceneGapMs());
       ro = new ResizeObserver(() => {
         const nw = host.clientWidth;
         const nh = host.clientHeight;
@@ -509,7 +517,7 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
       setFailed(true);
     }
     return () => {
-      cancelAnimationFrame(raf);
+      endLoop?.();
       if (ro) ro.disconnect();
       const disposeGroupTree = (g: THREE.Group | null) => {
         if (!g) return;
@@ -524,10 +532,7 @@ export const BreathOrb3D: React.FC<Props> = ({ phase, progress, running, theme =
       disposeGroupTree(group);
       disposeGroupTree(cosmosGroup);
       backdropTextures.forEach((tex) => tex.dispose());
-      if (renderer) {
-        renderer.dispose();
-        if (renderer.domElement.parentElement === host) host.removeChild(renderer.domElement);
-      }
+      releaseGl(renderer);
     };
   }, []);
 

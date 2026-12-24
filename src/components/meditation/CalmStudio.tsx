@@ -56,6 +56,7 @@ import {
 } from './MeditationPhoneHome';
 import { DetailScreen } from '../ui/DetailScreen';
 import { useBackToClose } from '../../core/ui/useBackToClose';
+import { useKeepsRunning, usePageUnseen } from '../../core/ui/keepRunning';
 import { loadLastKundali } from '../../core/jataka/lastKundali';
 import type { VaultKundaliProfile } from '../../core/commerce/entitlementService';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
@@ -1903,6 +1904,27 @@ export const CalmStudio: React.FC = () => {
     activeSoundMeta?.name[language] ||
     (activeAmbient ? AMBIENT_LAYERS.find(a => a.id === activeAmbient)?.name[language] : '') ||
     (omOn ? L('ଓଁ ନାଦ', 'ॐ नाद', 'Om drone') : '');
+  // Another page is opened: a timer and its sound go on; a breath practice waits, as when the app is left
+  const unseen = usePageUnseen();
+  useEffect(() => {
+    if (!unseen) return;
+    leaveRef.current(false);
+    if (live) closeLive();
+    setPhoneTool(null);
+  }, [unseen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useKeepsRunning(
+    'meditation',
+    tRun
+      ? { title: L('ଧ୍ୟାନ ଚାଲିଛି', 'ध्यान चल रहा है', 'Meditation is running'), note: `${formatNumber(String(mm).padStart(2, '0'))}:${formatNumber(String(ss).padStart(2, '0'))}` }
+      : playingName
+      ? { title: L(`${playingName} ବାଜୁଛି`, `${playingName} बज रहा है`, `${playingName} is playing`), note: '' }
+      : null,
+    () => {
+      if (planRef.current) leavePlan();
+      else pauseTimer();
+      stopEverything();
+    }
+  );
   const hubFacts: Partial<Record<MeditationHubId, string>> = {
     shvas: `${shortName(program, language)} · ${minutesOf(program)}`,
     dhyan: tRun
