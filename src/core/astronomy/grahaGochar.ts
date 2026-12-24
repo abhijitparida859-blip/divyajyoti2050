@@ -103,7 +103,8 @@ function scanSignChange(lonAt: (t: number) => number, step: number, horizon: num
     }
     let lo = inside;
     let hi = t;
-    while (Math.abs(hi - lo) > MINUTE_MS / 30) {
+    // To 50 ms, so that two cards that start from different moments show the same minute
+    while (Math.abs(hi - lo) > 50) {
       const mid = (lo + hi) / 2;
       if (rashiIndexOf(lonAt(mid)) === r0) lo = mid;
       else hi = mid;

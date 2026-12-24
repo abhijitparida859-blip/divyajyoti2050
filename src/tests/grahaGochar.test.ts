@@ -21,6 +21,14 @@ const ist = (y: number, m: number, d: number, hh = 0, mm = 0) => new Date(Date.U
 const hoursApart = (a: Date, b: Date) => Math.abs(a.getTime() - b.getTime()) / 3600000;
 
 describe('Graha gochar — searched from the ephemeris, checked against published dates', () => {
+  it('gives the same moment whatever moment the search starts from', () => {
+    // Two cards of the Panchang page start from "now" and from sunrise; a 2 s spread once showed 05:33 and 05:34 PM.
+    for (const field of ['moon', 'sun', 'mars'] as GrahaField[]) {
+      const at = Array.from({ length: 12 }, (_, i) => findSignChange(field, new Date(ist(2026, 12, 24).getTime() + i * 2.7 * 3600000))!.at.getTime());
+      expect(Math.max(...at) - Math.min(...at), field).toBeLessThanOrEqual(50);
+    }
+  });
+
   it.each<[string, GrahaField, Date, number, number]>([
     // [label, graha, published moment (IST), new Rashi index, tolerance hours]
     ['Makara Sankranti 2026 (Drik 14 Jan 15:13)', 'sun', ist(2026, 1, 14, 15, 13), 9, 1],
