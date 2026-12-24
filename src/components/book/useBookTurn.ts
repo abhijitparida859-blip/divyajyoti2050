@@ -96,6 +96,8 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
   const flapShadeRef = useRef<HTMLDivElement | null>(null);
   const foldShadeRef = useRef<HTMLDivElement | null>(null);
   const curlSizeRef = useRef({ id: -1, w: 320, h: 480 });
+  /** The stage's perspective in page widths, measured once per turn (offsetWidth ignores the swing). */
+  const swingDepthRef = useRef({ id: -1, depth: Infinity });
   /** Where the finger holds a curling page; after it lets go the hold fades out on the way to `to`. */
   const gripRef = useRef<{ grip: CurlGrip; from: number | null; to: number } | null>(null);
   const slideOn = turnPref.style === 'slide';
@@ -134,7 +136,11 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
       leaf.style.transform = `translate3d(${(slideAt(p, f.dir) * 100).toFixed(2)}%, 0, 0)`;
       return;
     }
-    const pose = flipPose(p, f.dir, liveRef.current.spread);
+    if (swingDepthRef.current.id !== f.id) {
+      const px = parseFloat(leaf.parentElement?.style.perspective ?? '');
+      swingDepthRef.current = { id: f.id, depth: px > 0 && leaf.offsetWidth > 0 ? px / leaf.offsetWidth : Infinity };
+    }
+    const pose = flipPose(p, f.dir, liveRef.current.spread, swingDepthRef.current.depth);
     leaf.style.transform = `rotateY(${pose.rotateDeg.toFixed(2)}deg)`;
     const shade = pose.leafShade.toFixed(3);
     if (frontShadeRef.current) frontShadeRef.current.style.opacity = shade;

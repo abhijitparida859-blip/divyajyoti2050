@@ -41,6 +41,8 @@ interface Drag {
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 const reducedMotion = () =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** How far the eye is from the page, px. */
+const PERSPECTIVE = 1400;
 const SHADOW = 'linear-gradient(to right, rgb(0 0 0 / 0.38), rgb(0 0 0 / 0.14) 10%, rgb(0 0 0 / 0) 32%)';
 const FACE: React.CSSProperties = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
 
@@ -106,7 +108,7 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
       if (castRef.current) castRef.current.style.opacity = '0';
       return;
     }
-    const pose = flipPose(v, f.dir, false);
+    const pose = flipPose(v, f.dir, false, PERSPECTIVE / sizeRef.current.w);
     leafRef.current.style.transform = `rotateY(${pose.rotateDeg.toFixed(2)}deg)`;
     if (shadeRef.current) shadeRef.current.style.opacity = pose.leafShade.toFixed(3);
     if (castRef.current) {
@@ -318,7 +320,7 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
       data-testid="calendar-book"
       data-no-drag-scroll=""
       className="relative grid touch-pan-y select-none"
-      style={{ perspective: '1400px', overflow: slide && flip ? 'hidden' : undefined }}
+      style={{ perspective: `${PERSPECTIVE}px`, overflow: slide && flip ? 'hidden' : undefined }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={(e) => endPointer(e, false)}

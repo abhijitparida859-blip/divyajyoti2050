@@ -24,7 +24,7 @@ export interface BookChoices {
 const COLS: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' };
 
 export const BookPicker: React.FC<BookChoices & { testId: string }> = ({ label, value, items, onPick, testId }) => (
-  <div className="border-b border-dj-line bg-dj-surface px-2 pb-1.5 print:hidden">
+  <div className="border-b border-dj-line bg-dj-surface px-2 pb-1.5 pt-1.5 print:hidden">
     <div role="radiogroup" aria-label={label} data-testid={`${testId}-books`} className={`mx-auto grid max-w-3xl gap-1.5 ${COLS[items.length] ?? 'grid-cols-2'}`}>
       {items.map((b) => {
         const on = b.id === value;
