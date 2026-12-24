@@ -1839,7 +1839,7 @@ else fs.rmSync(appFirebaseFile, { force: true });
 if (!firebase.on && firebase.reason !== 'missing') {
   console.warn(`Crash reports stay off: native/android/google-services.json is ${firebase.reason === 'not-json' ? 'not a valid JSON file' : 'made for another app package'}.`);
 }
-for (const sub of ['res/drawable', 'res/layout', 'res/raw', 'res/xml', 'res/values', 'res/values-night', 'res/values-v31', 'res/values-hi', 'res/values-or']) {
+for (const sub of ['res/drawable', 'res/drawable-nodpi', 'res/drawable-hi-nodpi', 'res/drawable-or-nodpi', 'res/layout', 'res/raw', 'res/xml', 'res/values', 'res/values-night', 'res/values-v31', 'res/values-hi', 'res/values-or']) {
   fs.mkdirSync(path.join(base, 'app/src/main', sub), { recursive: true });
   for (const f of fs.readdirSync(path.join(nativeDir, sub))) {
     fs.copyFileSync(path.join(nativeDir, sub, f), path.join(base, 'app/src/main', sub, f));
@@ -1851,7 +1851,7 @@ for (const sub of ['res/drawable', 'res/layout', 'res/raw', 'res/xml', 'res/valu
 // template: \\' and \\"), and & as &amp;, or the Android resource build stops (mergeDebugResources).
 const strings = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DivyaJyoti Vedic Panchang</string>
+    <string name="app_name" translatable="false">DivyaJyoti Vedic Panchang</string>
     <string name="dj_widget_label">Today\\'s Panchang</string>
     <string name="dj_widget_description">The running Tithi with the time it ends, and today\\'s Rahu Kaal at your place.</string>
 </resources>`;

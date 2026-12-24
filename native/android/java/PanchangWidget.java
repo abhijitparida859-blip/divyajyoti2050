@@ -46,16 +46,23 @@ public class PanchangWidget extends AppWidgetProvider {
 
     private static final int DATE = 1;
     private static final int EVERYTHING = 2;
+    /** From this width on (dp) there is room for the long words of the date and of Rahu Kaal. */
+    private static final int WIDE = 300;
     /** The sizes: smallest width and height (dp), layout, and which lines have room besides the main ones. */
     private static final int[][] SIZES = {
-        { 110, 40, R.layout.dj_widget_tiny, 0 },
-        { 110, 72, R.layout.dj_widget_tiny, DATE },
+        { 110, 40, R.layout.dj_widget_mini, 0 },
+        { 110, 56, R.layout.dj_widget_stack, 0 },
+        { 150, 50, R.layout.dj_widget_tiny, 0 },
+        { 150, 72, R.layout.dj_widget_tiny, DATE },
         { 110, 118, R.layout.dj_widget_square, DATE },
-        { 230, 40, R.layout.dj_widget_row, 0 },
-        { 230, 72, R.layout.dj_widget_row, DATE },
+        { WIDE, 50, R.layout.dj_widget_row, 0 },
+        { WIDE, 72, R.layout.dj_widget_row, DATE },
         { 230, 104, R.layout.dj_widget, DATE },
+        { WIDE, 104, R.layout.dj_widget, DATE },
         { 230, 170, R.layout.dj_widget_large, DATE },
+        { WIDE, 170, R.layout.dj_widget_large, DATE },
         { 230, 232, R.layout.dj_widget_large, DATE | EVERYTHING },
+        { WIDE, 232, R.layout.dj_widget_large, DATE | EVERYTHING },
     };
 
     // ---- what the app sends ----
@@ -219,7 +226,7 @@ public class PanchangWidget extends AppWidgetProvider {
         Bitmap moon = moon(ctx, m.tithiNo);
         if (Build.VERSION.SDK_INT >= 31) {
             Map<SizeF, RemoteViews> all = new LinkedHashMap<>();
-            for (int[] s : SIZES) all.put(new SizeF(s[0], s[1]), fill(ctx, m, look, moon, s, s[0]));
+            for (int[] s : SIZES) all.put(new SizeF(s[0], s[1]), fill(ctx, m, look, moon, s, s[0], s[1]));
             return new RemoteViews(all);
         }
         int minW = option(options, AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
@@ -227,7 +234,9 @@ public class PanchangWidget extends AppWidgetProvider {
         int minH = option(options, AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110);
         int maxH = Math.max(minH, option(options, AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minH));
         // Upright a home screen gives the least width and the most height, on its side the other way round.
-        return new RemoteViews(fill(ctx, m, look, moon, sizeFor(maxW, minH), maxW), fill(ctx, m, look, moon, sizeFor(minW, maxH), minW));
+        return new RemoteViews(
+            fill(ctx, m, look, moon, sizeFor(maxW, minH), maxW, minH),
+            fill(ctx, m, look, moon, sizeFor(minW, maxH), minW, maxH));
     }
 
     private static int option(Bundle o, String key, int fallback) {
@@ -293,52 +302,102 @@ public class PanchangWidget extends AppWidgetProvider {
         return v;
     }
 
-    private static RemoteViews fill(Context ctx, WidgetMoment m, JSONObject look, Bitmap moon, int[] size, int wDp) {
+    private static RemoteViews fill(Context ctx, WidgetMoment m, JSONObject look, Bitmap moon, int[] size, int wDp, int hDp) {
         int layout = size[2];
-        boolean narrow = layout == R.layout.dj_widget_tiny || layout == R.layout.dj_widget_square;
-        boolean large = layout == R.layout.dj_widget_large;
-        boolean shortRahu = narrow || layout == R.layout.dj_widget_row;
-        RemoteViews v = base(ctx, layout, look);
         boolean date = (size[3] & DATE) != 0;
         boolean everything = (size[3] & EVERYTHING) != 0;
-        line(v, R.id.dj_w_head, date ? m.head : "");
+        boolean wide = wDp >= WIDE;
+        boolean large = layout == R.layout.dj_widget_large;
+        String rahu = wide && layout != R.layout.dj_widget_row ? m.rahu : m.rahuShort;
+        if (layout == R.layout.dj_widget_mini && wDp < 150) rahu = m.rahuBare;
+        RemoteViews v = base(ctx, layout, look);
+        v.setViewVisibility(R.id.dj_w_top, date ? View.VISIBLE : View.GONE);
+        line(v, R.id.dj_w_head, !date ? "" : wide ? m.head : m.headShort);
         line(v, R.id.dj_w_place, date ? m.place : "");
         line(v, R.id.dj_w_month, everything ? m.month : "");
         line(v, R.id.dj_w_tithi, m.tithi);
-        line(v, R.id.dj_w_until, large && !m.next.isEmpty() ? m.until + ", " + m.next : m.until);
+        String until = large && !m.next.isEmpty() ? m.until + ", " + m.next : m.until;
+        line(v, R.id.dj_w_until, until);
         line(v, R.id.dj_w_udaya, m.udaya);
         line(v, R.id.dj_w_rahu_label, m.rahuLabel);
-        line(v, R.id.dj_w_rahu, shortRahu ? m.rahuShort : m.rahu);
+        line(v, R.id.dj_w_rahu, rahu);
         line(v, R.id.dj_w_nak, everything && look.optBoolean("nak", true) ? m.nakshatra : "");
         line(v, R.id.dj_w_sun, look.optBoolean("sun", true) ? m.sun : "");
         line(v, R.id.dj_w_fest, look.optBoolean("fest", true) ? m.fest : "");
-        if (!narrow) v.setImageViewBitmap(R.id.dj_w_moon, moon);
+        if (layout == R.layout.dj_widget || layout == R.layout.dj_widget_row || large) v.setImageViewBitmap(R.id.dj_w_moon, moon);
         v.setContentDescription(R.id.dj_widget_root,
             m.head + ". " + m.tithi + ", " + m.until + ". " + m.rahuLabel + " " + m.rahu + ". " + m.place);
-        if (Build.VERSION.SDK_INT < 26) shrink(ctx, v, m, layout, wDp, narrow);
+        if (Build.VERSION.SDK_INT < 26) shrink(ctx, v, m, until, rahu, size, wDp, hDp);
         return v;
     }
 
-    /** Android 7 has no text that fits itself (autoSizeTextType): make the two long lines small enough here. */
-    private static void shrink(Context ctx, RemoteViews v, WidgetMoment m, int layout, int wDp, boolean narrow) {
-        float free = wDp - 28 - (narrow ? 0 : layout == R.layout.dj_widget_large ? 66 : 50);
-        if (layout == R.layout.dj_widget_row) free = free / 2;
-        fit(ctx, v, R.id.dj_w_tithi, m.tithi, layout == R.layout.dj_widget_square ? free * 1.7f : free, narrow ? 15 : 19);
-        fit(ctx, v, R.id.dj_w_until, m.until, free, 13);
-        boolean shortRahu = narrow || layout == R.layout.dj_widget_row;
-        fit(ctx, v, R.id.dj_w_rahu, shortRahu ? m.rahuShort : m.rahu, shortRahu ? free : (wDp - 48) * 0.62f, 15);
+    /**
+     * Android 7 has no text that fits itself (autoSizeTextType): the letters are made small enough here.
+     * The numbers are the room of each line in its layout: share of the width and of the height.
+     */
+    private static void shrink(Context ctx, RemoteViews v, WidgetMoment m, String until, String rahu, int[] size, int wDp, int hDp) {
+        int layout = size[2];
+        boolean date = (size[3] & DATE) != 0;
+        String head = wDp >= WIDE ? m.head : m.headShort;
+        if (layout == R.layout.dj_widget || layout == R.layout.dj_widget_large) {
+            boolean large = layout == R.layout.dj_widget_large;
+            float w = wDp - (large ? 32 : 28);
+            float h = hDp - (large ? 24 : 22);
+            float text = w - (large ? 68 : 50);
+            float unit = h / (large ? 147 : 88);
+            fit(ctx, v, R.id.dj_w_head, head, w * 0.54f - 6, unit * (large ? 16 : 18), 13);
+            fit(ctx, v, R.id.dj_w_place, m.place, w * 0.45f, unit * (large ? 16 : 18), 12);
+            fit(ctx, v, R.id.dj_w_month, m.month, text, unit * 10, 12);
+            fit(ctx, v, R.id.dj_w_tithi, m.tithi, text, unit * (large ? 21 : 24), large ? 24 : 21);
+            fit(ctx, v, R.id.dj_w_until, until, text, unit * (large ? 17 : 19), 14);
+            fit(ctx, v, R.id.dj_w_udaya, m.udaya, text, unit * 10, 12);
+            float pill = w - (large ? 24 : 20) - 6;
+            fit(ctx, v, R.id.dj_w_rahu_label, m.rahuLabel, pill * 0.28f, unit * 26 - 4, 15);
+            fit(ctx, v, R.id.dj_w_rahu, rahu, pill * 0.7f, unit * 26 - 4, 16);
+            fit(ctx, v, R.id.dj_w_fest, m.fest, w, unit * 17, 13);
+            fit(ctx, v, R.id.dj_w_nak, m.nakshatra, w, unit * 14, 12);
+            fit(ctx, v, R.id.dj_w_sun, m.sun, w, unit * 14, 12);
+        } else if (layout == R.layout.dj_widget_row) {
+            float half = (wDp - 28 - 38 - 19) / 2f;
+            float h = (hDp - 8) * (date ? 0.7f : 1f);
+            fit(ctx, v, R.id.dj_w_head, head, (wDp - 28) * 0.54f - 6, (hDp - 8) * 0.3f, 13);
+            fit(ctx, v, R.id.dj_w_place, m.place, (wDp - 28) * 0.45f, (hDp - 8) * 0.3f, 12);
+            fit(ctx, v, R.id.dj_w_tithi, m.tithi, half, h * 0.55f, 18);
+            fit(ctx, v, R.id.dj_w_until, until, half, h * 0.44f, 12);
+            fit(ctx, v, R.id.dj_w_rahu_label, m.rahuLabel, half, h * 0.44f, 14);
+            fit(ctx, v, R.id.dj_w_rahu, rahu, half, h * 0.55f, 16);
+        } else if (layout == R.layout.dj_widget_square) {
+            float w = wDp - 20;
+            float unit = (hDp - 18) / 114f;
+            fit(ctx, v, R.id.dj_w_head, head, w, unit * 13, 12);
+            fit(ctx, v, R.id.dj_w_place, m.place, w, unit * 12, 11);
+            fit(ctx, v, R.id.dj_w_tithi, m.tithi, w, unit * 32, 19);
+            fit(ctx, v, R.id.dj_w_until, until, w, unit * 20, 12);
+            fit(ctx, v, R.id.dj_w_rahu_label, m.rahuLabel, w - 8, unit * 14, 13);
+            fit(ctx, v, R.id.dj_w_rahu, rahu, w - 8, unit * 21, 16);
+        } else {
+            boolean stack = layout == R.layout.dj_widget_stack;
+            boolean mini = layout == R.layout.dj_widget_mini;
+            float w = wDp - 18;
+            float unit = (hDp - 8) / (stack ? 44f : mini ? 11f : date ? 43f : 34f);
+            fit(ctx, v, R.id.dj_w_head, head, w, unit * 9, 11);
+            fit(ctx, v, R.id.dj_w_tithi, m.tithi, w, unit * (mini ? 6 : 13), 16);
+            fit(ctx, v, R.id.dj_w_until, until, w, unit * 10, 12);
+            float line = unit * (mini ? 5 : 10);
+            fit(ctx, v, R.id.dj_w_rahu_label, m.rahuLabel, stack ? w : (w - 4) * (mini ? 0.44f : 0.29f), line, 13);
+            fit(ctx, v, R.id.dj_w_rahu, rahu, stack ? w : (w - 4) * (mini ? 0.54f : 0.69f), line, 13);
+        }
     }
 
-    private static void fit(Context ctx, RemoteViews v, int id, String text, float widthDp, int maxSp) {
-        float scale = Math.max(0.5f, ctx.getResources().getConfiguration().fontScale);
+    private static void fit(Context ctx, RemoteViews v, int id, String text, float widthDp, float heightDp, int maxSp) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setFakeBoldText(true);
-        float sp = maxSp;
-        for (; sp > 9; sp -= 1) {
-            p.setTextSize(sp * scale);
+        float dp = Math.min(maxSp * Math.max(0.5f, ctx.getResources().getConfiguration().fontScale), heightDp / 1.45f);
+        for (; dp > 7; dp -= 0.5f) {
+            p.setTextSize(dp);
             if (p.measureText(text) <= widthDp) break;
         }
-        v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sp);
+        v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, dp);
     }
 
     /** The Moon of the running Tithi, the same picture as on the Calendar (common/MoonPhase.tsx). */

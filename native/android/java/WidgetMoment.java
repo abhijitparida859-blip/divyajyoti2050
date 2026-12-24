@@ -24,6 +24,8 @@ final class WidgetMoment {
     String title = "";
     String place = "";
     String head = "";
+    /** The date with a short weekday, for the small sizes. */
+    String headShort = "";
     String month = "";
     int tithiNo;
     String tithi = "";
@@ -35,7 +37,10 @@ final class WidgetMoment {
     String sun = "";
     String rahuLabel = "";
     String rahu = "";
+    /** The part of the day once, at the end. */
     String rahuShort = "";
+    /** Only the two times, for the very smallest size. */
+    String rahuBare = "";
     String fest = "";
     /** The next moment at which something above changes (ms); 0 = nothing to wait for. */
     long changeAt;
@@ -113,6 +118,7 @@ final class WidgetMoment {
 
             m.place = p.optString("place") + (phoneIst ? "" : " · " + words.optString("ist"));
             m.head = day.optString("head");
+            m.headShort = day.optString("headShort", m.head);
             m.month = day.optString("month");
             m.tithiNo = t.optInt("n");
             m.tithi = t.optString("name");
@@ -125,6 +131,7 @@ final class WidgetMoment {
             m.rahuLabel = words.optString("rahu");
             m.rahu = day.optString("rahu");
             m.rahuShort = day.optString("rahuShort", m.rahu);
+            m.rahuBare = day.optString("rahuBare", m.rahuShort);
             m.fest = day.optString("fest");
 
             long change = Math.min(midnight + DAY_MS, Math.min(t.optLong("end"), n.optLong("end")));

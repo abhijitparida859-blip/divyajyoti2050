@@ -56,10 +56,13 @@ export function useHomeWidgetSync(language: Lang, words: WidgetWords): void {
     let stopIdle: (() => void) | null = null;
     let lastDay = 0;
     let waiting = false;
+    /** Works out all the days that are still missing and sends them; null when nothing is missing. */
+    let finish: (() => void) | null = null;
 
     const run = () => {
       window.clearTimeout(timer);
       stopIdle?.();
+      finish = null;
       waiting = false;
       const bridge = widgetBridge();
       if (!bridge) return;
@@ -86,12 +89,24 @@ export function useHomeWidgetSync(language: Lang, words: WidgetWords): void {
           maker.step();
           send();
         }
-        const next = () => {
+        finish = () => {
+          finish = null;
+          stopIdle?.();
           try {
-            if (maker.step()) send();
-            else stopIdle = whenIdle(next);
+            while (!maker.step());
+            send();
           } catch {
             /* the widget keeps what it has */
+          }
+        };
+        const next = () => {
+          try {
+            if (maker.step()) {
+              finish = null;
+              send();
+            } else stopIdle = whenIdle(next);
+          } catch {
+            finish = null;
           }
         };
         stopIdle = whenIdle(next);
@@ -114,9 +129,10 @@ export function useHomeWidgetSync(language: Lang, words: WidgetWords): void {
       }
     };
     const onVisible = () => {
-      // Closed right after a change of place: send it before the app sleeps
+      // Closed right after a change of place: send every day before the app sleeps (nobody sees it work)
       if (document.visibilityState === 'hidden') {
         if (waiting) run();
+        finish?.();
       } else if (dayId(getIstCivilDateParts(new Date())) !== lastDay) later(3000);
     };
     kick.current = onChange;

@@ -32,8 +32,9 @@ export interface WidgetSpan {
 export interface WidgetDay {
   /** 'YYYY-MM-DD', Indian date. */
   date: string;
-  /** Weekday and date. */
+  /** Weekday and date; the short one ("Wed, 23 Dec") for the small sizes. */
   head: string;
+  headShort: string;
   /** Lunar month, or the state's own solar date line. */
   month: string;
   /** Number and name of the Tithi at sunrise (festivals and vrats go by it). */
@@ -43,8 +44,10 @@ export interface WidgetDay {
   rise: number;
   sun: string;
   rahu: string;
-  /** The same Rahu Kaal without the words for the part of the day (small sizes; it is always by day). */
+  /** The same Rahu Kaal with the part of the day only once, for the small sizes. */
   rahuShort: string;
+  /** Only the two times, for the very smallest size. */
+  rahuBare: string;
   /** Festivals and vrats of the day, joined; empty when none. */
   fest: string;
 }
@@ -95,6 +98,11 @@ const WEEKDAYS: Record<Lang, string[]> = {
   hi: ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'],
   en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
 };
+const WEEKDAYS_SHORT: Record<Lang, string[]> = {
+  or: ['ରବି', 'ସୋମ', 'ମଙ୍ଗଳ', 'ବୁଧ', 'ଗୁରୁ', 'ଶୁକ୍ର', 'ଶନି'],
+  hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+};
 const MONTHS: Record<Lang, string[]> = {
   or: ['ଜାନୁଆରୀ', 'ଫେବୃଆରୀ', 'ମାର୍ଚ୍ଚ', 'ଏପ୍ରିଲ୍', 'ମେ', 'ଜୁନ୍', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେମ୍ବର', 'ଅକ୍ଟୋବର', 'ନଭେମ୍ବର', 'ଡିସେମ୍ବର'],
   hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
@@ -123,17 +131,21 @@ export function widgetDayAt(place: DailyPlace, parts: CivilDateParts, lang: Lang
   const fest = names.slice(0, 2).join(' · ');
   const month = place.stateEn !== 'Odisha' && day.regionalCalendar.isSolarPrimary ? day.regionalCalendar.fullDateLine[lang] : day.lunarMonthName[lang];
   const rahu = day.advanceMuhurtas?.rahuKaal;
-  const short = (min: number) => w.formatNumber(`${pad(Math.floor(min / 60) % 12 || 12)}:${pad(min % 60)}`);
+  // "11:45 – 01:06 PM": the part of the day once, at the end, so a morning and an evening Rahu Kaal never look alike
+  const at = (min: number) => `${pad(Math.floor(min / 60) % 12 || 12)}:${pad(min % 60)}`;
+  const shortRahu = (from: number, to: number) => `${w.formatNumber(at(from))} – ${w.formatTime(`${at(to)} ${to < 720 ? 'AM' : 'PM'}`)}`;
   return {
     date: iso(parts),
     head: `${WEEKDAYS[lang][day.weekdayIdx]}, ${w.formatNumber(parts.day)} ${MONTHS[lang][parts.month]}`,
+    headShort: `${WEEKDAYS_SHORT[lang][day.weekdayIdx]}, ${w.formatNumber(parts.day)} ${lang === 'en' ? MONTHS.en[parts.month].slice(0, 3) : MONTHS[lang][parts.month]}`,
     month,
     t: p.tithi.number,
     tName: w.tTithiFromKey(p.tithi.nameKey),
     rise: clockMinutes(p.sunrise),
     sun: `${tr(lang, 'ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')} ${w.formatTime(p.sunrise)} · ${tr(lang, 'ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset')} ${w.formatTime(p.sunset)}`,
     rahu: rahu?.[lang] ?? '',
-    rahuShort: rahu ? `${short(rahu.startMin)} – ${short(rahu.endMin)}` : '',
+    rahuShort: rahu ? shortRahu(rahu.startMin, rahu.endMin) : '',
+    rahuBare: rahu ? w.formatNumber(`${at(rahu.startMin)} – ${at(rahu.endMin)}`) : '',
     fest,
   };
 }
@@ -145,14 +157,10 @@ export function widgetSpans(place: DailyPlace, from: CivilDateParts, count: numb
     const out: WidgetSpan[] = [];
     let at = istInstantFromMinutes(from).getTime();
     while (at < last) {
-      const first = pick(calculatePanjika(new Date(at), place.lat, place.lon));
-      if (!first.endAt || first.endAt <= at) break;
-      // The search for the end can differ by a second with the moment it starts from; from the middle
-      // it gives what the page shows for most of the time, also when the end lies on a full minute.
-      const mid = pick(calculatePanjika(new Date((at + first.endAt) / 2), place.lat, place.lon));
-      const s = mid.number === first.number && mid.endAt ? mid : first;
-      out.push({ n: s.number, name: name(s.nameKey), end: s.endAt as number, clock: w.formatTime(s.endTime ?? '') });
-      at = (s.endAt as number) + 60000; // a minute into the next one
+      const s = pick(calculatePanjika(new Date(at), place.lat, place.lon));
+      if (!s.endAt || s.endAt <= at) break;
+      out.push({ n: s.number, name: name(s.nameKey), end: s.endAt, clock: w.formatTime(s.endTime ?? '') });
+      at = s.endAt + 60000; // a minute into the next one
     }
     return out;
   };

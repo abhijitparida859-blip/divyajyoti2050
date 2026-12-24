@@ -12,5 +12,6 @@
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="21600000"
     android:initialLayout="@layout/dj_widget"
+    android:previewImage="@drawable/dj_widget_preview"
     android:previewLayout="@layout/dj_widget"
     android:description="@string/dj_widget_description" />
