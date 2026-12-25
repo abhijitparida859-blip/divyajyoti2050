@@ -127,6 +127,19 @@ describe('the line about the other day', () => {
     expect(textOf('Manipur', 'cheiraoba', '2026-03-19').en).toContain('second Cheiraoba: 14 April');
   });
 
+  it('puts the day the Government of India confirms on top where a list prints a date with the weekday of another', () => {
+    // Telangana 2027: "August 26, Wednesday"; Wednesday is the 25th
+    expect(new Date(Date.UTC(2027, 7, 25)).getUTCDay()).toBe(3);
+    expect(shownOn('Telangana', 'janmashtami', '2027-08-25')).toEqual(['2027-08-25']);
+    const text = textOf('Telangana', 'janmashtami', '2027-08-25');
+    expect(text.or).toMatch(/^ତେଲେଙ୍ଗାନା ସରକାରଙ୍କ ତାଲିକାରେ ଛପା ତାରିଖ: ୨୬ ଅଗଷ୍ଟ।\n/);
+    expect(text.hi).toMatch(/^तेलंगाना सरकार की सूची में छपी तारीख: २६ अगस्त।\n/);
+    expect(text.en).toMatch(/^Date printed in the Telangana government list: 26 August\.\n/);
+    expect(shownOn('Telangana', 'holi', '2027-03-23')).toEqual(['2027-03-23']);
+    expect(textOf('Telangana', 'holi', '2027-03-23').en).toContain('22 March');
+    expect(textOf('Telangana', 'vijaya_dashami', '2027-10-09').en).toContain('10 October');
+  });
+
   it('names the rule in the years without lists', () => {
     expect(textOf('Odisha', 'janmashtami', '2022-08-18').en).toMatch(/^By the Ashtami of sunrise \(Vaishnava\): 19 August\.\n/);
     expect(textOf('Delhi', 'janmashtami', '2022-08-19').hi).toContain('आधी रात की अष्टमी (स्मार्त): १८ अगस्त');

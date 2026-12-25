@@ -73,7 +73,7 @@ purani tareekh. Doosri tareekh tyohar ke neeche ek chhoti line mein, list ke naa
 | Holi 2027 | baaki rajya, Odisha bhi | 23 March | 23 March | kuch rajya: 22 March |
 | Cheti Chand 2027 | Gujarat, Rajasthan, UP, Delhi, Maharashtra, MP | 8 April | 7 April | Chhattisgarh, Uttarakhand: 8 April |
 | Janmashtami 2027 | Odisha, UP, Uttarakhand, Andhra, Karnataka, Kerala, Goa | 24 Aug | 24 Aug | Bharat Sarkar: 25 Aug |
-| Janmashtami 2027 | Telangana | 24 Aug | 26 Aug | Bharat Sarkar: 25 Aug |
+| Janmashtami 2027 | Telangana | 24 Aug | 25 Aug | Telangana ki list mein chhapi tareekh: 26 Aug |
 | Janmashtami 2027 | baaki sab | 24 Aug | 25 Aug | kuch rajya: 24 Aug |
 | Mahalaya 2027 | Odisha | 29 Sep | 30 Sep | kuch rajya: 29 Sep |
 | Maha Navami 2027 | Odisha, Bengal, Assam, Tripura, Bihar, Jharkhand | 9 Oct | 8 Oct | Karnataka, Kerala: 9 Oct |
@@ -97,6 +97,11 @@ Banabhoji Besha uske saath likha tha; woh Bhadraba Krishna Dashami ka besha hai 
 - Akeli list jo sabse alag hai, nahi badla: Bhai Dooj 2027 Tripura (list 1 Nov, app 31 Oct); Shivaratri 2027 Manipur (7 March) aur Mizoram (5 March), app 6 March.
 - Karnataka aur Assam ki "Deepavali" 2027 (30 Oct, 28 Oct) unki Balipadyami aur Kali Puja hai; Lakshmi Puja 29 Oct hi rahi.
 - Doosre dharmon ki chhutti chand dekhne par badalti hai.
+
+**Vaar se jaanch (25 Dec):** jo tareekhein badli hain unki listein vaar ke saath phir padhi. Sirf Telangana ke 2027 ke order mein tareekh aur vaar alag hain:
+"26 August, Wednesday" (Wednesday 25 hai; Bharat Sarkar aur Hyderabad ke central daftar ki list bhi 25), isliye 25 Aug upar aur 26 note mein. Usi order mein
+Holi "23 March, Monday" aur Vijaya Dashami "9 October, Sunday" hai; unki tareekh Bharat Sarkar ki list se milti hai, isliye wahi rakhi, aur 22 March, 10 October note mein
+hain. (Telangana ki bank wali list mein Holi 22 March hai.) Assam ki jo copy mili usmein vaar chhape nahi the.
 
 **Kitna pakka hai:** 2027 ki list 28 rajya-UT ki mili, akhbar aur chhutti wali website par chhapi hui; asli gazette maine sirf Tamil Nadu ki (2026) kholi.
 Delhi, Madhya Pradesh, Chandigarh, Ladakh aur Andaman ki 2027 ki list abhi nahi mili, wahan Bharat Sarkar ki list hai. 2026 mein sirf Odisha, Andhra, Telangana,
@@ -132,7 +137,7 @@ Dono isi Surya-Chandra hisaab par chalte hain. 600 janm: sabse bada farak pehle 
 Surya rashi badli, sab theek kinare wale. 300 jodi: Guna mein koi badlaav nahi.
 
 ## Test
-25 Dec, main ka naya version (kitaab aur zoom lens, PR 57 aur 60) milane ke baad: `npx tsc --noEmit` 0 galti; `npx vitest run` 1,762 paas, 1 fail; `npm run build` theek (25 second).
+25 Dec, main ka naya version (kitaab aur zoom lens, PR 57 aur 60) milane ke baad: `npx tsc --noEmit` 0 galti; `npx vitest run` 1,763 paas, 1 fail; `npm run build` theek (25 second).
 Fail wala `nativeAlarms.test.tsx` hai: woh `android/` folder ki apne aap bani file dekhta hai, main par bhi cloud mein yahi fail hota hai.
 Naye test: `governmentDates`, `sunAccuracy`, `tibetanCalendar`, `panchangFestivalRules`, `panchangBookWording`, aur `grahaGochar` mein ek naya.
 

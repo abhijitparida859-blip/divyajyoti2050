@@ -67,12 +67,23 @@ export const GOVERNMENT_LISTS: Record<number, Record<string, ListedDays>> = {
     Rajasthan: { holika_dahan: '03-22', holi: '03-23', cheti_chand: '04-07', rama_navami: '04-15', janmashtami: '08-25', durga_ashtami: '10-07', maha_navami: '10-08', vijaya_dashami: '10-09' },
     Sikkim: { makara_sankranti: '01-15', holi: '03-22', rama_navami: '04-15', janmashtami: '08-25' },
     'Tamil Nadu': { thai_pongal: '01-15', janmashtami: '08-25', maha_navami: '10-08', vijaya_dashami: '10-09' },
-    Telangana: { makara_sankranti: '01-15', holi: '03-23', rama_navami: '04-15', janmashtami: '08-26', durga_ashtami: '10-07', maha_navami: '10-08', vijaya_dashami: '10-09' },
+    Telangana: { makara_sankranti: '01-15', holi: '03-23', rama_navami: '04-15', janmashtami: '08-25', durga_ashtami: '10-07', maha_navami: '10-08', vijaya_dashami: '10-09' },
     Tripura: { makara_sankranti: '01-15', janmashtami: '08-25', mahalaya: '09-29', maha_saptami: '10-06', durga_ashtami: '10-07', maha_navami: '10-08' },
     'Uttar Pradesh': { makara_sankranti: '01-14', holika_dahan: '03-22', holi: '03-23', cheti_chand: '04-07', rama_navami: '04-15', janmashtami: '08-24', durga_ashtami: '10-07', maha_navami: '10-08', vijaya_dashami: '10-09' },
     Uttarakhand: { makara_sankranti: '01-14', holika_dahan: '03-21', holi: '03-22', cheti_chand: '04-08', rama_navami: '04-15', janmashtami: '08-24', maha_navami: '10-08', vijaya_dashami: '10-09' },
     'West Bengal': { holi: '03-23', rama_navami: '04-15', janmashtami: '08-25', mahalaya: '09-29', maha_saptami: '10-06', durga_ashtami: '10-07', maha_navami: '10-08', vijaya_dashami: '10-10' },
   },
+};
+
+/**
+ * Dates a list prints beside a weekday of another day. Where a list contradicts itself so, the day the Government of
+ * India list confirms stands above, and the printed date goes into the line. Telangana's order of 2027 has
+ * "August 26, Wednesday" for Krishna Ashtami: Wednesday is the 25th, as in the Government of India list and in that
+ * of the central offices in Hyderabad. (Its Holi, "March 23, Monday", and Vijaya Dashami, "October 9, Sunday", have
+ * the date of the Government of India list, and keep it.)
+ */
+const PRINTED_WITH_OTHER_WEEKDAY: Record<number, Record<string, ListedDays>> = {
+  2027: { Telangana: { janmashtami: '08-26' } },
 };
 
 /** Years in which every state's list was looked for; only then does the Government of India list fill the gaps. */
@@ -154,6 +165,16 @@ function otherListLine(
 ): Trilingual | null {
   const lists = GOVERNMENT_LISTS[year];
   if (!lists) return null;
+  const printed = PRINTED_WITH_OTHER_WEEKDAY[year]?.[stateEn]?.[id];
+  if (printed && printed !== today) {
+    const d = dayInWords(printed);
+    const s = stateName(stateEn);
+    return {
+      or: `${s.or} ସରକାରଙ୍କ ତାଲିକାରେ ଛପା ତାରିଖ: ${d.or}।`,
+      hi: `${s.hi} सरकार की सूची में छपी तारीख: ${d.hi}।`,
+      en: `Date printed in the ${s.en} government list: ${d.en}.`,
+    };
+  }
   const india = lists[INDIA_LIST]?.[id];
   if (india && india !== today) {
     const d = dayInWords(india);
