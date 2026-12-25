@@ -343,7 +343,10 @@ describe('All-India Official 36 States / 778 Districts & 2026 Panchang Audit', (
     for (const s of scans) {
       expect(s.festivalDates['janmashtami'], `Janmashtami in ${s.stateEn}`).toEqual(['2026-09-04']);
       expect(s.festivalDates['deepavali'], `Deepavali in ${s.stateEn}`).toEqual(['2026-11-08']);
-      expect(s.festivalDates['rama_navami'], `Rama Navami in ${s.stateEn}`).toEqual(['2026-03-26']);
+      expect(s.festivalDates['rama_navami'], `Rama Navami in ${s.stateEn}`).toEqual(
+        // Government lists of 2026: Odisha, Andhra Pradesh and Telangana 27 March, Government of India 26 March
+        ['Odisha', 'Andhra Pradesh', 'Telangana'].includes(s.stateEn) ? ['2026-03-27'] : ['2026-03-26']
+      );
       expect(s.festivalDates['dhanteras'], `Dhanteras in ${s.stateEn}`).toEqual(['2026-11-06']);
 
       if (s.stateEn === 'Maharashtra') {
@@ -353,7 +356,7 @@ describe('All-India Official 36 States / 778 Districts & 2026 Panchang Audit', (
         expect(s.festivalDates['varalakshmi_vratam']).toEqual(['2026-08-21']);
         // Thirukanitha / Drik: Makara transit 3:13 PM on 14 Jan, before sunset → Thai 1 = 14 Jan
         // (the 2026 TN gazette, which follows the Vakya almanac, kept the holiday on 15 Jan).
-        expect(s.festivalDates['thai_pongal']).toEqual(['2026-01-14']);
+        expect(s.festivalDates['thai_pongal']).toEqual([s.stateEn === 'Tamil Nadu' ? '2026-01-15' : '2026-01-14']); // Tamil Nadu G.O. 708 of 11 Nov 2025
       }
       if (s.stateEn !== 'Odisha') {
         expect(s.beshaDates, `Jagannath Besha leaked into ${s.stateEn}`).toEqual([]);

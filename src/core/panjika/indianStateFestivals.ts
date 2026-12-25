@@ -12,6 +12,7 @@ import type {
 } from './odia_calendar_engine';
 import { applyStateHolidayMarks } from './stateHolidays';
 import type { SankrantiObservanceRule } from './regionalCalendars';
+import { SANKRANTI_ONE_DAY_LATER, TRANSIT_DAY_STATES, type ListedFestival } from './governmentDates';
 
 export interface StateFestivalContext {
   stateEn: string;
@@ -32,6 +33,8 @@ export interface StateFestivalContext {
   sankrantiSolarMonth?: OdiaSolarMonthInfo;
   isTomorrowMakaraSankranti: boolean;
   isTomorrowMeshaSankranti: boolean;
+  /** The day of the government list where one names the festival, else the rule given here (governmentDates.ts). */
+  isKeptToday?: (id: ListedFestival, byRule: boolean) => boolean;
   lunarMonthId: string;
   isAdhikaMasa: boolean;
   tithiNumber: number; // 1-30
@@ -392,9 +395,14 @@ export function getRecommendedPanjikaForState(stateEn: string): OdiaPanjikaEditi
 const SUNRISE_TRITIYA_STATES = ['Karnataka', 'Andhra Pradesh', 'Telangana'];
 /** States whose 2026 holiday lists have the colours on 3 March, the day after the first Purnima evening. */
 const HOLI_FIRST_EVENING_STATES = ['Maharashtra', 'Goa', 'Rajasthan', 'Madhya Pradesh', 'Andhra Pradesh', 'Karnataka', 'Meghalaya'];
-/** Punjab's lists have the general day (4 March 2026, 23 March 2027); Rajasthan's order for 2027 has it too. */
-const holiModeOf = (stateEn: string, year?: number): 'general' | 'first_evening' =>
-  inStates(stateEn, HOLI_FIRST_EVENING_STATES) && !(stateEn === 'Rajasthan' && year === 2027) ? 'first_evening' : 'general';
+/** The same, where the list of one year goes another way than the state's usual one (all lists of 2027 were read). */
+const HOLI_FIRST_EVENING_BY_YEAR: Record<number, readonly string[]> = {
+  2023: [...HOLI_FIRST_EVENING_STATES, 'Telangana'],
+  2026: [...HOLI_FIRST_EVENING_STATES, 'Telangana'],
+  2027: ['Maharashtra', 'Goa', 'Andhra Pradesh', 'Karnataka', 'Chhattisgarh', 'Uttarakhand', 'Sikkim', 'Puducherry'],
+};
+const holiModeOf = (stateEn: string, year = 0): 'general' | 'first_evening' =>
+  inStates(stateEn, HOLI_FIRST_EVENING_BY_YEAR[year] ?? HOLI_FIRST_EVENING_STATES) ? 'first_evening' : 'general';
 
 function inStates(stateEn: string, allowed: readonly string[]): boolean {
   return allowed.includes(stateEn);
@@ -412,7 +420,16 @@ const BENGALI_MONTH_STATES = ['West Bengal', 'Tripura', 'Andaman and Nicobar Isl
  * Kaveri Sankramana 17 Oct 2026; Poila Boishakh 15 Apr 2025; Magh Bihu 15 Jan 2026; Kati Bihu 18 Oct 2026;
  * Vishwakarma Puja 17 Sep 2026.
  */
-export function getStateSankrantiRule(stateEn: string, rashiIdx: number): SankrantiObservanceRule {
+export function getStateSankrantiRule(stateEn: string, rashiIdx: number, year?: number): SankrantiObservanceRule {
+  const usual = usualSankrantiRule(stateEn, rashiIdx);
+  // One list prints the festival a day later than the rule of the state (`year`: that of the January).
+  const later = rashiIdx === 9 && year !== undefined && SANKRANTI_ONE_DAY_LATER[year]?.includes(stateEn);
+  return later ? { ...usual, offsetDays: (usual.offsetDays + 1) as 0 | 1 } : usual;
+}
+
+function usualSankrantiRule(stateEn: string, rashiIdx: number): SankrantiObservanceRule {
+  // Makar Sankranti after sunset: the lists of these states print the day of the transit itself.
+  if (rashiIdx === 9 && inStates(stateEn, TRANSIT_DAY_STATES)) return { rule: 'punjab_sangrand', offsetDays: 0 };
   if (inStates(stateEn, SANGRAND_STATES)) return { rule: 'punjab_sangrand', offsetDays: 0 };
   if (inStates(stateEn, BENGALI_MONTH_STATES)) {
     if (stateEn === 'Assam' && rashiIdx === 6) return { rule: 'assam_noon', offsetDays: 0 }; // Kati Bihu
@@ -480,6 +497,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
     tithiNumber,
     isShukla,
     isYesterdayPurvahnaPanchami,
+    isKeptToday = (_id, byRule) => byRule,
     isMahaShivaratriToday,
     isShuklaPratipadaToday,
     isRamaNavamiToday,
@@ -1359,7 +1377,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         descriptionEn: 'Inaugural day of Sharadiya Durga Puja pandal festivities.',
       });
     }
-    if (inStates(stateEn, ['West Bengal', 'Tripura', 'Assam', 'Bihar', 'Jharkhand']) && isShukla && isTithiToday(7)) {
+    if (inStates(stateEn, ['West Bengal', 'Tripura', 'Assam', 'Bihar', 'Jharkhand']) && isKeptToday('maha_saptami', isShukla && isTithiToday(7))) {
       festivals.push({
         id: 'maha_saptami',
         nameOr: 'ମହାସପ୍ତମୀ (ନବପତ୍ରିକା ସ୍ନାନ)',
@@ -1372,7 +1390,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         isGovernmentHoliday: inStates(stateEn, ['West Bengal', 'Tripura', 'Assam']),
       });
     }
-    if (isShukla && isTithiToday(8)) {
+    if (isKeptToday('durga_ashtami', isShukla && isTithiToday(8))) {
       const isTelanganaSaddula = stateEn === 'Telangana';
       festivals.push({
         id: 'durga_ashtami',
@@ -1406,7 +1424,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
       !isUdayaNavamiState && ctx.isMahaNavamiAparahnaToday !== undefined
         ? ctx.isMahaNavamiAparahnaToday
         : isShukla && isTithiToday(9);
-    if (isMahaNavamiDay) {
+    if (isKeptToday('maha_navami', isMahaNavamiDay)) {
       const isSouthNavami = inStates(stateEn, ['Tamil Nadu', 'Kerala', 'Karnataka', 'Andhra Pradesh', 'Telangana', 'Puducherry']);
       festivals.push({
         id: 'maha_navami',
@@ -1429,11 +1447,14 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
     //    Dashami (2024-10-13, 2025-10-02, 2026-10-21) — one combined entry when both fall on the same day.
     const isUdayaDashamiState = inStates(stateEn, ['West Bengal', 'Tripura', 'Assam', 'Kerala']);
     const isUdayaDashamiToday = isShukla && isTithiToday(10);
-    const isVijayaDashamiDay = isUdayaDashamiState || ctx.isVijayaDashamiAparahnaToday === undefined
-      ? isUdayaDashamiToday
-      : stateEn === 'Karnataka'
-        ? Boolean(ctx.isVijayaDashamiMysuruToday)
-        : ctx.isVijayaDashamiAparahnaToday;
+    const isVijayaDashamiDay = isKeptToday(
+      'vijaya_dashami',
+      isUdayaDashamiState || ctx.isVijayaDashamiAparahnaToday === undefined
+        ? isUdayaDashamiToday
+        : stateEn === 'Karnataka'
+          ? Boolean(ctx.isVijayaDashamiMysuruToday)
+          : ctx.isVijayaDashamiAparahnaToday
+    );
     const isKulluDussehraStart = stateEn === 'Himachal Pradesh' && isUdayaDashamiToday;
     if (isKulluDussehraStart && !isVijayaDashamiDay) {
       festivals.push({

@@ -38,6 +38,7 @@ import {
   inferStateFromLocation,
 } from './indianStateFestivals';
 import { applyStateHolidayMarks, bankSaturdaysKept } from './stateHolidays';
+import { addOtherDayLines, dayInWords, governmentDay, MIDNIGHT_JANMASHTAMI_STATES, type ListedFestival } from './governmentDates';
 import {
   calculateRegionalCalendarInfo,
   calculateTamilNallaNeram,
@@ -1118,8 +1119,17 @@ export function calculateOdiaCalendarDay(
   // Detect Sankranti from the exact transit instant and this state's day rule (Drik sunset rule for
   // Odisha and most states; Sangrand, Vishu, Bengali-month rules elsewhere — see getStateSankrantiRule).
   const sankrantiWindow = getObservedSankrantiWindow(civilParts, latitude, longitude, (rashiIdx) =>
-    getStateSankrantiRule(effectiveState, rashiIdx)
+    getStateSankrantiRule(effectiveState, rashiIdx, civilParts.month === 0 ? civilParts.year : undefined)
   );
+  const monthDay = (offset = 0): string => {
+    const c = addCivilDays(civilParts, offset);
+    return `${String(c.month + 1).padStart(2, '0')}-${String(c.day).padStart(2, '0')}`;
+  };
+  /** The day of the government list where there is one, else the app's own rule (governmentDates.ts). */
+  const isKeptToday = (id: ListedFestival, byRule: boolean): boolean => {
+    const listed = governmentDay(effectiveState, id, civilParts.year);
+    return listed ? listed === monthDay() : byRule;
+  };
   const sankrantiRashiIdx = sankrantiWindow.today;
   const isSankranti = sankrantiRashiIdx !== null;
 
@@ -1471,23 +1481,40 @@ export function calculateOdiaCalendarDay(
 
   // Sri Rama Navami: Chaitra Shukla Navami in the Madhyahna, the day with more of it (17 April 2024: on the 16th
   // Navami began a quarter of an hour before the Madhyahna ended).
-  const isRamaNavamiToday =
-    lunarMonthId === 'chaitra' && !isAdhikaMasa && isWindowTithiToday(9, madhyahnaStartMinute, madhyahnaEndMinute, 'more');
+  const isRamaNavamiToday = isKeptToday(
+    'rama_navami',
+    lunarMonthId === 'chaitra' && !isAdhikaMasa && isWindowTithiToday(9, madhyahnaStartMinute, madhyahnaEndMinute, 'more')
+  );
 
-  // Shri Krishna Janmashtami: Nishitha-Vyapini Krishna Ashtami (23) with Udaya fallback (MH/GJ/KL 2026-09-04)
-  const isJanmashtamiToday = (() => {
-    if (lunarMonthId !== 'bhadraba' || isAdhikaMasa) return false;
-    const prevNi = getTithiInfoAt(onDay(-1, nishithaMinute));
-    const wasPrevNi23 = !prevNi.isShukla && prevNi.tithiNumber === 23;
-    const isTodayNi23 = !tithiNishitha.isShukla && tithiNishitha.tithiNumber === 23;
-    if (isTodayNi23 && !wasPrevNi23) return true;
-    if (!isShukla && tithiNumber === 23 && !wasPrevNi23) {
-      const nextNi = getTithiInfoAt(onDay(1, nishithaMinute));
-      const isNextNi23 = !nextNi.isShukla && nextNi.tithiNumber === 23;
-      return !isNextNi23 && getNextSunriseTithiNumber() !== 23;
-    }
-    return false;
+  // Shri Krishna Janmashtami, two traditions (which state keeps which: governmentDates.ts).
+  // Midnight Ashtami (23): the later of two such nights (30 Aug 2021), with the sunrise day where no midnight has it
+  // (Mumbai, Ahmedabad 4 Sep 2026). Sunrise Ashtami, as the Government of India list: one day for all of India, by the
+  // sunrise of New Delhi; the first of two sunrises, and the midnight day where no sunrise has it.
+  const janmashtami = (() => {
+    const none = { midnight: false, sunrise: false, other: null as string | null };
+    if (lunarMonthId !== 'bhadraba' || isAdhikaMasa || tithiNumber < 21 || tithiNumber > 25) return none;
+    const night = (o: number) => getTithiInfoAt(onDay(o, nishithaMinute)).tithiNumber === 23;
+    const local = (o: number) => getTithiInfoAt(onDay(o, sunriseMinutes)).tithiNumber === 23;
+    const delhi = (o: number) => {
+      const c = addCivilDays(civilParts, o);
+      const sun = calculateSunTimes(civilDate(c.year, c.month, c.day), 28.6139, 77.209, IST_OFFSET_MINUTES);
+      return getTithiInfoAt(istInstantFromMinutes(c, sun.sunriseMinutes)).tithiNumber === 23;
+    };
+    const midnight = (o: number) =>
+      night(o) ? !night(o + 1) : local(o) && !night(o - 1) && !night(o + 1) && !local(o + 1);
+    const sunrise = (o: number) =>
+      delhi(o) ? !delhi(o - 1) : night(o) && !delhi(o - 1) && !delhi(o + 1) && !night(o + 1);
+    const today = { midnight: midnight(0), sunrise: sunrise(0) };
+    if (today.midnight === today.sunrise) return { ...today, other: null };
+    const theOther = today.midnight ? sunrise : midnight;
+    const at = [-1, 1].find(theOther);
+    return { ...today, other: at === undefined ? null : monthDay(at) };
   })();
+  const keepsMidnightJanmashtami = MIDNIGHT_JANMASHTAMI_STATES.includes(effectiveState);
+  const isJanmashtamiToday = isKeptToday(
+    'janmashtami',
+    keepsMidnightJanmashtami ? janmashtami.midnight : janmashtami.sunrise
+  );
 
   // Ganesh Chaturthi: Bhadraba Shukla Chaturthi in the Madhyahna, the day with more of it (19 Sep 2023, Odisha list;
   // 27 Aug 2025 in Mumbai, where the first day had one minute of it). The southern lists keep the first of the two
@@ -1621,7 +1648,7 @@ export function calculateOdiaCalendarDay(
 
   // Mahalaya / Sarva Pitru Amavasya: Amavasya in the afternoon (Aparahna), the hour of Shraddha.
   // Published: 2020-09-17, 2021-10-06, 2022-09-25, 2023-10-14, 2024-10-02, 2025-09-21, 2026-10-10, 2027-09-29.
-  const isMahalayaToday = (() => {
+  const isMahalayaToday = isKeptToday('mahalaya', (() => {
     if (lunarMonthId !== 'aswina' || isAdhikaMasa || isShukla || tithiNumber < 29) return false;
     const has30 = (o: number) => {
       const c = addCivilDays(civilParts, o);
@@ -1631,7 +1658,7 @@ export function calculateOdiaCalendarDay(
     };
     if (has30(0)) return !has30(-1);
     return tithiNumber === 30 && !has30(-1) && !has30(1);
-  })();
+  })());
 
   // Aswina Purnima is a festival of the night. Sharad Purnima / Kojagara: Purnima at midnight
   // (2024-10-16, 2025-10-06, 2026-10-25, 2027-10-14). Lakshmi Puja of Bengal and Kumar Purnima of Odisha:
@@ -1717,13 +1744,13 @@ export function calculateOdiaCalendarDay(
   })();
 
   // Cheti Chand: the evening of Chaitra Shukla Dwitiya, else the sunrise day (2023-03-23, 2025-03-30, 2026-03-20).
-  const isChetiChandToday = (() => {
+  const isChetiChandToday = isKeptToday('cheti_chand', (() => {
     if (lunarMonthId !== 'chaitra' || isAdhikaMasa || tithiNumber > 3) return false;
     const evening = (o: number) =>
       getTithiInfoAt(onDay(o, pradoshaMinute)).tithiNumber === 2;
     if (evening(0)) return !evening(-1);
     return tithiNumber === 2 && !evening(-1) && !evening(1);
-  })();
+  })());
 
   // Holika Dahan: the first evening (Pradosh) with Phalguna Purnima. When Purnima begins late in the day
   // and is still there in the last fifth of the next day, the next evening is taken (the first night is
@@ -1779,6 +1806,7 @@ export function calculateOdiaCalendarDay(
       sankrantiSolarMonth: sankrantiRashiIdx !== null ? ODIA_SOLAR_MONTHS[sankrantiRashiIdx] : undefined,
       isTomorrowMakaraSankranti,
       isTomorrowMeshaSankranti,
+      isKeptToday,
       lunarMonthId,
       isAdhikaMasa,
       tithiNumber,
@@ -2340,7 +2368,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: false
       });
     }
-    if (isShukla && isTithiObservanceToday(7)) {
+    if (isKeptToday('maha_saptami', isShukla && isTithiObservanceToday(7))) {
       festivals.push({
         id: 'maha_saptami',
         nameOr: 'ମହାସପ୍ତମୀ (ନବପତ୍ରିକା ପ୍ରବେଶ ଓ ଚକ୍ଷୁଦାନ)',
@@ -2353,7 +2381,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (isShukla && isTithiObservanceToday(8)) {
+    if (isKeptToday('durga_ashtami', isShukla && isTithiObservanceToday(8))) {
       festivals.push({
         id: 'durga_ashtami',
         nameOr: 'ମହାଷ୍ଟମୀ ଦୁର୍ଗାପୂଜା (ସନ୍ଧି ପୂଜା)',
@@ -2366,7 +2394,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (isShukla && isTithiObservanceToday(9)) {
+    if (isKeptToday('maha_navami', isShukla && isTithiObservanceToday(9))) {
       festivals.push({
         id: 'maha_navami',
         nameOr: 'ମହାନବମୀ (ଅପରାଜିତା ପୂଜା ଓ ବଳିଦାନ ବିଧି)',
@@ -2379,7 +2407,7 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (isShukla && isTithiObservanceToday(10)) {
+    if (isKeptToday('vijaya_dashami', isShukla && isTithiObservanceToday(10))) {
       festivals.push({
         id: 'vijaya_dashami',
         nameOr: 'ବିଜୟା ଦଶମୀ / ଦସହରା (ରାବଣ ପୋଡ଼ି)',
@@ -2919,10 +2947,42 @@ export function calculateOdiaCalendarDay(
   }
   } // end Odisha festival branch
 
+  // The other day of a festival with two rules, for the years without government lists.
+  const otherSankrantiLine = () => {
+    if (sankrantiRashiIdx !== 9 || !sankrantiWindow.todayInstant) return null;
+    const transit = getIstCivilDateParts(sankrantiWindow.todayInstant);
+    const evening = calculateSunTimes(civilDate(transit.year, transit.month, transit.day), latitude, longitude, IST_OFFSET_MINUTES);
+    if (sankrantiWindow.todayInstant.getTime() <= istInstantFromMinutes(transit, evening.sunsetMinutes).getTime()) return null;
+    const onTransitDay = transit.day === civilParts.day;
+    const d = dayInWords(monthDay(onTransitDay ? 1 : -1));
+    return onTransitDay
+      ? {
+          or: `ସୂର୍ଯ୍ୟାସ୍ତ ପରେ ସଂକ୍ରମଣ ହେଲେ ପରଦିନ ପାଳିବା ନିୟମରେ: ${d.or}।`,
+          hi: `सूर्यास्त के बाद संक्रमण पर अगले दिन मनाने के नियम से: ${d.hi}।`,
+          en: `By the rule of the next day after a transit past sunset: ${d.en}.`,
+        }
+      : { or: `ସଂକ୍ରମଣ ଦିନର ନିୟମରେ: ${d.or}।`, hi: `संक्रमण के दिन के नियम से: ${d.hi}।`, en: `By the rule of the transit day: ${d.en}.` };
+  };
+  const otherJanmashtamiLine = () => {
+    if (!janmashtami.other) return null;
+    const d = dayInWords(janmashtami.other);
+    return janmashtami.midnight
+      ? { or: `ସୂର୍ଯ୍ୟୋଦୟ ଅଷ୍ଟମୀ (ବୈଷ୍ଣବ): ${d.or}।`, hi: `सूर्योदय की अष्टमी (वैष्णव): ${d.hi}।`, en: `By the Ashtami of sunrise (Vaishnava): ${d.en}.` }
+      : { or: `ମଧ୍ୟରାତ୍ରି ଅଷ୍ଟମୀ (ସ୍ମାର୍ତ୍ତ): ${d.or}।`, hi: `आधी रात की अष्टमी (स्मार्त): ${d.hi}।`, en: `By the Ashtami of midnight (Smarta): ${d.en}.` };
+  };
+
   // Official RBI All-India Bank Holiday Rule (Sundays, 2nd & 4th Saturdays, & Gazetted Holidays)
   const satOrdinal = weekday === 6 ? Math.ceil(localDay / 7) : 0;
   const isSecondOrFourthSaturday = bankSaturdaysKept(civilParts.year, civilParts.month) && (satOrdinal === 2 || satOrdinal === 4);
   if (isOdishaState) applyStateHolidayMarks('Odisha', festivals, civilParts.year);
+  addOtherDayLines(
+    effectiveState,
+    festivals,
+    civilParts.year,
+    monthDay(),
+    { makara_sankranti: otherSankrantiLine(), thai_pongal: otherSankrantiLine(), janmashtami: otherJanmashtamiLine() },
+    getStateTrilingualName
+  );
   const hasGovtHoliday = festivals.some(f => f.isGovernmentHoliday);
   const isBankHoliday = weekday === 0 || isSecondOrFourthSaturday || hasGovtHoliday || isApr1BankClosing;
   const bankHolidayReason: DynamicOdiaDayInfo['bankHolidayReason'] = isApr1BankClosing

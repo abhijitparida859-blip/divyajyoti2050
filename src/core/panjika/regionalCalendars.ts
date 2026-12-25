@@ -420,7 +420,7 @@ export function computeMonthStartForSankranti(
  */
 export interface SankrantiObservanceRule {
   rule: RegionalSankrantiRule;
-  offsetDays: 0 | -1;
+  offsetDays: 0 | -1 | 1;
 }
 
 export interface ObservedSankrantiWindow {

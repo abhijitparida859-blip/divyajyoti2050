@@ -274,10 +274,10 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     expectDates('Karnataka', 'datta_jayanti', ['2026-12-23']);
 
     // 6. Andhra Pradesh (Vijayawada)
-    expectDates('Andhra Pradesh', 'bhogi', ['2026-01-13']);
-    expectDates('Andhra Pradesh', 'makara_sankranti', ['2026-01-14'], { govt: true });
-    expectDates('Andhra Pradesh', 'kanuma', ['2026-01-15'], { govt: true });
-    expectDates('Andhra Pradesh', 'mukkanuma', ['2026-01-16']);
+    expectDates('Andhra Pradesh', 'bhogi', ['2026-01-14']);
+    expectDates('Andhra Pradesh', 'makara_sankranti', ['2026-01-15'], { govt: true });
+    expectDates('Andhra Pradesh', 'kanuma', ['2026-01-16'], { govt: true });
+    expectDates('Andhra Pradesh', 'mukkanuma', ['2026-01-17']);
     expectDates('Andhra Pradesh', 'ugadi', ['2026-03-19'], { govt: true });
     expectDates('Andhra Pradesh', 'babu_jagjivan_ram_jayanti', ['2026-04-05'], { govt: true });
     expectDates('Andhra Pradesh', 'ashadhi_ekadashi', ['2026-07-25'], { enContains: 'Tholi Ekadashi' });
@@ -288,15 +288,15 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     expectDates('Andhra Pradesh', 'vaikunta_ekadashi', ['2026-12-20']);
 
     // 7. Telangana (Hyderabad)
-    expectDates('Telangana', 'bhogi', ['2026-01-13']);
-    expectDates('Telangana', 'makara_sankranti', ['2026-01-14'], { govt: true });
-    expectDates('Telangana', 'mukkanuma', ['2026-01-16']);
+    expectDates('Telangana', 'bhogi', ['2026-01-14']);
+    expectDates('Telangana', 'makara_sankranti', ['2026-01-15'], { govt: true });
+    expectDates('Telangana', 'mukkanuma', ['2026-01-17']);
     expectDates('Telangana', 'ugadi', ['2026-03-19'], { govt: true });
     expectDates('Telangana', 'babu_jagjivan_ram_jayanti', ['2026-04-05'], { govt: true });
     expectDates('Telangana', 'telangana_day', ['2026-06-02'], { govt: true });
     expectDates('Telangana', 'bonalu', ['2026-08-10'], { govt: true });
     expectDates('Telangana', 'mahalaya', ['2026-10-10'], { govt: false, enContains: 'Bathukamma' });
-    expectDates('Telangana', 'durga_ashtami', ['2026-10-19'], { govt: true, enContains: 'Saddula Bathukamma' });
+    expectDates('Telangana', 'durga_ashtami', ['2026-10-18'], { govt: true, enContains: 'Saddula Bathukamma' });
     expectDates('Telangana', 'nagula_chavithi', ['2026-11-13']);
     expectDates('Telangana', 'subrahmanya_shashthi', ['2026-12-15']);
     expectDates('Telangana', 'vaikunta_ekadashi', ['2026-12-20']);
@@ -304,10 +304,11 @@ describe('Phase 5: West & South India (11 States/UTs) Authentic Festivals, Vrata
     // 8 & 9. Tamil Nadu & Puducherry
     for (const tnPy of ['Tamil Nadu', 'Puducherry']) {
       expectDates(tnPy, 'arudra_darshan', ['2026-01-03', '2026-12-24']);
-      expectDates(tnPy, 'bhogi_pongal', ['2026-01-13']);
-      expectDates(tnPy, 'thai_pongal', ['2026-01-14'], { govt: true });
-      expectDates(tnPy, 'mattu_pongal', ['2026-01-15'], { govt: true });
-      expectDates(tnPy, 'kaanum_pongal', ['2026-01-16'], { govt: true });
+      const later = tnPy === 'Tamil Nadu' ? 1 : 0; // its list of 2026 has Pongal on 15 January
+      expectDates(tnPy, 'bhogi_pongal', [`2026-01-${13 + later}`]);
+      expectDates(tnPy, 'thai_pongal', [`2026-01-${14 + later}`], { govt: true });
+      expectDates(tnPy, 'mattu_pongal', [`2026-01-${15 + later}`], { govt: true });
+      expectDates(tnPy, 'kaanum_pongal', [`2026-01-${16 + later}`], { govt: true });
       expectDates(tnPy, 'thai_poosam', ['2026-02-01']);
       expectDates(tnPy, 'masi_magam', ['2026-03-02']);
       expectDates(tnPy, 'panguni_uthiram', ['2026-04-01']);
