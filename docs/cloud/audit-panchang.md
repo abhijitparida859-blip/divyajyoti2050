@@ -117,13 +117,12 @@ Bina chhape source ki parampara: Dishashool ke upay ("dahi khakar jaayein"), tit
   Amavasya ke baad); pahad ke peeche aadha chhupa grah ka naam ab nahi likha jaata; Odia ke 3 shabd (ଛାଡ଼ନ୍ତୁ, ପଡ଼ୁଥିବା, ବଡ଼ବଡ଼ୁଆ).
 - 25 Dec raat test app phir: Hindi aur English; baaki 5 rang (Tulsi, Neelkanth, Ganga, Sandal, Basanti); compass (computer par saaf likha aata hai ki
   compass phone mein khulega); kitaab ka PDF save (15 panne, file bani); 24 Aug 2027 ka Janmashtami note teeno bhasha mein; Nandotsava 25 Aug.
-  Do cheezein mili, theek ki: Hindi note mein ank "25" ki jagah "२५"; keyboard ka Esc compass ke saath neeche wali patti bhi band karta tha.
+  Do cheezein mili, theek ki: Hindi note mein ank "25" ki jagah "२५"; keyboard ka Esc compass ke saath neeche wali patti bhi band karta tha. Dono naye version par dekhe.
 
 ## Nahi dekha
 - 360 aur 414 px ki asli chaudai (mera browser 500 se chhota nahi hota), asli phone, tablet.
 - 3D: Chand, Navagraha aur mandir ghoomte hue; panna palatne ki aawaz.
 - Compass ghoomta hua (phone chahiye); PDF ke andar ke panne khol kar; PDF WhatsApp par bhejna.
-- Aakhri do sudhaar (Hindi ank, Esc) screen par nahi, sirf test se.
 
 ## Tools ki jagah
 Upar ki patti (Muhurat, Rashifal, Grah, Tyohar, Sab) aur teen group user ke kaam ke kram mein hain, isliye kuch nahi hilaya. Ek idea neeche hai.
