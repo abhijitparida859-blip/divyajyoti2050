@@ -26,7 +26,7 @@ export type BreathCue = 'inhale' | 'exhale' | 'hold' | 'done';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function seeded(text: string): Rnd {
+export function seeded(text: string): Rnd {
   let s = 7;
   for (let i = 0; i < text.length; i++) s = (Math.imul(s, 31) + text.charCodeAt(i)) >>> 0;
   return () => {
@@ -539,7 +539,7 @@ export function renderAmbient(id: AmbientId): KitSound {
   }
 }
 
-// ── Palm scan, book page ────────────────────────────────────────────────────
+// ── Palm scan ─────────────────────────────────────────────────────────────
 
 /** While the palm is read: small glass notes climbing over a soft breath of air. */
 export function renderScan(seconds: number): KitSound {
@@ -578,28 +578,4 @@ export function renderReady(): KitSound {
   const rnd = seeded('ready');
   [523.25, 783.99, 1046.5].forEach((hz, i) => strike(d, TING, i * 0.13, hz, 0.7 + 0.1 * i, rnd, 0.003, 0, 0.5));
   return oneShot(d, -20, 1.8);
-}
-
-export const PAGE_VARIANTS = 3;
-/** A paper page: the edge is lifted, the sheet slides over, it lands. */
-export function renderPageTurn(variant = 0): KitSound {
-  const rnd = seeded(`page${variant % PAGE_VARIANTS}`);
-  const len = 0.4 + 0.05 * rnd();
-  const d = desk(len + 0.12);
-  const n = Math.round(len * SR);
-  const o = outFor(d, 1, 0.1, 0.12);
-  const low = new Biquad('bandpass', 1300, 0.6);
-  const high = new Biquad('bandpass', 4200, 0.7);
-  let crackle = 0;
-  for (let i = 0; i < n; i++) {
-    const x = i / n;
-    if (rnd() < 0.006) crackle = 0.6 + rnd();
-    crackle *= 0.985;
-    const lift = Math.exp(-Math.pow((x - 0.12) / 0.09, 2));
-    const slide = 0.8 * Math.exp(-Math.pow((x - 0.55) / 0.2, 2));
-    const w = rnd() * 2 - 1;
-    put(o, i, (lift + slide) * (0.5 + crackle) * ((1 - x * 0.5) * low.run(w) + (0.35 + 0.8 * x) * high.run(w)));
-  }
-  noiseHit(o, Math.round(0.86 * len * SR), new Biquad('lowpass', 900, 0.7), 0.9, 0.012, 0.09, rnd, 0.002);
-  return oneShot(d, -30, 0.6, 0.05);
 }

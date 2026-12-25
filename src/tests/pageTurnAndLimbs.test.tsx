@@ -71,9 +71,9 @@ describe('Page turn: paper curl maths and setting', () => {
   });
 
   it('speed and style are kept, clamped and scale every turn', () => {
-    expect(readPageTurn()).toEqual({ style: 'curl', speed: 1 });
+    expect(readPageTurn()).toEqual({ style: 'curl', speed: 1, edgeTap: true });
     savePageTurn({ style: 'swing', speed: 9 });
-    expect(readPageTurn()).toEqual({ style: 'swing', speed: PAGE_TURN_SPEED_MAX });
+    expect(readPageTurn()).toEqual({ style: 'swing', speed: PAGE_TURN_SPEED_MAX, edgeTap: true });
     savePageTurn({ speed: 0.1 });
     expect(readPageTurn().speed).toBe(PAGE_TURN_SPEED_MIN);
     expect(clampTurnSpeed(Number.NaN)).toBe(1);
@@ -84,8 +84,12 @@ describe('Page turn: paper curl maths and setting', () => {
   it('Settings has the page-turn choice and speed slider in 3 languages, and every turner reads it', () => {
     const read = (f: string) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
     const settings = read('src/components/settings/SettingsSheet.tsx');
-    for (const id of ['settings-page-turn-${st}', "(['curl', 'swing'] as const)", 'settings-page-turn-speed']) expect(settings).toContain(id);
-    for (const word of ['पन्ना पलटना', 'ପୃଷ୍ଠା ଓଲଟା', 'Page turn', 'कागज़ मुड़े', 'କାଗଜ ମୋଡ଼', 'Paper curl']) expect(settings).toContain(word);
+    expect(settings).toContain('<TurnChoices />');
+    expect(settings).toContain('<LensChoices />');
+    // The same choices stand in Settings and in every book.
+    const choices = read('src/components/book/BookSettings.tsx');
+    for (const id of ['settings-page-turn-${st}', 'PAGE_TURN_STYLES.map', 'settings-page-turn-speed']) expect(choices).toContain(id);
+    for (const word of ['पन्ना पलटना', 'ପୃଷ୍ଠା ଓଲଟା', 'Page turn', 'कागज़ मुड़े', 'କାଗଜ ମୋଡ଼', 'Paper curl']) expect(choices).toContain(word);
     for (const f of ['src/components/calendar/CalendarPageTurner.tsx', 'src/components/book/useBookTurn.ts']) {
       const src = read(f);
       expect(src).toContain('usePageTurn()');
