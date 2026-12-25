@@ -47,7 +47,7 @@ import { ODIA_TRADITION } from '../../core/panjika/odiaTradition';
 import { THEMES, THREE_D_QUALITIES, useAppearance } from '../../core/ui/appearance';
 import { requestAppTour } from '../../core/ui/appTour';
 import { saveLensSetting, useLensOn } from '../../core/ui/zoomLens';
-import { PAGE_TURN_SPEED_MAX, PAGE_TURN_SPEED_MIN, savePageTurn, usePageTurn } from '../../core/ui/pageTurn';
+import { LensChoices, TurnChoices } from '../book/BookSettings';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
 import { FamilyDatesSwitch, MorningNoteSwitch, useReminderSettings } from '../daily/ReminderSwitches';
 import { ReminderPermissionCard } from '../daily/ReminderPermissionCard';
@@ -153,7 +153,6 @@ function backupLine(language: Language, pick: (t: Tri) => string): { ok: boolean
 export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) => {
   const { language, setLanguage } = useI18n();
   const commerce = useCommerce();
-  const pageTurn = usePageTurn();
   const [appearance, setAppearance] = useAppearance();
   const lensOn = useLensOn();
   const [reminders] = useReminderSettings();
@@ -340,46 +339,15 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           </span>
         </button>
 
-        {/* Page turn (calendar months and every book) */}
-        <Section id="pageTurn" focus={focus} icon={<BookOpen className="h-5 w-5" />} title={pick({ or: 'ପୃଷ୍ଠା ଓଲଟା', hi: 'पन्ना पलटना', en: 'Page turn' })}>
-          <div className="grid grid-cols-2 gap-2">
-            {(['curl', 'swing'] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                data-testid={`settings-page-turn-${st}`}
-                aria-pressed={pageTurn.style === st}
-                onClick={() => savePageTurn({ style: st })}
-                className={chip(pageTurn.style === st)}
-              >
-                {st === 'curl'
-                  ? pick({ or: 'କାଗଜ ମୋଡ଼', hi: 'कागज़ मुड़े', en: 'Paper curl' })
-                  : pick({ or: 'ପୂରା ପୃଷ୍ଠା ଘୂରେ', hi: 'पूरा पन्ना घूमे', en: 'Whole page swings' })}
-              </button>
-            ))}
+        {lensOn && (
+          <div className="space-y-3 rounded-2xl border border-dj-line bg-dj-surface p-4">
+            <LensChoices />
           </div>
-          <label className="block">
-            <span className="flex items-center justify-between text-sm text-dj-muted">
-              <span>{pick({ or: 'ଗତି', hi: 'गति', en: 'Speed' })}</span>
-              <span className="font-semibold text-dj-text">
-                {pageTurn.speed < 0.85
-                  ? pick({ or: 'ଧୀରେ', hi: 'धीरे', en: 'Slow' })
-                  : pageTurn.speed > 1.25
-                  ? pick({ or: 'ଶୀଘ୍ର', hi: 'तेज़', en: 'Fast' })
-                  : pick({ or: 'ସାଧାରଣ', hi: 'सामान्य', en: 'Normal' })}
-              </span>
-            </span>
-            <input
-              type="range"
-              data-testid="settings-page-turn-speed"
-              min={PAGE_TURN_SPEED_MIN}
-              max={PAGE_TURN_SPEED_MAX}
-              step={0.25}
-              value={pageTurn.speed}
-              onChange={(e) => savePageTurn({ speed: Number(e.target.value) })}
-              className="mt-1 h-11 w-full cursor-pointer accent-[rgb(var(--dj-accent))]"
-            />
-          </label>
+        )}
+
+        {/* Page turn and its sound (calendar months and every book) */}
+        <Section id="pageTurn" focus={focus} icon={<BookOpen className="h-5 w-5" />} title={pick({ or: 'ବହି: ପୃଷ୍ଠା ଓଲଟା ଓ ଶବ୍ଦ', hi: 'किताब: पन्ना पलटना और आवाज़', en: 'Books: page turn and sound' })}>
+          <TurnChoices />
         </Section>
 
         <Section id="threeD" focus={focus} icon={<Box className="h-5 w-5" />} title={pick({ or: '3D ଗୁଣବତ୍ତା', hi: '3D क्वालिटी', en: '3D quality' })}>

@@ -836,7 +836,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
         </>
       }
     >
-      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
         {/* Preview */}
         <section data-testid="print-preview-card" className={cardClass}>
           <Stepper

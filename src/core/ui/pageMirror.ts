@@ -46,6 +46,8 @@ export function startPageMirror(stage: HTMLElement): PageMirror {
       twin.setAttribute('tabindex', '-1');
     } else if (el instanceof HTMLImageElement) twin.removeAttribute('loading');
     else if (el instanceof HTMLVideoElement || el instanceof HTMLAudioElement) twin.removeAttribute('src');
+    // Under an open book the page itself is not drawn (index.css): nothing of it is needed in the glass.
+    if (el.tagName === 'MAIN' && document.documentElement.dataset.djBookOpen) return twin;
     if (el.scrollTop || el.scrollLeft) scrolled.push(el);
     if (el instanceof HTMLElement && el.childElementCount > 0 && isFar(el)) {
       far.add(el);

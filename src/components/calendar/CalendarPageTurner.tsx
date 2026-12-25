@@ -3,9 +3,10 @@
 // the arrows or jump() turn the page too. Vertical moves still scroll the screen, and a drag
 // never taps the date under the finger.
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
-import { flipDurationMs, flipEase, flipPose, shouldCompleteDrag, type BookFlip, type FlipDir } from '../panjika/bookFlip';
-import { playPageTurnSound } from '../../core/audio/pageTurnSound';
-import { applyCurl, curlEase, turnMs, usePageTurn } from '../../core/ui/pageTurn';
+import { flipDurationMs, flipEase, flipPose, shouldCompleteDrag, slideAt, type BookFlip, type FlipDir } from '../panjika/bookFlip';
+import { playPageTurnSound, warmPageSound } from '../../core/audio/pageTurnSound';
+import { applyCurl, curlEase, curlHold, restMs, styleMs, turnMs, usePageTurn, type CurlGrip } from '../../core/ui/pageTurn';
+import { isBookMotionCalm } from '../book/BookOpening';
 
 export interface CalendarPageTurnerHandle {
   next: () => void;
@@ -29,6 +30,9 @@ interface Drag {
   state: 'pending' | 'drag' | 'off';
   dir: FlipDir;
   width: number;
+  height: number;
+  left: number;
+  top: number;
   lastX: number;
   lastT: number;
   v: number;
@@ -37,6 +41,8 @@ interface Drag {
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 const reducedMotion = () =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** How far the eye is from the page, px. */
+const PERSPECTIVE = 1400;
 const SHADOW = 'linear-gradient(to right, rgb(0 0 0 / 0.38), rgb(0 0 0 / 0.14) 10%, rgb(0 0 0 / 0) 32%)';
 const FACE: React.CSSProperties = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
 
@@ -63,6 +69,13 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
   const curl = turnPref.style === 'curl';
   const curlRef = useRef(curl);
   curlRef.current = curl;
+  const slide = turnPref.style === 'slide';
+  const styleRef = useRef(turnPref.style);
+  styleRef.current = turnPref.style;
+  /** How long a month turned by an arrow moves. */
+  const autoMs = (quick?: boolean) => turnMs(styleMs(flipDurationMs(false, quick), styleRef.current));
+  /** Where the finger holds the page; the hold fades out once it has let go. */
+  const gripRef = useRef<{ grip: CurlGrip; from: number | null; to: number } | null>(null);
   const sizeRef = useRef({ w: 320, h: 480 });
   const flapRef = useRef<HTMLDivElement | null>(null);
   const flapShadeRef = useRef<HTMLDivElement | null>(null);
@@ -75,14 +88,27 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
       // Paper curl: the corner of the page lifts and folds over (maths in core/ui/pageTurn.ts).
       const { w, h } = sizeRef.current;
       const q = f.dir === 'next' ? v : 1 - v;
-      applyCurl({ keep: leafRef.current, flap: flapRef.current, flapShade: flapShadeRef.current, foldShade: foldShadeRef.current }, q, w, h);
+      const held = gripRef.current;
+      const hold = !held || held.from === null || held.from === held.to ? 1 : Math.min(1, Math.max(0, (held.to - v) / (held.to - held.from)));
+      applyCurl(
+        { keep: leafRef.current, flap: flapRef.current, flapShade: flapShadeRef.current, foldShade: foldShadeRef.current },
+        q,
+        w,
+        h,
+        held ? { ...held.grip, dy: held.grip.dy * hold } : undefined
+      );
       if (castRef.current) {
         castRef.current.style.transform = 'none';
         castRef.current.style.opacity = '0';
       }
       return;
     }
-    const pose = flipPose(v, f.dir, false);
+    if (styleRef.current === 'slide') {
+      leafRef.current.style.transform = `translate3d(${(slideAt(v, f.dir) * 100).toFixed(2)}%, 0, 0)`;
+      if (castRef.current) castRef.current.style.opacity = '0';
+      return;
+    }
+    const pose = flipPose(v, f.dir, false, PERSPECTIVE / sizeRef.current.w);
     leafRef.current.style.transform = `rotateY(${pose.rotateDeg.toFixed(2)}deg)`;
     if (shadeRef.current) shadeRef.current.style.opacity = pose.leafShade.toFixed(3);
     if (castRef.current) {
@@ -132,10 +158,14 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
     const f: BookFlip = { id: ++idRef.current, dir: to > from ? 'next' : 'prev', from, to, mode, quick };
     flipRef.current = f;
     p.current = 0;
+    gripRef.current = null;
     const box = rootRef.current?.getBoundingClientRect();
     if (box && box.width > 0) sizeRef.current = { w: box.width, h: box.height };
     setFlip(f);
-    playPageTurnSound();
+    if (mode === 'auto') playPageTurnSound(autoMs(quick));
+    else playPageTurnSound(undefined, 'lift');
+    // autoMs only reads a ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const settle = useCallback(() => {
@@ -163,7 +193,7 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
     const f = flipRef.current;
     if (!flip || !f || f.id !== flip.id) return;
     paint(p.current);
-    if (f.mode === 'auto') animate(1, turnMs(flipDurationMs(false, f.quick) * (curlRef.current ? 1.15 : 1)), curlRef.current ? curlEase : (t) => flipEase(t, f.dir, false), finish);
+    if (f.mode === 'auto') animate(1, autoMs(f.quick), styleRef.current === 'swing' ? (t) => flipEase(t, f.dir, false) : curlEase, finish);
   }, [flip?.id]);
 
   useEffect(() => () => stop(), [stop]);
@@ -205,7 +235,8 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (drag.current?.state === 'drag') return;
-    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, state: 'pending', dir: 'next', width: 1, lastX: e.clientX, lastT: e.timeStamp, v: 0 };
+    warmPageSound(autoMs());
+    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, state: 'pending', dir: 'next', width: 1, height: 1, left: 0, top: 0, lastX: e.clientX, lastT: e.timeStamp, v: 0 };
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
@@ -230,7 +261,8 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
       }
       d.state = 'drag';
       d.dir = dir;
-      d.width = rootRef.current?.getBoundingClientRect().width || 320;
+      const box = rootRef.current?.getBoundingClientRect();
+      Object.assign(d, { width: box?.width || 320, height: box?.height || 480, left: box?.left ?? 0, top: box?.top ?? 0 });
       d.lastX = e.clientX;
       d.lastT = e.timeStamp;
       try {
@@ -246,6 +278,11 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
     d.lastX = e.clientX;
     d.lastT = e.timeStamp;
     p.current = Math.max(0, Math.min(1, toward(dx) / d.width));
+    if (curlRef.current) {
+      const held = curlHold({ dir: d.dir, w: d.width, h: d.height, x0: d.x0 - d.left, y0: d.y0 - d.top, x: d.x0 + (toward(dx) > 0 ? dx : 0) - d.left, y: e.clientY - d.top });
+      p.current = held.p;
+      gripRef.current = { grip: held.grip, from: null, to: 1 };
+    }
     paint(p.current);
   };
   const endPointer = (e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
@@ -257,19 +294,25 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
     window.setTimeout(() => {
       swallowClick.current = false;
     }, 0);
-    const done = !cancelled && shouldCompleteDrag(p.current, d.v);
+    const done = !cancelled && shouldCompleteDrag((d.dir === 'next' ? d.x0 - e.clientX : e.clientX - d.x0) / d.width, d.v);
     if (reducedMotion()) {
       if (done) turnTo(indexRef.current + (d.dir === 'next' ? 1 : -1));
       return;
     }
-    const rest = done ? 1 - p.current : p.current;
-    animate(done ? 1 : 0, turnMs(Math.max(140, rest * 480)), (t) => 1 - Math.pow(1 - t, 3), done ? finish : settle);
+    const to = done ? 1 : 0;
+    const rest = Math.abs(to - p.current);
+    if (gripRef.current) Object.assign(gripRef.current, { from: p.current, to });
+    const ms = turnMs(restMs(rest * d.width, curlRef.current ? 560 : 480, d.width, done ? d.v : 0));
+    if (rest > 0.03) playPageTurnSound(ms * 0.8, 'fall', done ? 1 : 0.5);
+    animate(to, ms, (t) => 1 - Math.pow(1 - t, 3), done ? finish : settle);
   };
 
   // Next: the page on screen lifts off and the next month lies under it.
   // Previous: the earlier month swings back in over the page on screen.
   const under = flip ? (flip.dir === 'next' ? flip.to : flip.from) : index;
   const leaf = flip ? (flip.dir === 'next' ? flip.from : flip.to) : null;
+  /** Weak phone or calm motion: the curl without its soft shadow and the print showing through. */
+  const light = leaf !== null && isBookMotionCalm();
 
   return (
     <div
@@ -277,7 +320,7 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
       data-testid="calendar-book"
       data-no-drag-scroll=""
       className="relative grid touch-pan-y select-none"
-      style={{ perspective: '1400px' }}
+      style={{ perspective: `${PERSPECTIVE}px`, overflow: slide && flip ? 'hidden' : undefined }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={(e) => endPointer(e, false)}
@@ -306,16 +349,14 @@ export const CalendarPageTurner = forwardRef<CalendarPageTurnerHandle, Props>(({
             <div ref={foldShadeRef} className="absolute inset-0" />
           </div>
           {/* The lifted corner: the back of the paper, mirrored over the fold, with its own shadow. */}
-          <div aria-hidden="true" className="pointer-events-none relative min-w-0 [grid-area:1/1]" style={{ filter: 'drop-shadow(-5px 6px 9px rgb(0 0 0 / 0.38))' }}>
+          <div aria-hidden="true" className="pointer-events-none relative min-w-0 [grid-area:1/1]" style={{ filter: light ? undefined : 'drop-shadow(-5px 6px 9px rgb(0 0 0 / 0.38))' }}>
             <div
               ref={flapRef}
               data-testid="calendar-book-flap"
               className="absolute inset-0 overflow-hidden rounded-r-2xl rounded-l-md bg-dj-surface-2"
               style={{ transformOrigin: '0 0', visibility: 'hidden', willChange: 'transform, clip-path' }}
             >
-              <div className="h-full opacity-[0.13]">
-                {renderPage(leaf, false)}
-              </div>
+              {!light && <div className="h-full opacity-[0.13]">{renderPage(leaf, false)}</div>}
               <div ref={flapShadeRef} className="absolute inset-0" />
             </div>
           </div>

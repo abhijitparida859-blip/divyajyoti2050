@@ -1,24 +1,29 @@
 // ============================================================================
 //  PAGE TURN — how the calendar's month pages and every book (Panchang book, PDF books, FlowBook) turn (Settings → Page turn).
-//  style 'curl'  : the page bends from its lower corner and peels off like paper.
+//  style 'curl'  : the page bends like paper. A button turn lifts its lower corner; under the finger it is
+//                  lifted where it is held (upper corner, lower corner or the edge) and follows the finger.
 //  style 'swing' : the page swings round the spine as one flat sheet (two-page spreads always swing).
+//  style 'slide' : the page slides away sideways, nothing else moves: the lightest, for older phones.
+//  edgeTap       : a tap on the left or right edge of a full-screen book turns the page.
 //  speed         : 0.5 (slow) … 2 (quick); 1 is the normal speed. Every page turn in the app
 //                  (calendar, Panchang book, PDF books) takes its time from turnMs().
 //  The curl geometry below is plain maths (no DOM), so it can be tested.
 // ============================================================================
 import { useEffect, useState } from 'react';
 
-export type PageTurnStyle = 'curl' | 'swing';
+export const PAGE_TURN_STYLES = ['curl', 'swing', 'slide'] as const;
+export type PageTurnStyle = (typeof PAGE_TURN_STYLES)[number];
 export interface PageTurnSetting {
   style: PageTurnStyle;
   speed: number;
+  edgeTap: boolean;
 }
 
 const KEY = 'divyajyoti_page_turn_v1';
 const CHANGED = 'dj:page-turn-changed';
 export const PAGE_TURN_SPEED_MIN = 0.5;
 export const PAGE_TURN_SPEED_MAX = 2;
-export const DEFAULT_PAGE_TURN: PageTurnSetting = { style: 'curl', speed: 1 };
+export const DEFAULT_PAGE_TURN: PageTurnSetting = { style: 'curl', speed: 1, edgeTap: true };
 
 export const clampTurnSpeed = (v: number): number =>
   Number.isFinite(v) ? Math.min(PAGE_TURN_SPEED_MAX, Math.max(PAGE_TURN_SPEED_MIN, Math.round(v * 4) / 4)) : 1;
@@ -27,8 +32,9 @@ export function readPageTurn(): PageTurnSetting {
   try {
     const v = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(KEY)) || '{}') as Partial<PageTurnSetting>;
     return {
-      style: v.style === 'swing' ? 'swing' : 'curl',
+      style: PAGE_TURN_STYLES.find((x) => x === v.style) ?? DEFAULT_PAGE_TURN.style,
       speed: typeof v.speed === 'number' ? clampTurnSpeed(v.speed) : 1,
+      edgeTap: v.edgeTap !== false,
     };
   } catch {
     return { ...DEFAULT_PAGE_TURN };
@@ -59,10 +65,21 @@ export function usePageTurn(): PageTurnSetting {
 /** A turn's duration at the user's speed (base = the normal duration). */
 export const turnMs = (baseMs: number, speed = readPageTurn().speed): number => Math.round(baseMs / clampTurnSpeed(speed));
 
+/** How long a page moves by itself, for each style (`baseMs` = the plain swing). */
+export const styleMs = (baseMs: number, style: PageTurnStyle): number => baseMs * (style === 'curl' ? 1.15 : style === 'slide' ? 0.7 : 1);
+
+/** Let go by the finger: the rest of the way takes as long as it needs, less after a quick flick. */
+export function restMs(restPx: number, fullMs: number, spanPx: number, speedPxPerMs: number): number {
+  const calm = (Math.max(0, restPx) / Math.max(1, spanPx)) * fullMs;
+  const flick = restPx / Math.max(0.05, Math.abs(speedPxPerMs) * 0.9);
+  return Math.max(140, Math.min(calm, flick < calm ? Math.max(flick, calm * 0.45) : calm));
+}
+
 // ── Curl geometry ──────────────────────────────────────────────────────────────
-// The lower-right corner C of a page (width w, height h) is lifted to the point P. Paper folds
-// along the line halfway between C and P (perpendicular to CP). Everything on C's side of that
-// line is turned over: it is drawn mirrored across the fold, showing the back of the paper.
+// A point C of the page's right edge (width w, height h; the lower corner unless the finger holds
+// another one) is lifted to the point P. Paper folds along the line halfway between C and P
+// (perpendicular to CP). Everything on C's side of that line is turned over: it is drawn mirrored
+// across the fold, showing the back of the paper.
 // Progress q runs 0 (flat) → 1 (the page has gone off the left edge).
 
 export interface Pt {
@@ -88,10 +105,43 @@ export interface CurlPose {
   reach: number;
 }
 
-/** Where the corner is at progress q: it rises a little as it crosses, then lands off the left edge. */
-export function curlCorner(q: number, w: number, h: number): Pt {
+/** The point of the page's free edge that is held, and where the finger has taken it. */
+export interface CurlGrip {
+  /** Height of that point on the page (0 = upper corner, h = lower corner). */
+  y0: number;
+  /** How far the finger has moved it up (−) or down (+), px. */
+  dy: number;
+  /** A bend of its own in the middle of the way, so a corner never folds dead straight (px). */
+  lift: number;
+}
+
+/** A button turn: the lower corner, lifted a little as it crosses. */
+const buttonGrip = (h: number): CurlGrip => ({ y0: h, dy: 0, lift: -0.32 * h });
+
+/** Where the held point is at progress q: from the right edge across the page, gone past the left edge at 1. */
+export function curlCorner(q: number, w: number, h: number, grip: CurlGrip = buttonGrip(h)): Pt {
   const t = Math.min(1, Math.max(0, q));
-  return { x: w - 2.05 * w * t, y: h - 0.32 * h * Math.sin(Math.PI * t) };
+  const x = w - 2.05 * w * t;
+  // Bound at the spine: the point cannot go farther from it than the paper is wide.
+  const reach = Math.sqrt(Math.max(0, w * w - x * x));
+  const up = grip.dy + grip.lift * Math.sin(Math.PI * t);
+  return { x, y: grip.y0 + Math.min(reach, Math.max(-reach, up)) };
+}
+
+/** A finger on a curling page: how far the turn is, and where the page is held. All in px from the page's corner. */
+export function curlHold(o: { dir: 'next' | 'prev'; w: number; h: number; x0: number; y0: number; x: number; y: number }): { p: number; grip: CurlGrip } {
+  const { dir, w, h, x0, y0, x, y } = o;
+  const moved = Math.abs(x - x0);
+  // The page starts from its own edge and soon lies under the finger.
+  const near = Math.min(1, moved / (w * (dir === 'next' ? 0.35 : 0.45)));
+  const k = near * near * (3 - 2 * near);
+  const own = dir === 'next' ? w - moved : -1.05 * w + moved;
+  const at = Math.min(w, Math.max(-1.05 * w, own * (1 - k) + x * k));
+  const q = (w - at) / (2.05 * w);
+  const where = y0 / Math.max(1, h);
+  const grip: CurlGrip =
+    where > 0.62 ? { y0: h, dy: y - y0, lift: -0.2 * h } : where < 0.25 ? { y0: 0, dy: y - y0, lift: 0.2 * h } : { y0: Math.min(h, Math.max(0, y0)), dy: y - y0, lift: 0 };
+  return { p: dir === 'next' ? q : 1 - q, grip };
 }
 
 /** Keeps the part of a convex polygon where (p − a)·n ≤ 0 (side = -1) or ≥ 0 (side = 1). */
@@ -112,9 +162,9 @@ export function clipHalfPlane(poly: readonly Pt[], a: Pt, n: Pt, side: 1 | -1): 
   return out;
 }
 
-export function curlPose(q: number, w: number, h: number): CurlPose {
-  const c: Pt = { x: w, y: h };
-  const p = curlCorner(q, w, h);
+export function curlPose(q: number, w: number, h: number, grip: CurlGrip = buttonGrip(h)): CurlPose {
+  const c: Pt = { x: w, y: grip.y0 };
+  const p = curlCorner(q, w, h, grip);
   const dx = c.x - p.x;
   const dy = c.y - p.y;
   const len = Math.hypot(dx, dy);
@@ -155,8 +205,8 @@ export interface CurlElements {
 }
 
 /** Draws one frame of the paper curl at progress q (0 flat → 1 gone off the left edge). */
-export function applyCurl(els: CurlElements, q: number, w: number, h: number): CurlPose {
-  const pose = curlPose(q, w, h);
+export function applyCurl(els: CurlElements, q: number, w: number, h: number, grip?: CurlGrip): CurlPose {
+  const pose = curlPose(q, w, h, grip);
   if (els.keep) {
     els.keep.style.transform = 'none';
     els.keep.style.clipPath = polygonCss(pose.keep);

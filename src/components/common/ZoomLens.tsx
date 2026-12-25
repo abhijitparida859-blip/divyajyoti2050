@@ -5,18 +5,37 @@
 //  • The button on the rim (1.5× / 2× / 3×) or two fingers change how much it enlarges.
 //  • A tap on the glass presses the thing that is seen there.
 //  • Outside the glass the page works and scrolls as always.
-//  Switched off for good in Settings. Mounted once in App.tsx.
+//  Size, shape (round, or a long glass for a line of text) and off for good: Settings, and the settings of a
+//  book. A book also has a button that opens it (askForLens). Mounted once in App.tsx.
 // ============================================================================
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Power } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { startPageMirror, type PageMirror } from '../../core/ui/pageMirror';
-import { LENS_HOLD_MS, LENS_HOLD_SLOP, clampLensCentre, clampLensZoom, handleAngle, lensRadius, lensTransform, nextLensZoom, readLensSetting, saveLensSetting, throughLens, useLensOn } from '../../core/ui/zoomLens';
+import {
+  LENS_ASKED,
+  LENS_HOLD_MS,
+  LENS_HOLD_SLOP,
+  clampLensCentre,
+  clampLensZoom,
+  handleAngle,
+  lensHalf,
+  lensTransform,
+  nextLensZoom,
+  readLensSetting,
+  saveLensSetting,
+  throughLens,
+  useLensOn,
+  useLensSetting,
+  wideHandleAngle,
+} from '../../core/ui/zoomLens';
 
 /** Places where a held finger already means something else. */
 const NOT_HERE = 'input, textarea, select, [contenteditable="true"], [draggable="true"], [data-no-lens], [data-zoom-lens]';
 const HANDLE = 92;
+/** Handle of the long glass: short, so it covers little of the text below. */
+const HANDLE_WIDE = 52;
 const RIM = 9;
 const HINT_KEY = 'divyajyoti_zoom_lens_hint_v1';
 
@@ -45,6 +64,16 @@ export const ZoomLens: React.FC = () => {
   const holdRef = useRef<{ id: number; dx: number; dy: number } | null>(null);
   const moveRef = useRef<((x: number, y: number) => void) | null>(null);
   const close = useCallback(() => setOpenAt(null), []);
+
+  // The button of a book: open there, or put away when it is open
+  useEffect(() => {
+    const asked = (e: Event) => {
+      const at = (e as CustomEvent<{ x: number; y: number }>).detail;
+      setOpenAt((was) => (was ? null : at));
+    };
+    window.addEventListener(LENS_ASKED, asked);
+    return () => window.removeEventListener(LENS_ASKED, asked);
+  }, []);
 
   useEffect(() => {
     if (!enabled) {
@@ -151,7 +180,11 @@ const Glass: React.FC<{
   const rootRef = useRef<HTMLDivElement | null>(null);
   const zoomerRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [radius, setRadius] = useState(() => lensRadius(window.innerWidth, window.innerHeight));
+  const { size: wanted, shape, zoom: savedZoom } = useLensSetting();
+  const [screen, setScreen] = useState(() => ({ vw: window.innerWidth, vh: window.innerHeight }));
+  const { rx, ry } = lensHalf(screen.vw, screen.vh, wanted, shape);
+  const wide = shape === 'wide';
+  const arm = wide ? HANDLE_WIDE : HANDLE;
   const [zoom, setZoom] = useState(() => readLensSetting().zoom);
   const [hint, setHint] = useState(() => {
     try {
@@ -161,21 +194,29 @@ const Glass: React.FC<{
     }
   });
   const pose = useRef<Pose>({ ...start, zoom, angle: 45 });
+  const pinch = useRef<{ d: number; zoom: number } | null>(null);
+  // A book opened or closed under the glass: the page behind it is drawn (or not) again, so the copy is made afresh
+  const [book, setBook] = useState(() => document.documentElement.dataset.djBookOpen);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setBook(document.documentElement.dataset.djBookOpen));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dj-book-open'] });
+    return () => mo.disconnect();
+  }, []);
 
   const place = useCallback(() => {
     const p = pose.current;
     const vw = document.documentElement.clientWidth;
     const vh = window.innerHeight;
     Object.assign(p, clampLensCentre(p.x, p.y, vw, vh));
-    p.angle = handleAngle({ x: p.x, y: p.y, vw, vh, reach: radius + RIM + HANDLE, before: p.angle });
-    if (rootRef.current) rootRef.current.style.transform = `translate(${p.x - radius}px, ${p.y - radius}px)`;
+    p.angle = wide ? wideHandleAngle({ y: p.y, vh, ry: ry + RIM, arm: arm + 12 }) : handleAngle({ x: p.x, y: p.y, vw, vh, reach: rx + RIM + arm, before: p.angle });
+    if (rootRef.current) rootRef.current.style.transform = `translate(${p.x - rx}px, ${p.y - ry}px)`;
     if (zoomerRef.current) {
-      zoomerRef.current.style.transform = lensTransform(p.x, p.y, radius, p.zoom);
+      zoomerRef.current.style.transform = lensTransform(p.x, p.y, rx, p.zoom, ry);
       zoomerRef.current.style.width = `${vw}px`;
       zoomerRef.current.style.height = `${vh}px`;
     }
     rootRef.current?.style.setProperty('--arm', `${p.angle}deg`);
-  }, [radius]);
+  }, [rx, ry, wide, arm]);
   useLayoutEffect(place, [place]);
 
   // The hold that opened the glass goes on sliding it
@@ -216,8 +257,7 @@ const Glass: React.FC<{
     let frame = 0;
     const paint = () => {
       const p = pose.current;
-      const half = radius / p.zoom;
-      mirror.paint({ left: p.x - half, right: p.x + half, top: p.y - half, bottom: p.y + half });
+      mirror.paint({ left: p.x - rx / p.zoom, right: p.x + rx / p.zoom, top: p.y - ry / p.zoom, bottom: p.y + ry / p.zoom });
       timer = window.setTimeout(next, 110);
     };
     // Asked for between two frames, so it runs after the 3D scene has drawn: its picture is still there
@@ -230,11 +270,11 @@ const Glass: React.FC<{
       window.cancelAnimationFrame(frame);
       mirror.stop();
     };
-  }, [radius]);
+  }, [rx, ry, book]);
 
   useEffect(() => {
     const onResize = () => {
-      setRadius(lensRadius(window.innerWidth, window.innerHeight));
+      setScreen({ vw: window.innerWidth, vh: window.innerHeight });
       place();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -269,10 +309,17 @@ const Glass: React.FC<{
     if (save) saveLensSetting({ zoom: next });
   };
 
+  // Changed in the settings while the glass is open
+  useEffect(() => {
+    if (pinch.current || Math.abs(savedZoom - pose.current.zoom) < 0.01) return;
+    pose.current.zoom = savedZoom;
+    setZoom(savedZoom);
+    place();
+  }, [savedZoom, place]);
+
   // ── Fingers on the glass or the handle ──
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   const tap = useRef<{ x: number; y: number; at: number; glass: boolean } | null>(null);
-  const pinch = useRef<{ d: number; zoom: number } | null>(null);
   const apart = () => {
     const [a, b] = Array.from(fingers.current.values());
     return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
@@ -315,14 +362,14 @@ const Glass: React.FC<{
     under?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, view: window }));
   };
   const drag = { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp, style: { touchAction: 'none' as const } };
-  const size = radius * 2;
+  const box = { width: rx * 2, height: ry * 2 };
 
   return (
     <div className="print:hidden" style={{ position: 'fixed', inset: 0, zIndex: 129000, pointerEvents: 'none' }}>
-      <div ref={rootRef} data-testid="zoom-lens" className="dj-lens" style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }}>
+      <div ref={rootRef} data-testid="zoom-lens" className={`dj-lens ${wide ? 'dj-lens-wide' : ''}`} style={{ position: 'absolute', left: 0, top: 0, ...box }}>
         {/* Handle with the switch, and the zoom button on the other side of the rim */}
         <div className="dj-lens-arm">
-          <div className="dj-lens-handle" {...drag} style={{ ...drag.style, height: HANDLE, top: `calc(100% + ${RIM - 3}px)` }}>
+          <div className="dj-lens-handle" {...drag} style={{ ...drag.style, height: arm, top: `calc(100% + ${RIM - 3}px)` }}>
             <span className="dj-lens-ferrule" />
             <button type="button" data-testid="zoom-lens-off" onClick={onClose} onPointerDown={(e) => e.stopPropagation()} aria-label={L('ଲେନ୍ସ ବନ୍ଦ କରନ୍ତୁ', 'लेंस बंद करें', 'Switch the lens off')} className="dj-lens-switch">
               <Power className="dj-lens-upright" strokeWidth={3} aria-hidden="true" />
@@ -334,7 +381,7 @@ const Glass: React.FC<{
           aria-hidden="true"
           {...drag}
           className="dj-lens-glass"
-          style={{ ...drag.style, width: size, height: size }}
+          style={{ ...drag.style, ...box }}
         >
           <div ref={zoomerRef} style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0' }}>
             <div ref={stageRef} className="dj-lens-stage" />
