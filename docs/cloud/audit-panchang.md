@@ -57,22 +57,49 @@ Ganga Dussehra (25 May 2026), Hera Panchami (20 Jul 2026), Datta Jayanti (23 Dec
 Akshaya Tritiya (9 May 2027), Narasimha Jayanti (18 May 2027), Kalabhairav (20 Nov 2027), Nuakhai 2027, Mera Houchongba, Sikkim, Ladakh aur
 Arunachal ke Bauddh tyohar; beete saal: Rama Navami 2024, Ganesh Chaturthi 2023 aur 2025 (Mumbai), Vat Savitri 2023-25, Sita Navami 2024-25.
 
-## Jahan chhapi listein hi alag hain (kuch nahi badla)
+## Jahan chhapi listein alag hain (aapka niyam, 24 Dec 2026)
 
-| Tyohar | App | Doosri list |
-|---|---|---|
-| Makar Sankranti 2027, Odisha | 15 Jan (Mukti Mandap ka shaam wala niyam, jaise 2024) | Odisha sarkar aur Drik 14 Jan |
-| Maha Navami 2027, Odisha | 9 Oct | Odisha sarkar 8 Oct |
-| Mahalaya 2027, Odisha | 29 Sep | Odisha sarkar 30 Sep |
-| Holi 2027 | 23 March (Bharat sarkar bhi) | Drik 22 March |
-| Janmashtami 2027 | 24 Aug (Odisha sarkar bhi) | Bharat sarkar aur Drik 25 Aug |
-| Netrotsava 2026 (Odisha) | 15 July | doosri list 14 July |
-| Saddula Bathukamma 2026 (Telangana) | 19 Oct | doosri list 18 Oct |
-| Varalakshmi Vratam 2026 | 21 Aug | doosri list 28 Aug |
-| Cheiraoba 2026 (Manipur) | 19 March (Sajibu) | doosri parampara 14 April |
+Niyam: rajya ki apni sarkari list ki tareekh upar. Rajya ki list mein tyohar na ho, to Bharat Sarkar ki list. Kisi sarkari list mein na ho, to app ki
+purani tareekh. Doosri tareekh tyohar ke neeche ek chhoti line mein, list ke naam ke saath, Odia, Hindi aur English mein. Ek tyohar ek hi din dikhta hai.
 
-Pehle se aapke faisle ke liye: Pongal 14 ya 15 Jan 2026, Rama Navami Odisha 26 ya 27 March 2026, Makar Sankranti 2027 UP aur Gujarat, Cheti Chand 2027,
-doosre dharmon ki chhutti. Drik ka chandroday 4-5 minute baad aata hai: woh Chand ka beech ginta hai, app Chand ka upari kinara (suryoday jaisa).
+| Tyohar | Rajya | Pehle | Ab upar | Neeche note |
+|---|---|---|---|---|
+| Makar Sankranti 2027 | Odisha, UP, Gujarat, Delhi, Maharashtra, MP, Rajasthan aur 7 aur | 15 Jan | 14 Jan | kuch rajya: 15 Jan |
+| Makar Sankranti 2027 | Andhra, Telangana, Karnataka, Bihar, Chhattisgarh, Goa, Sikkim | 15 Jan | 15 Jan | Bharat Sarkar: 14 Jan |
+| Makar Sankranti 2027 | Tripura | 14 Jan | 15 Jan | Bharat Sarkar: 14 Jan |
+| Holi 2027 | Maharashtra, Andhra, Goa, Karnataka | 22 March | 22 March | Bharat Sarkar: 23 March |
+| Holi 2027 | Chhattisgarh, Uttarakhand, Sikkim, Puducherry | 23 March | 22 March | Bharat Sarkar: 23 March |
+| Holi 2027 | Madhya Pradesh | 22 March | 23 March | kuch rajya: 22 March |
+| Holi 2027 | baaki rajya, Odisha bhi | 23 March | 23 March | kuch rajya: 22 March |
+| Cheti Chand 2027 | Gujarat, Rajasthan, UP, Delhi, Maharashtra, MP | 8 April | 7 April | Chhattisgarh, Uttarakhand: 8 April |
+| Janmashtami 2027 | Odisha, UP, Uttarakhand, Andhra, Karnataka, Kerala, Goa | 24 Aug | 24 Aug | Bharat Sarkar: 25 Aug |
+| Janmashtami 2027 | Telangana | 24 Aug | 26 Aug | Bharat Sarkar: 25 Aug |
+| Janmashtami 2027 | baaki sab | 24 Aug | 25 Aug | kuch rajya: 24 Aug |
+| Mahalaya 2027 | Odisha | 29 Sep | 30 Sep | kuch rajya: 29 Sep |
+| Maha Navami 2027 | Odisha, Bengal, Assam, Tripura, Bihar, Jharkhand | 9 Oct | 8 Oct | Karnataka, Kerala: 9 Oct |
+| Vijaya Dashami 2027 | Karnataka, Manipur | 9 Oct | 10 Oct | Bharat Sarkar: 9 Oct |
+| Pongal, Sankranti 2026 | Tamil Nadu, Andhra, Telangana, Karnataka | 14 Jan | 15 Jan | Bharat Sarkar: 14 Jan |
+| Holi 2026 | Telangana | 4 March | 3 March | Bharat Sarkar: 4 March |
+| Rama Navami 2026 | Odisha, Andhra, Telangana | 26 March | 27 March | Bharat Sarkar: 26 March |
+| Durga Puja 2026 | Odisha | 18 se 21 Oct | Saptami 17, Ashtami 18, Navami 19, Dashami 20 Oct | Bharat Sarkar ki tareekh, jahan alag hai |
+| Saddula Bathukamma 2026 | Telangana | 19 Oct | 18 Oct | Bharat Sarkar (Ashtami): 19 Oct |
+
+Baaki saal: list aane tak app usi niyam se chalta hai jo in listein ka hai. Odisha ki 2019 aur 2021 se 2025 ki listein is niyam se milti hain
+(Sankranti 14 Jan 2023 aur Janmashtami 30 Aug 2021 pehle ek din galat the). Naye saal ki list aane par `governmentDates.ts` mein ek line jodni hoti hai.
+
+**Jo is niyam mein nahi baithe:**
+- Netrotsava 2026 (Odisha): kisi sarkari list mein naam nahi. App mein 15 July, aur pehle se likha hai ki yeh ek din pehle bhi ho sakta hai.
+- Cheiraoba (Manipur): sarkari list mein dono din chhutti hai. Sajibu wala din upar, "ek aur Cheiraoba: 14 April" note mein.
+- Varalakshmi Vratam 2026: Andhra ki list bhi 21 Aug kehti hai, app wahi hai. 28 Aug kisi sarkari list mein nahi mila.
+- Akeli list jo sabse alag hai, nahi badla: Bhai Dooj 2027 Tripura (list 1 Nov, app 31 Oct); Shivaratri 2027 Manipur (7 March) aur Mizoram (5 March), app 6 March.
+- Karnataka aur Assam ki "Deepavali" 2027 (30 Oct, 28 Oct) unki Balipadyami aur Kali Puja hai; Lakshmi Puja 29 Oct hi rahi.
+- Doosre dharmon ki chhutti chand dekhne par badalti hai.
+
+**Kitna pakka hai:** 2027 ki list 28 rajya-UT ki mili, akhbar aur chhutti wali website par chhapi hui; asli gazette maine sirf Tamil Nadu ki (2026) kholi.
+Delhi, Madhya Pradesh, Chandigarh, Ladakh aur Andaman ki 2027 ki list abhi nahi mili, wahan Bharat Sarkar ki list hai. 2026 mein sirf Odisha, Andhra, Telangana,
+Tamil Nadu, Karnataka aur Bharat Sarkar ki list dekhi, baaki rajyon ki nahi. In listein ke 131 aur tyohar bhi milaye: upar likhe 3 ko chhod kar sab usi din hain.
+
+Drik ka chandroday 4-5 minute baad aata hai: woh Chand ka beech ginta hai, app Chand ka upari kinara (suryoday jaisa).
 
 Bina chhape source ki parampara: Dishashool ke upay ("dahi khakar jaayein"), tithi ke khane ke niyam, Rashifal ki ek-line.
 
@@ -100,9 +127,9 @@ Dono isi Surya-Chandra hisaab par chalte hain. 600 janm: sabse bada farak pehle 
 Surya rashi badli, sab theek kinare wale. 300 jodi: Guna mein koi badlaav nahi.
 
 ## Test
-24 Dec, aakhri badlaav ke baad: `npx tsc --noEmit` 0 galti; `npx vitest run` 1,729 paas, 1 fail; `npm run build` theek (25 second).
+25 Dec, main ka naya version (kitaab wala kaam) milane ke baad: `npx tsc --noEmit` 0 galti; `npx vitest run` 1,760 paas, 1 fail; `npm run build` theek (25 second).
 Fail wala `nativeAlarms.test.tsx` hai: woh `android/` folder ki apne aap bani file dekhta hai, main par bhi cloud mein yahi fail hota hai.
-Naye test: `sunAccuracy`, `tibetanCalendar`, `panchangFestivalRules`, `panchangBookWording`, aur `grahaGochar` mein ek naya.
+Naye test: `governmentDates`, `sunAccuracy`, `tibetanCalendar`, `panchangFestivalRules`, `panchangBookWording`, aur `grahaGochar` mein ek naya.
 
 Merge ka test (sirf jaanch, merge nahi kiya): `feature/prices`, `cloud/book-sound` aur `cloud/home-widget` ke saath koi conflict nahi.
 
@@ -113,3 +140,4 @@ Merge ka test (sirf jaanch, merge nahi kiya): `feature/prices`, `cloud/book-soun
 - `calculatePlanetaryHoras` and `calculateChoghadiya` take the next day's sunrise as a last, optional argument.
 - `nakshatraTiming.durationStr*` no longer names the Pada; read `nakshatraTiming.pada`.
 - `findSignChange` closes in to 50 ms, so that every card shows the same minute.
+- `governmentDates.ts`: the days of the government lists by year and state, the two rules for years without lists, and the line about the other day.
