@@ -33,8 +33,21 @@ export function getJulianDay(date: Date): number {
 }
 
 /**
- * NASA Espenak & Jean Meeus ("Five Millennium Canon of Solar Eclipses")
- * Dynamical Time correction Delta-T = TT - UT1 in seconds across 1900–2150+.
+ * Delta-T on 1 January of 2005, 2006 … 2030 in seconds (measured by IERS up to the present, then its forecast), and of
+ * 2030, 2040 … 2170 (the long-term forecast of Stephenson, Morrison & Hohenkerk 2016). Both as Swiss Ephemeris 2.10
+ * uses them. The older Espenak–Meeus polynomial of 2005 foresaw 75 s for 2026; measured are 69 s, so every Tithi ended
+ * 6 seconds early, and it ran away to 3 minutes by 2150.
+ */
+const DELTA_T_YEARLY = [
+  64.69, 64.85, 65.15, 65.46, 65.78, 66.07, 66.32, 66.6, 66.91, 67.28, 67.64, 68.1, 68.59, 68.97, 69.22, 69.36,
+  69.36, 69.29, 69.18, 69.1, 69.0, 68.9, 68.8, 68.8, 69.04, 69.28,
+];
+const DELTA_T_YEARLY_END = 2005 + DELTA_T_YEARLY.length - 1;
+const DELTA_T_TEN_YEARS = [69.28, 71.8, 74.58, 77.64, 81.01, 84.7, 88.76, 93.18, 98.01, 103.27, 108.96, 115.06, 121.66, 128.79, 136.46];
+
+/**
+ * Dynamical Time correction Delta-T = TT - UT1 in seconds across 1900–2150+: NASA (Espenak & Meeus, "Five Millennium
+ * Canon of Solar Eclipses") up to 2004, the tables above from 2005.
  */
 export function getDeltaTSeconds(decimalYear: number): number {
   const y = decimalYear;
@@ -65,13 +78,13 @@ export function getDeltaTSeconds(decimalYear: number): number {
       0.00002373599 * t * t * t * t * t
     );
   }
-  if (y >= 2005 && y < 2050) {
-    const t = y - 2000;
-    return 62.92 + 0.32217 * t + 0.005589 * t * t;
+  if (y >= 2005 && y < DELTA_T_YEARLY_END) {
+    const i = Math.floor(y - 2005);
+    return DELTA_T_YEARLY[i] + (DELTA_T_YEARLY[i + 1] - DELTA_T_YEARLY[i]) * (y - 2005 - i);
   }
-  if (y >= 2050 && y <= 2150) {
-    const u = (y - 1820) / 100;
-    return -20 + 32 * u * u - 0.5628 * (2150 - y);
+  if (y >= DELTA_T_YEARLY_END && y < 2170) {
+    const i = Math.floor((y - 2030) / 10);
+    return DELTA_T_TEN_YEARS[i] + (DELTA_T_TEN_YEARS[i + 1] - DELTA_T_TEN_YEARS[i]) * ((y - 2030) / 10 - i);
   }
   const u = (y - 1820) / 100;
   return -20 + 32 * u * u;
@@ -79,7 +92,7 @@ export function getDeltaTSeconds(decimalYear: number): number {
 
 /**
  * Ephemeris Dynamical Time Julian Day (JDE = JD_UT + DeltaT / 86400) across 1900–2150+.
- * Uses NASA Espenak–Meeus Delta-T polynomials so Meeus J2000 TT planetary/lunar series
+ * Uses getDeltaTSeconds so Meeus J2000 TT planetary/lunar series
  * stay aligned with true UT/IST clock instants without artificial year-range cutoffs.
  */
 export function getCalibratedEphemerisJulianDay(date: Date): number {

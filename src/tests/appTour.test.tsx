@@ -214,7 +214,7 @@ describe('App tour — the card', () => {
   it.each(['or', 'hi', 'en'] as const)('%s: welcome, a middle step and the last step', (lang) => {
     const first = render(lang, 0);
     const words = {
-      or: { start: 'ଦେଖାନ୍ତୁ', next: 'ଆଗକୁ', back: 'ପଛକୁ', done: 'ଠିକ୍ ଅଛି', skip: 'ଛାଡନ୍ତୁ' },
+      or: { start: 'ଦେଖାନ୍ତୁ', next: 'ଆଗକୁ', back: 'ପଛକୁ', done: 'ଠିକ୍ ଅଛି', skip: 'ଛାଡ଼ନ୍ତୁ' },
       hi: { start: 'दिखाइए', next: 'आगे', back: 'पीछे', done: 'ठीक है', skip: 'छोड़ें' },
       en: { start: 'Show me', next: 'Next', back: 'Back', done: 'Got it', skip: 'Skip' },
     }[lang];

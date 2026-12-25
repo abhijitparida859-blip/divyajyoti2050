@@ -21,11 +21,15 @@ describe('Multi-Century Astronomical Accuracy Audit (1900–2150)', () => {
     expect(mar01_2000 - feb28_2000).toBe(2);
   });
 
-  it('applies true NASA Espenak–Meeus Terrestrial Time (TT = UT + Delta-T) across 1900–2150 including 2026', () => {
+  it('applies Terrestrial Time (TT = UT + Delta-T): measured to now, Stephenson–Morrison–Hohenkerk 2016 after', () => {
     expect(getDeltaTSeconds(1900)).toBeLessThan(5);
     expect(getDeltaTSeconds(2026.5)).toBeGreaterThan(68);
     expect(getDeltaTSeconds(2026.5)).toBeLessThan(78);
-    expect(getDeltaTSeconds(2150)).toBeGreaterThan(300);
+    // IERS: 69.36 s on 1 January 2020, 69.18 s on 1 January 2024 (the older polynomial gave 73.9 s for 2024)
+    expect(Math.abs(getDeltaTSeconds(2020) - 69.36)).toBeLessThan(0.15);
+    expect(Math.abs(getDeltaTSeconds(2024) - 69.18)).toBeLessThan(0.15);
+    expect(getDeltaTSeconds(2150)).toBeGreaterThan(100);
+    expect(getDeltaTSeconds(2150)).toBeLessThan(150);
 
     const d2026 = new Date(Date.UTC(2026, 5, 15, 0, 0, 0));
     const shiftSec2026 = (getCalibratedEphemerisJulianDay(d2026) - getJulianDay(d2026)) * 86400;
@@ -34,7 +38,8 @@ describe('Multi-Century Astronomical Accuracy Audit (1900–2150)', () => {
 
     const d2150 = new Date(Date.UTC(2150, 5, 15, 0, 0, 0));
     const shiftSec2150 = (getCalibratedEphemerisJulianDay(d2150) - getJulianDay(d2150)) * 86400;
-    expect(shiftSec2150).toBeGreaterThan(300);
+    expect(shiftSec2150).toBeGreaterThan(100);
+    expect(shiftSec2150).toBeLessThan(150);
   });
 
   it('computes finite, valid 9-graha sidereal positions, eclipses & calendar days across 1900..2150', () => {

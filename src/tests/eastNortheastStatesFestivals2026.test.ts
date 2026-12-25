@@ -290,7 +290,8 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     expectFestivalOn(mn, 'mera_chaorel_houba', '2026-10-11', { govt: false, nameEnIncludes: 'Mera Chaorel Houba' });
     expectFestivalOn(mn, 'bhai_dooj', '2026-11-11', { govt: true, nameEnIncludes: 'Ningol Chakouba' });
     expectFestivalOn(mn, 'sangai_festival', '2026-11-21', { govt: false, nameEnIncludes: 'Sangai Festival' });
-    expectFestivalOn(mn, 'kartika_purnima', '2026-11-24', { govt: false, nameEnIncludes: 'Mera Houchongba' });
+    expectFestivalOn(mn, 'mera_houchongba', '2026-10-26', { govt: false, nameEnIncludes: 'Mera Houchongba' });
+    expectFestivalOn(mn, 'kartika_purnima', '2026-11-24', { govt: false, nameEnIncludes: 'Maha Raas' });
     expectFestivalOn(mn, 'nupi_lan_day', '2026-12-12', { govt: true, nameEnIncludes: 'Nupi Lan Day' });
 
     // 6. Meghalaya
@@ -325,12 +326,14 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     const sk = scans.get('Sikkim')!;
     expectFestivalOn(sk, 'losar_tibetan', '2026-02-18', { govt: true, nameEnIncludes: 'Losar' });
     expectFestivalOn(sk, 'bhumchu', '2026-03-03', { govt: false, nameEnIncludes: 'Bhumchu' });
-    expectFestivalOn(sk, 'baisakha_purnima', '2026-05-01', { govt: true, nameEnIncludes: 'Saga Dawa' });
+    // Sikkim Government Notification 89/Home/2025: Saga Dawa 31 May, Drukpa Tshezi 18 July, Pang Lhabsol 28 August
+    expectFestivalOn(sk, 'baisakha_purnima', '2026-05-01', { govt: true, nameEnIncludes: 'Buddha Purnima' });
+    expectFestivalOn(sk, 'saga_dawa', '2026-05-31', { govt: true, nameEnIncludes: 'Saga Dawa' });
     expectFestivalOn(sk, 'sikkim_day', '2026-05-16', { govt: true, nameEnIncludes: 'Sikkim State Day' });
     expectFestivalOn(sk, 'tendong_lho_rum_faat', '2026-08-08', { govt: true, nameEnIncludes: 'Tendong Lho Rum Faat' });
-    expectFestivalOn(sk, 'drukpa_tshechi', '2026-08-16', { govt: true, nameEnIncludes: 'Drukpa Tshechi' });
+    expectFestivalOn(sk, 'drukpa_tshechi', '2026-07-18', { govt: true, nameEnIncludes: 'Drukpa Tshechi' });
     expectFestivalOn(sk, 'indrajatra_sikkim', '2026-09-25', { govt: true, nameEnIncludes: 'Indrajatra' });
-    expectFestivalOn(sk, 'pang_lhabsol', '2026-09-26', { govt: true, nameEnIncludes: 'Pang Lhabsol' });
+    expectFestivalOn(sk, 'pang_lhabsol', '2026-08-28', { govt: true, nameEnIncludes: 'Pang Lhabsol' });
     expectFestivalOn(sk, 'lhabab_duchen', '2026-11-01', { govt: true, nameEnIncludes: 'Lhabab Duchen' });
     expectFestivalOn(sk, 'tamu_lochar', '2026-12-30', { govt: true, nameEnIncludes: 'Tamu Lochar' });
 
@@ -341,7 +344,8 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     expectFestivalOn(ar, 'nyokum_yullo', '2026-02-26', { govt: true, nameEnIncludes: 'Nyokum Yullo' });
     expectFestivalOn(ar, 'mopin', '2026-04-05', { govt: true, nameEnIncludes: 'Mopin' });
     expectFestivalOn(ar, 'bohag_bihu', '2026-04-15', { govt: true, nameEnIncludes: 'Sangken & Bohag Bihu' });
-    expectFestivalOn(ar, 'baisakha_purnima', '2026-05-01', { govt: true, nameEnIncludes: 'Saga Dawa' });
+    expectFestivalOn(ar, 'baisakha_purnima', '2026-05-01', { govt: true, nameEnIncludes: 'Buddha Purnima' });
+    expectFestivalOn(ar, 'saga_dawa', '2026-05-31', { govt: false, nameEnIncludes: 'Saga Dawa' });
     expectFestivalOn(ar, 'dree_festival', '2026-07-05', { govt: true, nameEnIncludes: 'Dree Festival' });
     expectFestivalOn(ar, 'solung', '2026-09-01', { govt: true, nameEnIncludes: 'Solung' });
     expectFestivalOn(ar, 'indigenous_faith_day', '2026-12-01', { govt: true, nameEnIncludes: 'Indigenous Faith Day' });
@@ -373,11 +377,11 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     };
 
     const y2025 = collectPausha(2025);
-    expect(y2025.losoong).toEqual(['2025-12-21']);
+    expect(y2025.losoong).toEqual(['2025-12-20']);
     expect(y2025.samba).toEqual(['2025-01-09', '2025-12-30']);
 
     const y2027 = collectPausha(2027);
-    expect(y2027.losoong).toEqual(['2027-01-08', '2027-12-28']);
+    expect(y2027.losoong).toEqual(['2027-12-28']); // the one before was 9 December 2026
     expect(y2027.samba).toEqual(['2027-01-18']);
   });
 
@@ -430,7 +434,7 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
       { stateEn: 'Tripura', month0: 6, expectedEn: 'Kharchi Puja', expectedHi: 'खर्ची पूजा', isOdisha: false },
       { stateEn: 'Manipur', month0: 10, expectedEn: 'Ningol Chakouba', expectedHi: 'निंगोल चाकोबा', isOdisha: false },
       { stateEn: 'Mizoram', month0: 2, expectedEn: 'Chapchar Kut', expectedHi: 'चपचार कुट', isOdisha: false },
-      { stateEn: 'Sikkim', month0: 8, expectedEn: 'Pang Lhabsol', expectedHi: 'पांग ल्हाबसोल', isOdisha: false },
+      { stateEn: 'Sikkim', month0: 7, expectedEn: 'Pang Lhabsol', expectedHi: 'पांग ल्हाबसोल', isOdisha: false },
       { stateEn: 'Arunachal Pradesh', month0: 8, expectedEn: 'Solung', expectedHi: 'सोलुंग', isOdisha: false },
       { stateEn: 'Odisha', month0: 2, expectedEn: 'Panchayati Raj', expectedHi: 'पंचायती राज', isOdisha: true },
     ];
@@ -495,7 +499,7 @@ describe('Phase 6: East, Northeast & Islands (All 11 States/UTs including Odisha
     const upcomingCases = [
       { stateEn: 'West Bengal', date: '2026-11-12', expectedEn: 'Jagaddhatri Puja', expectedHi: 'जगद्धात्री पूजा' },
       { stateEn: 'Assam', date: '2026-06-15', expectedEn: 'Ambubachi Mela', expectedHi: 'अंबुबाची मेला' },
-      { stateEn: 'Sikkim', date: '2026-09-20', expectedEn: 'Pang Lhabsol', expectedHi: 'पांग ल्हाबसोल' },
+      { stateEn: 'Sikkim', date: '2026-08-27', expectedEn: 'Pang Lhabsol', expectedHi: 'पांग ल्हाबसोल' },
       { stateEn: 'Mizoram', date: '2026-03-10', expectedEn: 'Chapchar Kut', expectedHi: 'चपचार कुट' },
     ];
 

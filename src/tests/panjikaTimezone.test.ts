@@ -23,7 +23,7 @@ describe('Odisha civil time (IST) anchoring', () => {
   it('renders sunrise/sunset clock values in IST, independent of the host timezone', () => {
     const sunTimes = calculateSunTimes(new Date(2026, 5, 15), PURI_LAT, PURI_LON, IST_OFFSET_MINUTES);
     expect(sunTimes.sunrise).toBe('05:07 AM');
-    expect(sunTimes.sunset).toBe('06:26 PM');
+    expect(sunTimes.sunset).toBe('06:27 PM'); // Swiss Ephemeris 18:26.8
     expect(sunTimes.dayLengthMinutes).toBeGreaterThan(700);
   });
 
@@ -43,7 +43,7 @@ describe('Odisha civil time (IST) anchoring', () => {
     // Probe the civil date at a deterministic instant: IST midnight of 15 June 2026
     const panjika = calculatePanjika(istInstantFromMinutes(getCivilDateParts(new Date(2026, 5, 15)), 0), PURI_LAT, PURI_LON);
     expect(panjika.sunrise).toBe('05:07 AM');
-    expect(panjika.sunset).toBe('06:26 PM');
+    expect(panjika.sunset).toBe('06:27 PM');
     // True astronomically bisected Amavasya end on 2026-06-15 (NASA/Meeus New Moon is 02:56 UTC = 08:26 AM IST)
     expect(panjika.tithi.endTime).toBe('08:24 AM');
     expect(panjika.vaara).toBe('Somavara'); // 15 June 2026 is a Monday
@@ -86,9 +86,9 @@ describe('Tithi-bound festivals are observed on a single day (udaya-vyapini)', (
     expect(festivals2026['snana_purnima']).toEqual(['2026-06-29']);
   });
 
-  it('emits Maha Saptami only on 2026-10-18 (Saptami spans 17-18 October)', () => {
+  it('emits Maha Saptami only on 2026-10-17, as the list of Odisha (Saptami spans 17-18 October)', () => {
     const festivals2026 = scanYear(2026);
-    expect(festivals2026['maha_saptami']).toEqual(['2026-10-18']);
+    expect(festivals2026['maha_saptami']).toEqual(['2026-10-17']);
   });
 
   it('emits the whole 2026 Durga Puja cycle once, on the canonical dates', () => {
@@ -96,10 +96,10 @@ describe('Tithi-bound festivals are observed on a single day (udaya-vyapini)', (
     // Shashthi 16 Oct 03:25 -> 17 Oct 05:54 IST touches both sunrises; Durga Puja keeps the first day
     // (Bengal/Odisha Maha Shashthi 2026 = 16 Oct; 2024-10-09 and 2025-09-28 also match this rule).
     expect(festivals2026['maha_sasthi']).toEqual(['2026-10-16']);
-    expect(festivals2026['maha_saptami']).toEqual(['2026-10-18']);
-    expect(festivals2026['durga_ashtami']).toEqual(['2026-10-19']);
-    expect(festivals2026['maha_navami']).toEqual(['2026-10-20']);
-    expect(festivals2026['vijaya_dashami']).toEqual(['2026-10-21']);
+    expect(festivals2026['maha_saptami']).toEqual(['2026-10-17']);
+    expect(festivals2026['durga_ashtami']).toEqual(['2026-10-18']);
+    expect(festivals2026['maha_navami']).toEqual(['2026-10-19']);
+    expect(festivals2026['vijaya_dashami']).toEqual(['2026-10-20']);
   });
 
   it('never emits the same annual festival on more than one day', () => {

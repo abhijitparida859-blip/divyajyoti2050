@@ -641,6 +641,8 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'3d' | 'top'>('3d');
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
+  /** This phone cannot draw 3D (no WebGL): say so in place of an empty dark box. */
+  const [glFailed, setGlFailed] = useState(false);
   /** Time travel: days added to the page date (the 3D view and every reading follow it). */
   const [offsetDays, setOffsetDays] = useState<number>(0);
   const [playing, setPlaying] = useState<boolean>(false);
@@ -823,7 +825,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     const n = Math.round(Math.abs(ms) / DAY_MS);
     return ahead
       ? L(`${formatNumber(n)} ଦିନ ପରେ`, `${formatNumber(n)} दिन बाद`, `in ${n} ${n === 1 ? 'day' : 'days'}`)
-      : L(`${formatNumber(n)} ଦିନ ପୂର୍ବେ`, `${formatNumber(n)} दिन पहले`, `${n} days ago`);
+      : L(`${formatNumber(n)} ଦିନ ପୂର୍ବେ`, `${formatNumber(n)} दिन पहले`, `${n} ${n === 1 ? 'day' : 'days'} ago`);
   };
   const fmtSpeed = (deg: number) => {
     const a = Math.abs(deg);
@@ -920,8 +922,10 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         powerPreference: 'high-performance',
       });
     } catch {
+      setGlFailed(true);
       return;
     }
+    setGlFailed(false);
     renderer.setSize(width, height);
     renderer.setPixelRatio(getSafePixelRatio(1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1685,8 +1689,8 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         ? L('ଏବେ', 'अभी', 'Now')
         : L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')
       : offsetDays > 0
-      ? L(`+${formatNumber(offsetDays)} ଦିନ`, `+${formatNumber(offsetDays)} दिन`, `+${offsetDays} days`)
-      : L(`${formatNumber(offsetDays)} ଦିନ`, `${formatNumber(offsetDays)} दिन`, `${offsetDays} days`);
+      ? L(`+${formatNumber(offsetDays)} ଦିନ`, `+${formatNumber(offsetDays)} दिन`, `+${offsetDays} ${offsetDays === 1 ? 'day' : 'days'}`)
+      : L(`${formatNumber(offsetDays)} ଦିନ`, `${formatNumber(offsetDays)} दिन`, `${offsetDays} ${offsetDays === -1 ? 'day' : 'days'}`);
 
   const stepBtn =
     'inline-flex h-11 min-w-[2.75rem] items-center justify-center gap-0.5 rounded-xl border border-white/15 bg-slate-950/80 px-2 text-[0.75rem] font-bold text-slate-200 hover:border-amber-300/50 hover:text-amber-200 transition-colors cursor-pointer active:scale-95';
@@ -1760,7 +1764,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
       {selPrev && (
         <div>
           <dt className="text-xs text-dj-muted">
-            {L(`${tRashi(item.rashiKey)} ରେ କେବେଠାରୁ`, `${tRashi(item.rashiKey)} में कब से`, `In ${tRashi(item.rashiKey)} since`)}
+            {L(`${tRashi(item.rashiKey)}ରେ କେବେଠାରୁ`, `${tRashi(item.rashiKey)} में कब से`, `In ${tRashi(item.rashiKey)} since`)}
           </dt>
           <dd className="font-semibold">{fmtWhen(selPrev.at, field)}</dd>
         </div>
@@ -2033,7 +2037,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
               </span>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
+            {!glFailed && <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode((v) => (v === '3d' ? 'top' : '3d'))}
@@ -2052,7 +2056,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
               >
                 {autoOrbit ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
               </button>
-            </div>
+            </div>}
           </div>
 
           {/* 3D WebGL Canvas Viewport */}
@@ -2062,8 +2066,22 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            className="h-[300px] sm:h-[340px] lg:h-[365px] w-full cursor-grab active:cursor-grabbing touch-none"
+            className={glFailed ? 'hidden' : 'h-[300px] sm:h-[340px] lg:h-[365px] w-full cursor-grab active:cursor-grabbing touch-none'}
           />
+          {glFailed && (
+            <div data-testid="graha-3d-unavailable" className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+              <p className="text-sm font-bold text-slate-100">
+                {L('ଏହି ଫୋନରେ ୩D ଖୋଲିପାରିଲା ନାହିଁ', 'इस फ़ोन पर 3D नहीं खुल पाया', '3D could not open on this phone')}
+              </p>
+              <p className="text-xs leading-relaxed text-slate-300">
+                {L(
+                  'ଗ୍ରହମାନଙ୍କ ରାଶି, ନକ୍ଷତ୍ର ଓ ସମୟ ତଳେ ଠିକ୍ ଅଛି।',
+                  'ग्रहों की राशि, नक्षत्र और समय नीचे सही दिए हैं।',
+                  'The sign, Nakshatra and times of every planet are given below.'
+                )}
+              </p>
+            </div>
+          )}
 
           {/* Time travel: move the date and watch the real positions change */}
           <div

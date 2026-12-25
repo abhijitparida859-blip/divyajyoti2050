@@ -130,7 +130,7 @@ export const CalendarDayCard: React.FC<Props> = (p) => {
                 {isVratFestival(f) && <DayTag tone="accent">{L('ବ୍ରତ', 'व्रत', 'Vrat')}</DayTag>}
                 {f.isGovernmentHoliday && <DayTag tone="bad">{L('ସରକାରୀ ଛୁଟି', 'सरकारी छुट्टी', 'Govt holiday')}</DayTag>}
               </div>
-              {festNote(f, language) && <p className="mt-0.5 text-sm leading-snug text-dj-muted">{festNote(f, language)}</p>}
+              {festNote(f, language) && <p className="mt-0.5 whitespace-pre-line text-sm leading-snug text-dj-muted">{festNote(f, language)}</p>}
             </li>
           ))}
           {p.parana && (

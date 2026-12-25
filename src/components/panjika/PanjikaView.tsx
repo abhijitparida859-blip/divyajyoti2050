@@ -74,6 +74,7 @@ import { openCompass } from '../../core/ui/compass';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { PanjikaQuickRow } from './PanjikaQuickRow';
 import { DOSHA_NAME, DoshaWindowsCard, doshaDaySpan } from './DoshaWindowsCard';
+import { lunarMonthShift } from '../../core/panjika/dayLimbs';
 import { doshaOnDay } from '../../core/panjika/doshaWindows';
 import { openPrintStudio } from '../../core/ui/printStudio';
 import { SolarSystemSky } from '../home/SolarSystemSky';
@@ -689,18 +690,36 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         ? `${odiaDayInfo.odiaSolarMonth.nameHi} ${formatNumber(odiaDayInfo.odiaSolarDay)} (${odiaDayInfo.suryaRashiInfo.rashiHi})`
         : `${odiaDayInfo.odiaSolarMonth.nameEn} Day ${odiaDayInfo.odiaSolarDay} (${odiaDayInfo.odiaSolarMonth.rashiEn})`;
 
-  const lunarMonthLabel =
+  const lunarMonthLabelOf = (name: { or: string; hi: string; en: string }) =>
     language === 'or'
-      ? odiaDayInfo.lunarMonthName.or.includes('ମାସ')
-        ? odiaDayInfo.lunarMonthName.or
-        : `${odiaDayInfo.lunarMonthName.or} ମାସ`
+      ? name.or.includes('ମାସ')
+        ? name.or
+        : `${name.or} ମାସ`
       : language === 'hi'
-        ? odiaDayInfo.lunarMonthName.hi.includes('मास')
-          ? odiaDayInfo.lunarMonthName.hi
-          : `${odiaDayInfo.lunarMonthName.hi} मास`
-        : /masa|month/i.test(odiaDayInfo.lunarMonthName.en)
-          ? odiaDayInfo.lunarMonthName.en
-          : `${odiaDayInfo.lunarMonthName.en} Masa`;
+        ? name.hi.includes('मास')
+          ? name.hi
+          : `${name.hi} मास`
+        : /masa|month/i.test(name.en)
+          ? name.en
+          : `${name.en} Masa`;
+  const lunarMonthLabel = lunarMonthLabelOf(odiaDayInfo.lunarMonthName);
+
+  // The hero names the Tithi of this moment, so its month is the one that Tithi belongs to
+  const monthShift = isViewingToday
+    ? lunarMonthShift(udayaPanjika.tithi.number, livePanjika.tithi.number, editionId === 'amanta_west_south')
+    : 0;
+  const liveMonthName = useMemo(() => {
+    if (!monthShift) return odiaDayInfo.lunarMonthName;
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    return calculateOdiaCalendarDay(
+      civilDate(y, m - 1, d + monthShift),
+      currentLocation.latitude,
+      currentLocation.longitude,
+      editionId,
+      activeStateEn
+    ).lunarMonthName;
+  }, [monthShift, odiaDayInfo, selectedDate, currentLocation, editionId, activeStateEn]);
+  const liveLunarMonthLabel = lunarMonthLabelOf(liveMonthName);
 
   const suryaRashiLabel =
     language === 'or'
@@ -1601,7 +1620,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               stateEn={activeStateEn}
               locationBadgeLabel={locationDisplayLabel}
               odiaSolarLabel={isOdishaState ? odiaSolarLabel : undefined}
-              lunarMonthLabel={lunarMonthLabel}
+              lunarMonthLabel={liveLunarMonthLabel}
               suryaRashiLabel={suryaRashiLabel}
               chandraRashiLabel={chandraRashiLabel}
               chandraRashiUntil={chandraRashiUntil}
@@ -1616,7 +1635,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 !isOdishaState
                   ? odiaDayInfo.regionalCalendar.isSolarPrimary
                     ? odiaDayInfo.regionalCalendar.fullDateLine[language]
-                    : lunarMonthLabel
+                    : liveLunarMonthLabel
                   : undefined
               }
               regionalEraSubtitle={
@@ -1787,7 +1806,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                     ))}
                   </div>
                   <p className="mt-2 text-xs text-dj-muted leading-snug">
-                    {L('ରାହୁ କାଳ ଓ ଯମଗଣ୍ଡରେ ପଡୁଥିବା ସମୟ ଛଡ଼ାଯାଇଛି।', 'राहु काल व यमगण्ड में आने वाले समय छोड़ दिए गए हैं।', 'Times that fall in Rahu Kaal or Yamagandam are left out.')}
+                    {L('ରାହୁ କାଳ ଓ ଯମଗଣ୍ଡରେ ପଡ଼ୁଥିବା ସମୟ ଛଡ଼ାଯାଇଛି।', 'राहु काल व यमगण्ड में आने वाले समय छोड़ दिए गए हैं।', 'Times that fall in Rahu Kaal or Yamagandam are left out.')}
                   </p>
                 </div>
               )}

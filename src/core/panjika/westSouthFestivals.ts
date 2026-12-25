@@ -539,7 +539,8 @@ export function addWestSouthStateFestivals(
         });
       }
 
-      if (isPurnimaToday() && inStates(stateEn, ['Maharashtra', 'Goa', 'Karnataka'])) {
+      // Dattatreya was born at dusk: the first evening with Purnima (2024-12-14, 2025-12-04, 2026-12-23)
+      if ((ctx.isPurnimaDuskToday ?? isPurnimaToday()) && inStates(stateEn, ['Maharashtra', 'Goa', 'Karnataka'])) {
         pushUnique({
           id: 'datta_jayanti',
           nameOr: 'ଶ୍ରୀ ଦତ୍ତ ଜୟନ୍ତୀ (ମାର୍ଗଶିର ପୂର୍ଣ୍ଣିମା)',

@@ -33,7 +33,7 @@ export const FestivalTodayView: React.FC<{
             <SevaIcon id="festivals" className="h-6 w-6 shrink-0" />
             <span className="min-w-0 break-words">{f.name[language]}</span>
           </p>
-          {f.note[language] && <p className="mt-0.5 text-sm leading-snug text-dj-muted">{f.note[language]}</p>}
+          {f.note[language] && <p className="mt-0.5 whitespace-pre-line text-sm leading-snug text-dj-muted">{f.note[language]}</p>}
           {f.kit && (
             <ol data-testid={`festival-today-steps-${f.id}`} className="mt-1.5 list-decimal space-y-0.5 pl-5 text-sm leading-snug">
               {f.kit.vidhiSteps.map((st, i) => (

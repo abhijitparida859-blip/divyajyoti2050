@@ -1,5 +1,7 @@
 import type { StateFestivalContext } from './indianStateFestivals';
 import type { DynamicOdiaDayInfo } from './odia_calendar_engine';
+import { sagaDawa } from './eastNortheastFestivals';
+import { isTibetanDay } from './tibetanCalendar';
 
 export const NORTH_CENTRAL_STATES: readonly string[] = [
   'Rajasthan',
@@ -62,11 +64,51 @@ export function addNorthCentralStateFestivals(
 
   const { isTithiToday, isPurnimaToday, isAmavasyaToday, addFixed } = helpers;
 
-  // Hemis Tsechu: 10th day of the fifth Tibetan month. Tibetan leap months differ from the Hindu Adhika
-  // Masa, so the Hindu month name is not used: it is the Shukla Dashami from 15 June to 14 July
-  // (published 2026: 24-25 June; 2027: 13-14 July).
-  const inHemisWindow = (ctx.localMonth === 5 && ctx.localDay >= 15) || (ctx.localMonth === 6 && ctx.localDay <= 14);
-  if (stateEn === 'Ladakh' && inHemisWindow && isShukla && isTithiToday(10)) {
+  // Buddhist festivals of Ladakh: days of the Tibetan calendar, never of a Hindu month (tibetanCalendar.ts).
+  // Published: Hemis Tsechu 24 June 2026 and 13 July 2027, Losar 9 December 2026.
+  const tibetan = (month: number, day: number) =>
+    stateEn === 'Ladakh' && ctx.localYear !== undefined && isTibetanDay({ year: ctx.localYear, month: ctx.localMonth, day: ctx.localDay }, month, day);
+  if (tibetan(6, 4)) {
+    pushUnique({
+      id: 'chokhor_duchen',
+      nameOr: 'ଚୋଖୋର ଦୁଚେନ୍ (ଧର୍ମଚକ୍ର ପ୍ରବର୍ତ୍ତନ ଦିବସ)',
+      nameHi: 'चोखोर दुचेन (धर्मचक्र प्रवर्तन दिवस)',
+      nameEn: 'Chokhor Duchen (Dharmachakra Day)',
+      type: 'major',
+      descriptionOr: 'ଭଗବାନ ବୁଦ୍ଧଙ୍କ ପ୍ରଥମ ଧର୍ମୋପଦେଶ ସ୍ମରଣରେ ଲଦାଖର ପବିତ୍ର ଚୋଖୋର ଦୁଚେନ୍ ବୌଦ୍ଧ ପର୍ବ।',
+      descriptionHi: 'भगवान बुद्ध द्वारा सारनाथ में प्रथम धर्मोपदेश की स्मृति में लद्दाख का पावन बौद्ध पर्व।',
+      descriptionEn: 'Sacred Buddhist festival in Ladakh commemorating Lord Buddha First Turning of the Wheel of Dharma.',
+      isGovernmentHoliday: false,
+    });
+  }
+  if (tibetan(9, 22)) {
+    pushUnique({
+      id: 'lhabab_duchen',
+      nameOr: 'ଲହାବାବ ଦୁଚେନ୍ (ବୁଦ୍ଧ ଅବତରଣ ଦିବସ)',
+      nameHi: 'लहाबाब दुचेन (भगवान बुद्ध अवतरण दिवस)',
+      nameEn: 'Lhabab Duchen',
+      type: 'major',
+      descriptionOr: 'ତୁଷିତ ସ୍ୱର୍ଗରୁ ଧରାପୃଷ୍ଠକୁ ଭଗବାନ ବୁଦ୍ଧଙ୍କ ପ୍ରତ୍ୟାବର୍ତ୍ତନ ସ୍ମରଣରେ ଲଦାଖର ଚତୁର୍ଥ ମହାନ ବୌଦ୍ଧ ପର୍ବ।',
+      descriptionHi: 'तुषित देवलोक से भगवान बुद्ध के धरा पर अवतरण की स्मृति में लद्दाख का पावन बौद्ध महोत्सव।',
+      descriptionEn: 'Sacred Tibetan Buddhist festival observed in Ladakh celebrating Lord Buddha descent from Tushita.',
+      isGovernmentHoliday: false,
+    });
+  }
+  if (tibetan(11, 1)) {
+    pushUnique({
+      id: 'losar_ladakh',
+      nameOr: 'ଲୋସାର (ଲଦାଖୀ ପାରମ୍ପରିକ ନବବର୍ଷ)',
+      nameHi: 'लोसार (लद्दाखी पारंपरिक नववर्ष)',
+      nameEn: 'Losar (Ladakhi New Year)',
+      type: 'major',
+      descriptionOr: 'ଲଦାଖର ପାରମ୍ପରିକ ଶୀତକାଳୀନ ନବବର୍ଷ ମହୋତ୍ସବ ଲୋସାର — ମଠ ପ୍ରାର୍ଥନା, ଦୀପମାଳା ଓ ମେଥୋ ମଶାଲ ଯାତ୍ରା।',
+      descriptionHi: 'लद्दाख का पारंपरिक नववर्ष महापर्व लोसार — बौद्ध मठों में विशेष पूजा, नृत्य एवं मेथो मशाल उत्सव।',
+      descriptionEn: 'Official Ladakh New Year festival celebrated on the lunar onset preceding winter solstice (11th lunar month).',
+      isGovernmentHoliday: true,
+    });
+  }
+  if (tibetan(4, 15)) pushUnique(sagaDawa(false));
+  if (tibetan(5, 10)) {
     pushUnique({
       id: 'hemis_tsechu',
       nameOr: 'ହେମିସ୍ ଚେଚୁ (ଗୁରୁ ପଦ୍ମସମ୍ଭବ ଜୟନ୍ତୀ)',
@@ -77,6 +119,36 @@ export function addNorthCentralStateFestivals(
       descriptionHi: 'लद्दाख के प्रसिद्ध हेमिस मठ में गुरु पद्मसंभव जयंती पर पवित्र छाम नृत्य उत्सव (राजकीय अवकाश)।',
       descriptionEn: 'Iconic Ladakh monastic festival at Hemis Gompa honoring Guru Padmasambhava on the 10th day of the fifth Tibetan month.',
       isGovernmentHoliday: true,
+    });
+  }
+
+  // Ganga Dussehra is the one yearly festival kept IN the Adhika month when Jyeshtha is doubled
+  // (published: 24 May 2018, 25 May 2026; other years the usual Jyeshtha Shukla Dashami).
+  if (
+    lunarMonthId === 'jyestha' &&
+    !(ctx.previousMonthWasAdhika ?? false) &&
+    isShukla &&
+    isTithiToday(10) &&
+    inStates(stateEn, [
+      'Uttar Pradesh',
+      'Uttarakhand',
+      'Bihar',
+      'Jharkhand',
+      'Delhi',
+      'Madhya Pradesh',
+      'Rajasthan',
+    ])
+  ) {
+    pushUnique({
+      id: 'ganga_dussehra',
+      nameOr: 'ଗଙ୍ଗା ଦଶହରା (ମା’ ଗଙ୍ଗା ଅବତରଣ ଦିବସ)',
+      nameHi: 'गंगा दशहरा (माँ गंगा अवतरण दिवस)',
+      nameEn: 'Ganga Dussehra',
+      type: 'major',
+      descriptionOr: 'ଜ୍ୟେଷ୍ଠ ଶୁକ୍ଳ ଦଶମୀରେ ସ୍ୱର୍ଗରୁ ଧରାପୃଷ୍ଠକୁ ମା’ ଗଙ୍ଗାଙ୍କ ପବିତ୍ର ଅବତରଣ, ହରିଦ୍ୱାର-କାଶୀ ସ୍ନାନ ଓ ଆରତୀ।',
+      descriptionHi: 'ज्येष्ठ शुक्ल दशमी को माँ गंगा के पावन धरा-अवतरण पर हरिद्वार, प्रयागराज व काशी में महास्नान व आरती।',
+      descriptionEn: 'Auspicious Jyestha Shukla Dashami celebrating Goddess Ganga descending to Earth with river dips & Ganga Aarti.',
+      isGovernmentHoliday: false,
     });
   }
 
@@ -179,7 +251,7 @@ export function addNorthCentralStateFestivals(
     }
 
     if (lunarMonthId === 'baisakha') {
-      if (isShukla && isTithiToday(9) && inStates(stateEn, ['Bihar', 'Uttar Pradesh', 'Jharkhand'])) {
+      if (ctx.windowFestivals.sita && inStates(stateEn, ['Bihar', 'Uttar Pradesh', 'Jharkhand'])) {
         pushUnique({
           id: 'janaki_navami',
           nameOr: 'ଜାନକୀ ନବମୀ (ମାତା ସୀତା ଆବିର୍ଭାବ ଦିବସ)',
@@ -243,32 +315,6 @@ export function addNorthCentralStateFestivals(
 
       if (
         isShukla &&
-        isTithiToday(10) &&
-        inStates(stateEn, [
-          'Uttar Pradesh',
-          'Uttarakhand',
-          'Bihar',
-          'Jharkhand',
-          'Delhi',
-          'Madhya Pradesh',
-          'Rajasthan',
-        ])
-      ) {
-        pushUnique({
-          id: 'ganga_dussehra',
-          nameOr: 'ଗଙ୍ଗା ଦଶହରା (ମା’ ଗଙ୍ଗା ଅବତରଣ ଦିବସ)',
-          nameHi: 'गंगा दशहरा (माँ गंगा अवतरण दिवस)',
-          nameEn: 'Ganga Dussehra',
-          type: 'major',
-          descriptionOr: 'ଜ୍ୟେଷ୍ଠ ଶୁକ୍ଳ ଦଶମୀରେ ସ୍ୱର୍ଗରୁ ଧରାପୃଷ୍ଠକୁ ମା’ ଗଙ୍ଗାଙ୍କ ପବିତ୍ର ଅବତରଣ, ହରିଦ୍ୱାର-କାଶୀ ସ୍ନାନ ଓ ଆରତୀ।',
-          descriptionHi: 'ज्येष्ठ शुक्ल दशमी को माँ गंगा के पावन धरा-अवतरण पर हरिद्वार, प्रयागराज व काशी में महास्नान व आरती।',
-          descriptionEn: 'Auspicious Jyestha Shukla Dashami celebrating Goddess Ganga descending to Earth with river dips & Ganga Aarti.',
-          isGovernmentHoliday: false,
-        });
-      }
-
-      if (
-        isShukla &&
         isTithiToday(11) &&
         inStates(stateEn, [
           'Uttar Pradesh',
@@ -327,20 +373,6 @@ export function addNorthCentralStateFestivals(
     }
 
     if (lunarMonthId === 'sravana') {
-      if (isShukla && isTithiToday(4) && stateEn === 'Ladakh') {
-        pushUnique({
-          id: 'chokhor_duchen',
-          nameOr: 'ଚୋଖୋର ଦୁଚେନ୍ (ଧର୍ମଚକ୍ର ପ୍ରବର୍ତ୍ତନ ଦିବସ)',
-          nameHi: 'चोखोर दुचेन (धर्मचक्र प्रवर्तन दिवस)',
-          nameEn: 'Chokhor Duchen (Dharmachakra Day)',
-          type: 'major',
-          descriptionOr: 'ଭଗବାନ ବୁଦ୍ଧଙ୍କ ପ୍ରଥମ ଧର୍ମୋପଦେଶ ସ୍ମରଣରେ ଲଦାଖର ପବିତ୍ର ଚୋଖୋର ଦୁଚେନ୍ ବୌଦ୍ଧ ପର୍ବ।',
-          descriptionHi: 'भगवान बुद्ध द्वारा सारनाथ में प्रथम धर्मोपदेश की स्मृति में लद्दाख का पावन बौद्ध पर्व।',
-          descriptionEn: 'Sacred Buddhist festival in Ladakh commemorating Lord Buddha First Turning of the Wheel of Dharma.',
-          isGovernmentHoliday: false,
-        });
-      }
-
       if (isAmavasyaToday() && stateEn === 'Chhattisgarh') {
         pushUnique({
           id: 'hareli',
@@ -461,23 +493,9 @@ export function addNorthCentralStateFestivals(
         });
       }
 
-      if (!isShukla && isTithiToday(22) && stateEn === 'Ladakh') {
-        pushUnique({
-          id: 'lhabab_duchen',
-          nameOr: 'ଲହାବାବ ଦୁଚେନ୍ (ବୁଦ୍ଧ ଅବତରଣ ଦିବସ)',
-          nameHi: 'लहाबाब दुचेन (भगवान बुद्ध अवतरण दिवस)',
-          nameEn: 'Lhabab Duchen',
-          type: 'major',
-          descriptionOr: 'ତୁଷିତ ସ୍ୱର୍ଗରୁ ଧରାପୃଷ୍ଠକୁ ଭଗବାନ ବୁଦ୍ଧଙ୍କ ପ୍ରତ୍ୟାବର୍ତ୍ତନ ସ୍ମରଣରେ ଲଦାଖର ଚତୁର୍ଥ ମହାନ ବୌଦ୍ଧ ପର୍ବ।',
-          descriptionHi: 'तुषित देवलोक से भगवान बुद्ध के धरा पर अवतरण की स्मृति में लद्दाख का पावन बौद्ध महोत्सव।',
-          descriptionEn: 'Sacred Tibetan Buddhist festival observed in Ladakh celebrating Lord Buddha descent from Tushita.',
-          isGovernmentHoliday: false,
-        });
-      }
 
       if (
-        !isShukla &&
-        isTithiToday(23) &&
+        ctx.windowFestivals.ahoi &&
         inStates(stateEn, [
           'Rajasthan',
           'Uttar Pradesh',
@@ -507,8 +525,7 @@ export function addNorthCentralStateFestivals(
 
     if (lunarMonthId === 'margasira') {
       if (
-        !isShukla &&
-        isTithiToday(23) &&
+        ctx.windowFestivals.kalabhairav &&
         inStates(stateEn, [
           'Uttar Pradesh',
           'Madhya Pradesh',
@@ -572,7 +589,7 @@ export function addNorthCentralStateFestivals(
       }
 
       if (
-        isPurnimaToday() &&
+        (ctx.isPurnimaDuskToday ?? isPurnimaToday()) &&
         inStates(stateEn, ['Madhya Pradesh', 'Rajasthan', 'Uttar Pradesh', 'Delhi', 'Uttarakhand'])
       ) {
         pushUnique({
@@ -590,19 +607,6 @@ export function addNorthCentralStateFestivals(
     }
 
     if (lunarMonthId === 'pausha') {
-      if (ctx.isShuklaPratipadaToday && stateEn === 'Ladakh') {
-        pushUnique({
-          id: 'losar_ladakh',
-          nameOr: 'ଲୋସାର (ଲଦାଖୀ ପାରମ୍ପରିକ ନବବର୍ଷ)',
-          nameHi: 'लोसार (लद्दाखी पारंपरिक नववर्ष)',
-          nameEn: 'Losar (Ladakhi New Year)',
-          type: 'major',
-          descriptionOr: 'ଲଦାଖର ପାରମ୍ପରିକ ଶୀତକାଳୀନ ନବବର୍ଷ ମହୋତ୍ସବ ଲୋସାର — ମଠ ପ୍ରାର୍ଥନା, ଦୀପମାଳା ଓ ମେଥୋ ମଶାଲ ଯାତ୍ରା।',
-          descriptionHi: 'लद्दाख का पारंपरिक नववर्ष महापर्व लोसार — बौद्ध मठों में विशेष पूजा, नृत्य एवं मेथो मशाल उत्सव।',
-          descriptionEn: 'Official Ladakh New Year festival celebrated on the lunar onset preceding winter solstice (11th lunar month).',
-          isGovernmentHoliday: true,
-        });
-      }
 
       if (
         isShukla &&

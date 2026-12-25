@@ -38,7 +38,7 @@ Branch `feature/calendar-audit`. Har feature ko user ki tarah khola gaya, data k
 
 ## Malik se poochhna hai
 
-1. Ganit ka din ya rajya jo din manata hai: Pongal, Rama Navami (Odisha), Janmashtami 2027, Makar Sankranti 2027 (UP, Gujarat), Cheti Chand 2027.
+1. Tay hua 24 Dec 2026: sarkari list ki tareekh upar, doosri neeche ek line mein (Pongal, Rama Navami, Janmashtami, Makar Sankranti, Cheti Chand). Table: `cloud/audit-panchang.md`.
 2. Guru Simha wala vivah niyam shastra mein Bengal aur Gujarat ke liye bhi hai. Wahan ki koi local list nahi mili, isliye abhi sirf Odisha.
 
 ## Daam aur ad: malik ne tay kiya, 22 Dec 2026 (abhi bana nahi, sab daam ek saath banenge)

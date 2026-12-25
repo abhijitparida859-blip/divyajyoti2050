@@ -1,5 +1,6 @@
-import { calculatePlanetaryPositions, normalizeDegrees } from '../astronomy/ephemeris';
-import { getJulianDay } from '../astronomy/julian';
+import { calculateSunMoonSidereal, normalizeDegrees } from '../astronomy/ephemeris';
+import { getCalibratedEphemerisJulianDay, getJulianCenturies, getJulianDay } from '../astronomy/julian';
+import { moonLatitudeAndDistance } from '../astronomy/eclipseGeometry';
 import { calculateSunTimes } from '../astronomy/solar_lunar';
 import {
   IST_OFFSET_MINUTES,
@@ -60,7 +61,6 @@ export const WEEKDAYS = ['Ravivara', 'Somavara', 'Mangalavara', 'Budhavara', 'Gu
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
 const OBLIQUITY_RAD = 23.4393 * DEG2RAD;
-const MOONRISE_ALT_THRESHOLD_DEG = 0.125; // Meeus apparent lunar horizon (parallax - refraction - semidiameter)
 
 // Fast memoized cache for exact astronomical moonrise & moonset per IST Ahoratra & location
 interface MoonTimesResult {
@@ -84,13 +84,13 @@ function parseIstClockMinutesLocal(t: string): number {
   return h * 60 + mRaw;
 }
 
+/** Height of the Moon's upper edge above the seen horizon in degrees; 0 = moonrise or moonset. */
 function computeMoonAltitudeDeg(instant: Date, latDeg: number, lonDeg: number): number {
-  const planets = calculatePlanetaryPositions(instant);
+  const planets = calculateSunMoonSidereal(instant);
   const jd = getJulianDay(instant);
+  const moon = moonLatitudeAndDistance(getJulianCenturies(getCalibratedEphemerisJulianDay(instant)));
   const lambdaRad = normalizeDegrees(planets.moon + planets.ayanamsa) * DEG2RAD;
-  const nodeRad = normalizeDegrees(planets.rahu + planets.ayanamsa) * DEG2RAD;
-  // Lunar orbital inclination 5.145° relative to ecliptic
-  const betaRad = 5.145 * Math.sin(lambdaRad - nodeRad) * DEG2RAD;
+  const betaRad = moon.latitude * DEG2RAD;
 
   const sinDec =
     Math.sin(betaRad) * Math.cos(OBLIQUITY_RAD) +
@@ -112,7 +112,9 @@ function computeMoonAltitudeDeg(instant: Date, latDeg: number, lonDeg: number): 
   const sinAlt =
     Math.sin(latRad) * Math.sin(decRad) +
     Math.cos(latRad) * Math.cos(decRad) * Math.cos(hourAngleRad);
-  return Math.asin(Math.max(-1, Math.min(1, sinAlt))) * RAD2DEG;
+  // Meeus ch. 15: the Moon rises when its centre is 0.7275 x parallax - 34' above the true horizon
+  const parallaxDeg = Math.asin(6378.14 / moon.km) * RAD2DEG;
+  return Math.asin(Math.max(-1, Math.min(1, sinAlt))) * RAD2DEG - (0.7275 * parallaxDeg - 0.5667);
 }
 
 function refineCrossingMinutes(
@@ -128,8 +130,7 @@ function refineCrossingMinutes(
   for (let iter = 0; iter < 8; iter++) {
     const mid = (lo + hi) * 0.5;
     const midAlt =
-      computeMoonAltitudeDeg(istInstantFromTotalMinutes(istCivil, mid), latitude, longitude) -
-      MOONRISE_ALT_THRESHOLD_DEG;
+      computeMoonAltitudeDeg(istInstantFromTotalMinutes(istCivil, mid), latitude, longitude);
     if (isRising ? midAlt < 0 : midAlt >= 0) lo = mid;
     else hi = mid;
   }
@@ -160,8 +161,7 @@ export function calculateAstronomicalMoonTimes(
   const stepMin = 30;
   let prevM = sunriseMin;
   let prevAlt =
-    computeMoonAltitudeDeg(istInstantFromTotalMinutes(istCivil, prevM), latitude, longitude) -
-    MOONRISE_ALT_THRESHOLD_DEG;
+    computeMoonAltitudeDeg(istInstantFromTotalMinutes(istCivil, prevM), latitude, longitude);
 
   let riseMin: number | null = null;
   let setMin: number | null = null;
@@ -169,8 +169,7 @@ export function calculateAstronomicalMoonTimes(
   while (prevM < nextSunriseMin && (riseMin === null || setMin === null)) {
     const curM = Math.min(prevM + stepMin, nextSunriseMin);
     const alt =
-      computeMoonAltitudeDeg(istInstantFromTotalMinutes(istCivil, curM), latitude, longitude) -
-      MOONRISE_ALT_THRESHOLD_DEG;
+      computeMoonAltitudeDeg(istInstantFromTotalMinutes(istCivil, curM), latitude, longitude);
     if (riseMin === null && prevAlt < 0 && alt >= 0) {
       riseMin = refineCrossingMinutes(istCivil, prevM, curM, latitude, longitude, true);
     }
@@ -192,13 +191,11 @@ export function calculateAstronomicalMoonTimes(
     let extRiseMin: number | null = null;
     let extPrevM = nextSunriseMin;
     let extPrevAlt =
-      computeMoonAltitudeDeg(istInstantFromTotalMinutes(istCivil, extPrevM), latitude, longitude) -
-      MOONRISE_ALT_THRESHOLD_DEG;
+      computeMoonAltitudeDeg(istInstantFromTotalMinutes(istCivil, extPrevM), latitude, longitude);
     while (extPrevM < nextSunriseMin + 180 && extRiseMin === null) {
       const curM = Math.min(extPrevM + stepMin, nextSunriseMin + 180);
       const alt =
-        computeMoonAltitudeDeg(istInstantFromTotalMinutes(istCivil, curM), latitude, longitude) -
-        MOONRISE_ALT_THRESHOLD_DEG;
+        computeMoonAltitudeDeg(istInstantFromTotalMinutes(istCivil, curM), latitude, longitude);
       if (extPrevAlt < 0 && alt >= 0) {
         extRiseMin = refineCrossingMinutes(istCivil, extPrevM, curM, latitude, longitude, true);
       }
@@ -262,11 +259,11 @@ function findAngleInstant(
   targetDeg: number,
   currentDeg: number,
   degPerDay: number,
-  angleAt: (p: ReturnType<typeof calculatePlanetaryPositions>) => number
+  angleAt: (p: ReturnType<typeof calculateSunMoonSidereal>) => number
 ): Date {
   const startMs = startDate.getTime();
   const signedDist = (ms: number): number => {
-    let diff = normalizeDegrees(angleAt(calculatePlanetaryPositions(new Date(ms)))) - targetDeg;
+    let diff = normalizeDegrees(angleAt(calculateSunMoonSidereal(new Date(ms)))) - targetDeg;
     if (diff > 180) diff -= 360;
     if (diff < -180) diff += 360;
     return diff;
@@ -353,7 +350,7 @@ function isNextIstCivilDay(
 export function calculatePanjika(date: Date = new Date(), latitude: number = 19.8135, longitude: number = 85.8312): DayPanjika {
   // Odisha civil time (IST) anchoring — every clock value is expressed in IST so
   // the result depends only on the instant passed in, never on the host timezone.
-  const planets = calculatePlanetaryPositions(date);
+  const planets = calculateSunMoonSidereal(date);
   const sunTimes = calculateSunTimes(date, latitude, longitude, IST_OFFSET_MINUTES);
   const istCivil = getIstCivilDateParts(date);
   const istWeekday = getCivilWeekday(istCivil);
