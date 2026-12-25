@@ -47,7 +47,8 @@ export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClo
       tabIndex={-1}
       data-testid={testId}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
+        // A key pressed in a book or sheet on top comes through here too (portal): that one closes, not this
+        if (e.key === 'Escape' && e.currentTarget.contains(e.target as Node)) onClose();
       }}
       data-detail-screen=""
       className={`dj-page fixed inset-0 ${zClass} flex flex-col bg-dj-bg text-dj-text outline-none print:hidden ${skin ?? ''}`}
