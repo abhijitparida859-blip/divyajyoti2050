@@ -321,7 +321,10 @@ export const FullCompass: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       tabIndex={-1}
       data-testid="full-compass"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
+        if (e.key !== 'Escape') return;
+        // Only the compass closes: the sheet it was opened from listens for Escape too
+        e.stopPropagation();
+        onClose();
       }}
       className="dj-page fixed inset-0 z-[10050] flex flex-col bg-dj-bg text-dj-text outline-none"
     >
