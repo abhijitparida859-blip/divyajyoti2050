@@ -1687,11 +1687,11 @@ html.dj-lens-hold, html.dj-lens-hold * { -webkit-user-select: none !important; u
 }
 
 /* A full window (a tool screen, Settings, Services) lies over the page: what moves below it rests
-   (core/perf/pageLife.ts sets the mark). */
+   (core/perf/pageLife.ts sets the mark). Not while a page is drawn for a PDF or picture: its fade-in must run. */
 @media screen {
-  html[data-dj-covered] main *,
-  html[data-dj-covered] main *::before,
-  html[data-dj-covered] main *::after { animation-play-state: paused !important; }
+  html[data-dj-covered]:not(.dj-page-capture) main *,
+  html[data-dj-covered]:not(.dj-page-capture) main *::before,
+  html[data-dj-covered]:not(.dj-page-capture) main *::after { animation-play-state: paused !important; }
 }
 
 /* The desk the open book lies on: a soft pool of light round the book. */

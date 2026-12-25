@@ -469,17 +469,6 @@ const MainAppContent: React.FC = () => {
           REDESIGNED_TABS.has(activeTab) ? 'dj-page pb-4 md:pb-8' : 'dj-legacy-page pb-16 md:pb-12'
         } flex-1 max-w-[1440px] w-full min-w-0 mx-auto p-3 sm:p-5 md:p-7 relative z-10`}
       >
-        <ErrorBoundary key={activeTab} language={language}>
-          <Suspense fallback={pageWait}>
-            <TabScrollReset activeTab={activeTab} onReset={scrollPageToTop} />
-            {activeTab === 'panjika' && <PanjikaView onNavigate={handleTabChange} />}
-            {activeTab === 'calendar' && <OdiaCalendarView onNavigate={handleTabChange} />}
-            {activeTab === 'jataka' && <KundaliRenderer onNavigate={handleTabChange} />}
-            {activeTab === 'milan' && <MilanMatchView onNavigate={handleTabChange} />}
-            {activeTab === 'todo' && <SmartVedicTodo />}
-            {activeTab === 'palm' && <AdvancePalmReader onNavigate={handleTabChange} />}
-          </Suspense>
-        </ErrorBoundary>
         {/* A japa or a meditation that runs goes on unseen while another page is open */}
         <SoundPageHost page="mala" activeTab={activeTab}>
           <ErrorBoundary language={language}>
@@ -495,6 +484,17 @@ const MainAppContent: React.FC = () => {
             </Suspense>
           </ErrorBoundary>
         </SoundPageHost>
+        <ErrorBoundary key={activeTab} language={language}>
+          <Suspense fallback={pageWait}>
+            <TabScrollReset activeTab={activeTab} onReset={scrollPageToTop} />
+            {activeTab === 'panjika' && <PanjikaView onNavigate={handleTabChange} />}
+            {activeTab === 'calendar' && <OdiaCalendarView onNavigate={handleTabChange} />}
+            {activeTab === 'jataka' && <KundaliRenderer onNavigate={handleTabChange} />}
+            {activeTab === 'milan' && <MilanMatchView onNavigate={handleTabChange} />}
+            {activeTab === 'todo' && <SmartVedicTodo />}
+            {activeTab === 'palm' && <AdvancePalmReader onNavigate={handleTabChange} />}
+          </Suspense>
+        </ErrorBoundary>
 
         {/* Polite Non-Intrusive Bottom Strip for Free Users (Zero Ads on Japa Mala, Meditation, or PRO) */}
         <SmartBannerAd activeTab={activeTab} />
