@@ -15,7 +15,7 @@ type Lang = 'or' | 'hi' | 'en';
 type Tri = { or: string; hi: string; en: string };
 
 const T: Record<'skip' | 'back' | 'next' | 'start' | 'done' | 'label', Tri> = {
-  skip: { or: 'ଛାଡନ୍ତୁ', hi: 'छोड़ें', en: 'Skip' },
+  skip: { or: 'ଛାଡ଼ନ୍ତୁ', hi: 'छोड़ें', en: 'Skip' },
   back: { or: 'ପଛକୁ', hi: 'पीछे', en: 'Back' },
   next: { or: 'ଆଗକୁ', hi: 'आगे', en: 'Next' },
   start: { or: 'ଦେଖାନ୍ତୁ', hi: 'दिखाइए', en: 'Show me' },

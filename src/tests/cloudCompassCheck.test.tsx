@@ -76,6 +76,11 @@ describe('Compass cloud check', () => {
     }
   });
 
+  it('keeps Escape to itself, so the sheet under it stays open', () => {
+    const page = readFileSync('src/components/compass/FullCompass.tsx', 'utf8');
+    expect(page).toMatch(/if \(e\.key !== 'Escape'\) return;[\s\S]{0,120}e\.stopPropagation\(\);\s*onClose\(\);/);
+  });
+
   it('turns the heading with the screen when the phone is held sideways', () => {
     expect(headingFromEvent({ absolute: true, alpha: 90 }, 0)).toBe(270);
     expect(headingFromEvent({ absolute: true, alpha: 90 }, 90)).toBe(0);

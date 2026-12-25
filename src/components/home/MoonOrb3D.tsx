@@ -13,6 +13,7 @@ import { Moon, Compass, Sparkles, Eye, X, Orbit, Sun, Pause, Play, Clock } from 
 import { DayPanjika } from '../../types/panjika';
 import { useI18n } from '../../localization/i18n';
 import { useBackToClose } from '../../core/ui/useBackToClose';
+import { MoonPhaseDisc } from './SunMoonPicture';
 import { calculatePlanetaryPositions, normalizeDegrees } from '../../core/astronomy/ephemeris';
 import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import {
@@ -70,6 +71,8 @@ export const MoonOrb3D: React.FC<Props> = ({
   const { language, formatNumber, formatTime, tNakshatra, tTithiFromKey } = useI18n();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+  /** This phone cannot draw 3D (no WebGL): a flat Moon with the same phase takes the place. */
+  const [glFailed, setGlFailed] = useState(false);
   useBackToClose(open, 'djMoonDetail', () => setOpen(false));
   const [autoRotate, setAutoRotate] = useState(true);
   const autoRotateRef = useRef(true);
@@ -196,8 +199,10 @@ export const MoonOrb3D: React.FC<Props> = ({
         powerPreference: 'high-performance',
       });
     } catch {
+      setGlFailed(true);
       return;
     }
+    setGlFailed(false);
     renderer.setSize(width, height);
     renderer.setPixelRatio(getSafePixelRatio(1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -394,8 +399,8 @@ export const MoonOrb3D: React.FC<Props> = ({
           }}
         />
 
-        {/* Top-right Pause/Resume Spin Control */}
-        <button
+        {/* Top-right Pause/Resume Spin Control (nothing spins on the flat Moon) */}
+        {!glFailed && <button
           type="button"
           onClick={() => setAutoRotate((v) => !v)}
           title={autoRotate ? L('ଘୂର୍ଣ୍ଣନ ରୋକନ୍ତୁ', 'घूर्णन रोकें', 'Pause Rotation') : L('ଘୂର୍ଣ୍ଣନ ଆରମ୍ଭ କରନ୍ତୁ', 'घूर्णन शुरू करें', 'Resume Rotation')}
@@ -403,7 +408,7 @@ export const MoonOrb3D: React.FC<Props> = ({
         >
           {autoRotate ? <Pause className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
           <span>{autoRotate ? L('ଘୂର୍ଣ୍ଣନ', 'घूर्णन', 'Spin') : L('ସ୍ଥିର', 'स्थिर', 'Paused')}</span>
-        </button>
+        </button>}
 
         {/* Three.js WebGL Mount */}
         <div
@@ -415,6 +420,17 @@ export const MoonOrb3D: React.FC<Props> = ({
           title={L('ଚନ୍ଦ୍ର ଗୋଲକ ଘୂରାଇବା ପାଇଁ ଡ୍ରାଗ୍ କରନ୍ତୁ', 'चंद्र गोलक घुमाने के लिए ड्रैग करें', 'Drag to rotate Moon')}
           className="relative z-10 h-[240px] sm:h-[280px] w-full cursor-grab active:cursor-grabbing touch-none"
         />
+
+        {glFailed && (
+          <div data-testid="moon-flat" className="pointer-events-none absolute inset-0 z-10 p-8">
+            <MoonPhaseDisc
+              large
+              illum={liveLunarState.illum}
+              waxing={liveLunarState.isShukla}
+              ariaLabel={L('ଆଜିର ଚନ୍ଦ୍ର କଳା', 'चंद्रमा की आज की कला', "The Moon's phase now")}
+            />
+          </div>
+        )}
 
         {/* Bottom Overlay inside 3D Viewport: Live Active Tithi & Phase Name */}
         <div className="pointer-events-none absolute inset-x-2.5 bottom-2 z-20 flex items-center justify-between gap-2">
@@ -561,6 +577,11 @@ export const MoonOrb3D: React.FC<Props> = ({
                           liveLunarState.livePanjika.moonriseNextDay ? L(' (+ପରଦିନ)', ' (+अगला दिन)', ' (+1d)') : ''
                         }`}
                   </div>
+                  {liveLunarState.livePanjika.noMoonset && (
+                    <div className="text-[0.6875rem] text-slate-300 mt-0.5">
+                      {L('ଆଜି ଚନ୍ଦ୍ରାସ୍ତ ନାହିଁ', 'आज चंद्रास्त नहीं', 'No moonset today')}
+                    </div>
+                  )}
                   {liveLunarState.livePanjika.moonset && (
                     <div className="text-[0.6875rem] text-slate-300 mt-0.5">
                       {L('ଚନ୍ଦ୍ରାସ୍ତ:', 'चंद्रास्त:', 'Moonset:')} {formatTime(liveLunarState.livePanjika.moonset)}

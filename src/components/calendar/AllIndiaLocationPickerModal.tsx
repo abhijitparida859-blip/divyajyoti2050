@@ -561,7 +561,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">
                   {L(
-                    `${selectedStateObj.or} ର ଜିଲ୍ଲା (${localDigits(districts.length, 'or')})`,
+                    `${selectedStateObj.or}ର ଜିଲ୍ଲା (${localDigits(districts.length, 'or')})`,
                     `${selectedStateObj.hi} के ज़िले (${localDigits(districts.length, 'hi')})`,
                     `Districts of ${selectedStateObj.en} (${districts.length})`
                   )}

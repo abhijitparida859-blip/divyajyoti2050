@@ -1,6 +1,7 @@
 import type { StateFestivalContext } from './indianStateFestivals';
 import type { StateFestivalHelpers } from './northCentralFestivals';
 import type { DynamicOdiaDayInfo } from './odia_calendar_engine';
+import { isTibetanDay } from './tibetanCalendar';
 
 export const EAST_NORTHEAST_STATES: readonly string[] = [
   'West Bengal',
@@ -18,6 +19,19 @@ export const EAST_NORTHEAST_STATES: readonly string[] = [
 function inStates(stateEn: string, allowed: readonly string[]): boolean {
   return allowed.includes(stateEn);
 }
+
+/** Saga Dawa: the full moon of the fourth Tibetan month (Sikkim's list: 31 May 2026, 18 June 2027). */
+export const sagaDawa = (isGovernmentHoliday: boolean): DynamicOdiaDayInfo['festivals'][number] => ({
+  id: 'saga_dawa',
+  nameOr: 'ସାଗା ଦାୱା (ବୁଦ୍ଧଙ୍କ ଜନ୍ମ, ବୋଧି ଓ ନିର୍ବାଣ ଦିବସ)',
+  nameHi: 'सागा दावा (बुद्ध के जन्म, बोधि व निर्वाण का दिन)',
+  nameEn: 'Saga Dawa',
+  type: 'major',
+  descriptionOr: 'ତିବ୍ବତୀ ପଞ୍ଚାଙ୍ଗର ଚତୁର୍ଥ ମାସର ପୂର୍ଣ୍ଣିମା; ଭଗବାନ ବୁଦ୍ଧଙ୍କ ଜନ୍ମ, ବୋଧିଲାଭ ଓ ମହାପରିନିର୍ବାଣ ସ୍ମରଣରେ ମଠରେ ପୂଜା।',
+  descriptionHi: 'तिब्बती पंचांग के चौथे महीने की पूर्णिमा; भगवान बुद्ध के जन्म, बोधि और महापरिनिर्वाण की याद में मठों में पूजा।',
+  descriptionEn: 'Full moon of the fourth month of the Tibetan calendar: prayers for the birth, awakening and passing of Lord Buddha.',
+  isGovernmentHoliday,
+});
 
 /**
  * Adds authentic regional festivals, vratas, state foundation days, and gazetted/public
@@ -54,6 +68,91 @@ export function addEastNortheastStateFestivals(
   };
 
   const { isTithiToday, isPurnimaToday, addFixed } = helpers;
+
+  // Buddhist festivals: days of the Tibetan calendar, never of a Hindu month (tibetanCalendar.ts)
+  const tibetan = (month: number, day: number) =>
+    ctx.localYear !== undefined && isTibetanDay({ year: ctx.localYear, month: localMonth, day: localDay }, month, day);
+  if (inStates(stateEn, ['Sikkim', 'Arunachal Pradesh']) && tibetan(1, 1)) {
+    pushUnique({
+      id: 'losar_tibetan',
+      nameOr: 'ଲୋସାର (ହିମାଳୟୀ ବୌଦ୍ଧ ନବବର୍ଷ)',
+      nameHi: 'लोसार (तिब्बती / मोनपा नववर्ष)',
+      nameEn: 'Losar (Tibetan / Monpa New Year)',
+      type: 'major',
+      descriptionOr: 'ସିକ୍କିମ ଓ ଅରୁଣାଚଳ ପ୍ରଦେଶର ତୱାଙ୍ଗ-ବୋମଡିଲାରେ ମହାସମାରୋହରେ ପାଳିତ ହିମାଳୟୀ ନବବର୍ଷ ଲୋସାର (ସରକାରୀ ଛୁଟି)।',
+      descriptionHi: 'सिक्किम तथा अरुणाचल प्रदेश के तवांग-बोमडिला में हर्षोल्लास से मनाया जाने वाला हिमालयी नववर्ष लोसार (राजकीय अवकाश)।',
+      descriptionEn: 'Official State Holiday in Sikkim & Arunachal Pradesh celebrating the traditional Himalayan Losar New Year.',
+      isGovernmentHoliday: true,
+    });
+  }
+  if (stateEn === 'Sikkim' && tibetan(1, 15)) {
+    pushUnique({
+      id: 'bhumchu',
+      nameOr: 'ଭୁମଚୁ ଉତ୍ସବ (ତାଶିଡିଙ୍ଗ ମଠ ପବିତ୍ର କଳସ ଦର୍ଶନ)',
+      nameHi: 'भुमचु महोत्सव (ताशिडिंग मठ पवित्र कलश दर्शन)',
+      nameEn: 'Bhumchu Festival (Tashiding Monastery)',
+      type: 'puja',
+      descriptionOr: 'ପଶ୍ଚିମ ସିକ୍କିମର ପବିତ୍ର ତାଶିଡିଙ୍ଗ ମଠରେ ଫାଲଗୁନ ପୂର୍ଣ୍ଣିମାରେ ପବିତ୍ର ଭୁମଚୁ ଜଳକଳସ ଉନ୍ମୋଚନ ଉତ୍ସବ।',
+      descriptionHi: 'पश्चिम सिक्किम के पावन ताशिडिंग मठ में फाल्गुन पूर्णिमा पर पवित्र भुमचु जल कलश उत्सव।',
+      descriptionEn: 'Sacred sacred-water vase opening ceremony celebrated at Tashiding Monastery in Sikkim on Phalguna Purnima.',
+      isGovernmentHoliday: false,
+    });
+  }
+  if (inStates(stateEn, ['Sikkim', 'Arunachal Pradesh']) && tibetan(4, 15)) {
+    pushUnique(sagaDawa(stateEn === 'Sikkim'));
+  }
+  if (stateEn === 'Sikkim' && tibetan(6, 4)) {
+    pushUnique({
+      id: 'drukpa_tshechi',
+      nameOr: 'ଦ୍ରୁକପା ଛେଚି (ବୁଦ୍ଧ ପ୍ରଥମ ଧର୍ମୋପଦେଶ ଦିବସ)',
+      nameHi: 'द्रुकपा छेची (प्रथम धर्मचक्र प्रवर्तन दिवस)',
+      nameEn: 'Drukpa Tshechi',
+      type: 'major',
+      descriptionOr: 'ସାରନାଥରେ ଭଗବାନ ବୁଦ୍ଧଙ୍କ ପ୍ରଥମ ଚତୁରାର୍ଯ୍ୟ ସତ୍ୟ ଧର୍ମୋପଦେଶ ସ୍ମୃତିରେ ସିକ୍କିମର ପବିତ୍ର ଦ୍ରୁକପା ଛେଚି (ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି)।',
+      descriptionHi: 'सारनाथ में भगवान बुद्ध के प्रथम धर्मचक्र प्रवर्तन की स्मृति में सिक्किम का पावन द्रुकपा छेची पर्व (राजकीय एवं बैंक अवकाश)।',
+      descriptionEn: 'Official Sikkim State & Bank Holiday commemorating Lord Buddha first sermon of the Four Noble Truths.',
+      isGovernmentHoliday: true,
+    });
+  }
+  if (stateEn === 'Sikkim' && tibetan(7, 15)) {
+    pushUnique({
+      id: 'pang_lhabsol',
+      nameOr: 'ପାଙ୍ଗ ଳାବସୋଲ (କାଞ୍ଚନଜଙ୍ଘା ପୂଜା ଉତ୍ସବ)',
+      nameHi: 'पांग ल्हाबसोल (कंचनजंगा पूजा महापर्व)',
+      nameEn: 'Pang Lhabsol',
+      type: 'major',
+      descriptionOr: 'ସିକ୍କିମର ରକ୍ଷକ ଦେବତା ମାଉଣ୍ଟ କାଞ୍ଚନଜଙ୍ଘାଙ୍କ ବନ୍ଦନା ଓ ପବିତ୍ର ଭାତୃତ୍ୱ ପର୍ବ ପାଙ୍ଗ ଳାବସୋଲ (ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି)।',
+      descriptionHi: 'सिक्किम के संरक्षक पर्वत देव माउंट कंचनजंगा की वंदना एवं पवित्र बंधुत्व महापर्व पांग ल्हाबसोल (राजकीय एवं बैंक अवकाश)।',
+      descriptionEn: 'Official Sikkim State & Bank Holiday honoring guardian deity Mount Khangchendzonga with warrior Cham dances.',
+      isGovernmentHoliday: true,
+    });
+  }
+  if (stateEn === 'Sikkim' && tibetan(9, 22)) {
+    pushUnique({
+      id: 'lhabab_duchen',
+      nameOr: 'ଳାବବ ଦୁଚେନ୍ (ବୁଦ୍ଧ ଅବତରଣ ଦିବସ)',
+      nameHi: 'ल्हाबब दुचेन (बुद्ध अवतरण दिवस)',
+      nameEn: 'Lhabab Duchen',
+      type: 'major',
+      descriptionOr: 'ତୁଷିତ ସ୍ୱର୍ଗରୁ ପୃଥିବୀକୁ ଭଗବାନ ବୁଦ୍ଧଙ୍କ ପବିତ୍ର ଅବତରଣ ସ୍ମୃତିରେ ସିକ୍କିମର ଳାବବ ଦୁଚେନ୍ ପର୍ବ (ସରକାରୀ ଛୁଟି)।',
+      descriptionHi: 'भगवान बुद्ध के पावन अवतरण की स्मृति में सिक्किम का पवित्र बौद्ध पर्व ल्हाबब दुचेन (राजकीय अवकाश)।',
+      descriptionEn: 'Official Sikkim State Holiday marking Lord Buddha sacred descent from the celestial realm.',
+      isGovernmentHoliday: true,
+    });
+  }
+  if (stateEn === 'Sikkim' && tibetan(11, 1)) {
+    pushUnique({
+      id: 'losoong_namsoong',
+      nameOr: 'ଲୋସୁଙ୍ଗ / ନାମସୁଙ୍ଗ (ସିକ୍କିମ ନବବର୍ଷ ଓ ଫସଲ ଉତ୍ସବ)',
+      nameHi: 'लोसूंग / नामसूंग (सिक्किम नववर्ष महापर्व)',
+      nameEn: 'Losoong / Namsoong (Sikkim New Year)',
+      type: 'major',
+      descriptionOr: 'ଭୁଟିଆ ଓ ଲେପ୍ଚା ସମୁଦାୟଙ୍କ ସିକ୍କିମ କୃଷି ନବବର୍ଷ ଲୋସୁଙ୍ଗ-ନାମସୁଙ୍ଗ, ଚାମ୍ ନୃତ୍ୟ ଓ ଆନନ୍ଦ ଉତ୍ସବ (ସରକାରୀ ଛୁଟି)।',
+      descriptionHi: 'सिक्किम के भूटिया व लेप्चा समुदायों का प्रमुख नववर्ष व फसल महापर्व लोसूंग-नामसूंग (राजकीय अवकाश)।',
+      descriptionEn: 'Official Sikkim State Holiday celebrating the Bhutia-Lepcha harvest New Year Losoong & Namsoong.',
+      isGovernmentHoliday: true,
+    });
+  }
 
   // 1. Astronomical Solar Observances (1900-2150+)
   if (isTomorrowMakaraSankranti && stateEn === 'Assam') {
@@ -182,23 +281,6 @@ export function addEastNortheastStateFestivals(
       }
     }
 
-    // Sravana
-    if (lunarMonthId === 'sravana') {
-      if (stateEn === 'Sikkim' && isShukla && isTithiToday(4)) {
-        pushUnique({
-          id: 'drukpa_tshechi',
-          nameOr: 'ଦ୍ରୁକପା ଛେଚି (ବୁଦ୍ଧ ପ୍ରଥମ ଧର୍ମୋପଦେଶ ଦିବସ)',
-          nameHi: 'द्रुकपा छेची (प्रथम धर्मचक्र प्रवर्तन दिवस)',
-          nameEn: 'Drukpa Tshechi',
-          type: 'major',
-          descriptionOr: 'ସାରନାଥରେ ଭଗବାନ ବୁଦ୍ଧଙ୍କ ପ୍ରଥମ ଚତୁରାର୍ଯ୍ୟ ସତ୍ୟ ଧର୍ମୋପଦେଶ ସ୍ମୃତିରେ ସିକ୍କିମର ପବିତ୍ର ଦ୍ରୁକପା ଛେଚି (ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି)।',
-          descriptionHi: 'सारनाथ में भगवान बुद्ध के प्रथम धर्मचक्र प्रवर्तन की स्मृति में सिक्किम का पावन द्रुकपा छेची पर्व (राजकीय एवं बैंक अवकाश)।',
-          descriptionEn: 'Official Sikkim State & Bank Holiday commemorating Lord Buddha first sermon of the Four Noble Truths.',
-          isGovernmentHoliday: true,
-        });
-      }
-    }
-
     // Bhadraba
     if (lunarMonthId === 'bhadraba') {
       if (stateEn === 'Assam' && !isShukla && isTithiToday(20)) {
@@ -240,19 +322,6 @@ export function addEastNortheastStateFestivals(
           isGovernmentHoliday: true,
         });
       }
-      if (stateEn === 'Sikkim' && isPurnimaToday()) {
-        pushUnique({
-          id: 'pang_lhabsol',
-          nameOr: 'ପାଙ୍ଗ ଳାବସୋଲ (କାଞ୍ଚନଜଙ୍ଘା ପୂଜା ଉତ୍ସବ)',
-          nameHi: 'पांग ल्हाबसोल (कंचनजंगा पूजा महापर्व)',
-          nameEn: 'Pang Lhabsol',
-          type: 'major',
-          descriptionOr: 'ସିକ୍କିମର ରକ୍ଷକ ଦେବତା ମାଉଣ୍ଟ କାଞ୍ଚନଜଙ୍ଘାଙ୍କ ବନ୍ଦନା ଓ ପବିତ୍ର ଭାତୃତ୍ୱ ପର୍ବ ପାଙ୍ଗ ଳାବସୋଲ (ସରକାରୀ ଓ ବ୍ୟାଙ୍କ ଛୁଟି)।',
-          descriptionHi: 'सिक्किम के संरक्षक पर्वत देव माउंट कंचनजंगा की वंदना एवं पवित्र बंधुत्व महापर्व पांग ल्हाबसोल (राजकीय एवं बैंक अवकाश)।',
-          descriptionEn: 'Official Sikkim State & Bank Holiday honoring guardian deity Mount Khangchendzonga with warrior Cham dances.',
-          isGovernmentHoliday: true,
-        });
-      }
     }
 
     // Aswina
@@ -272,21 +341,23 @@ export function addEastNortheastStateFestivals(
       }
     }
 
+    // Mera Houchongba: the 15th day of the Meitei month Mera = Aswina Purnima (published: 2024-10-17, 2025-10-07, 2026-10-26)
+    if (lunarMonthId === 'aswina' && stateEn === 'Manipur' && isPurnimaToday()) {
+      pushUnique({
+        id: 'mera_houchongba',
+        nameOr: 'ମେରା ହୌଚୋଙ୍ଗବା (ପାହାଡ଼-ଉପତ୍ୟକା ଏକତା ପର୍ବ)',
+        nameHi: 'मेरा हौचोंगबा (पर्वत-घाटी एकता पर्व)',
+        nameEn: 'Mera Houchongba',
+        type: 'major',
+        descriptionOr: 'ମେଇତେଇ ମାସ ମେରାର ୧୫ତମ ଦିନ; ମଣିପୁରର ପାହାଡ଼ ଓ ଉପତ୍ୟକାର ଲୋକେ ଇମ୍ଫାଲର କଙ୍ଗଲାରେ ଏକାଠି ହୁଅନ୍ତି।',
+        descriptionHi: 'मैतेई महीने मेरा का 15वाँ दिन; मणिपुर के पर्वत और घाटी के लोग इंफाल के कंगला में मिलते हैं।',
+        descriptionEn: 'The 15th day of the Meitei month Mera: people of the hills and the valley of Manipur meet at Kangla in Imphal.',
+        isGovernmentHoliday: false,
+      });
+    }
+
     // Kartika
     if (lunarMonthId === 'kartika') {
-      if (stateEn === 'Sikkim' && !isShukla && isTithiToday(22)) {
-        pushUnique({
-          id: 'lhabab_duchen',
-          nameOr: 'ଳାବବ ଦୁଚେନ୍ (ବୁଦ୍ଧ ଅବତରଣ ଦିବସ)',
-          nameHi: 'ल्हाबब दुचेन (बुद्ध अवतरण दिवस)',
-          nameEn: 'Lhabab Duchen',
-          type: 'major',
-          descriptionOr: 'ତୁଷିତ ସ୍ୱର୍ଗରୁ ପୃଥିବୀକୁ ଭଗବାନ ବୁଦ୍ଧଙ୍କ ପବିତ୍ର ଅବତରଣ ସ୍ମୃତିରେ ସିକ୍କିମର ଳାବବ ଦୁଚେନ୍ ପର୍ବ (ସରକାରୀ ଛୁଟି)।',
-          descriptionHi: 'भगवान बुद्ध के पावन अवतरण की स्मृति में सिक्किम का पवित्र बौद्ध पर्व ल्हाबब दुचेन (राजकीय अवकाश)।',
-          descriptionEn: 'Official Sikkim State Holiday marking Lord Buddha sacred descent from the celestial realm.',
-          isGovernmentHoliday: true,
-        });
-      }
       if (stateEn === 'West Bengal' && isShukla && isTithiToday(9)) {
         pushUnique({
           id: 'jagaddhatri_puja',
@@ -302,52 +373,6 @@ export function addEastNortheastStateFestivals(
       }
     }
 
-    // Pausha
-    if (lunarMonthId === 'pausha') {
-      if (stateEn === 'Sikkim' && isShuklaPratipadaToday) {
-        pushUnique({
-          id: 'losoong_namsoong',
-          nameOr: 'ଲୋସୁଙ୍ଗ / ନାମସୁଙ୍ଗ (ସିକ୍କିମ ନବବର୍ଷ ଓ ଫସଲ ଉତ୍ସବ)',
-          nameHi: 'लोसूंग / नामसूंग (सिक्किम नववर्ष महापर्व)',
-          nameEn: 'Losoong / Namsoong (Sikkim New Year)',
-          type: 'major',
-          descriptionOr: 'ଭୁଟିଆ ଓ ଲେପ୍ଚା ସମୁଦାୟଙ୍କ ସିକ୍କିମ କୃଷି ନବବର୍ଷ ଲୋସୁଙ୍ଗ-ନାମସୁଙ୍ଗ, ଚାମ୍ ନୃତ୍ୟ ଓ ଆନନ୍ଦ ଉତ୍ସବ (ସରକାରୀ ଛୁଟି)।',
-          descriptionHi: 'सिक्किम के भूटिया व लेप्चा समुदायों का प्रमुख नववर्ष व फसल महापर्व लोसूंग-नामसूंग (राजकीय अवकाश)।',
-          descriptionEn: 'Official Sikkim State Holiday celebrating the Bhutia-Lepcha harvest New Year Losoong & Namsoong.',
-          isGovernmentHoliday: true,
-        });
-      }
-    }
-
-    // Phalguna
-    if (lunarMonthId === 'phalguna') {
-      if (inStates(stateEn, ['Sikkim', 'Arunachal Pradesh']) && isShuklaPratipadaToday) {
-        pushUnique({
-          id: 'losar_tibetan',
-          nameOr: 'ଲୋସାର (ହିମାଳୟୀ ବୌଦ୍ଧ ନବବର୍ଷ)',
-          nameHi: 'लोसार (तिब्बती / मोनपा नववर्ष)',
-          nameEn: 'Losar (Tibetan / Monpa New Year)',
-          type: 'major',
-          descriptionOr: 'ସିକ୍କିମ ଓ ଅରୁଣାଚଳ ପ୍ରଦେଶର ତୱାଙ୍ଗ-ବୋମଡିଲାରେ ମହାସମାରୋହରେ ପାଳିତ ହିମାଳୟୀ ନବବର୍ଷ ଲୋସାର (ସରକାରୀ ଛୁଟି)।',
-          descriptionHi: 'सिक्किम तथा अरुणाचल प्रदेश के तवांग-बोमडिला में हर्षोल्लास से मनाया जाने वाला हिमालयी नववर्ष लोसार (राजकीय अवकाश)।',
-          descriptionEn: 'Official State Holiday in Sikkim & Arunachal Pradesh celebrating the traditional Himalayan Losar New Year.',
-          isGovernmentHoliday: true,
-        });
-      }
-      if (stateEn === 'Sikkim' && isPurnimaToday()) {
-        pushUnique({
-          id: 'bhumchu',
-          nameOr: 'ଭୁମଚୁ ଉତ୍ସବ (ତାଶିଡିଙ୍ଗ ମଠ ପବିତ୍ର କଳସ ଦର୍ଶନ)',
-          nameHi: 'भुमचु महोत्सव (ताशिडिंग मठ पवित्र कलश दर्शन)',
-          nameEn: 'Bhumchu Festival (Tashiding Monastery)',
-          type: 'puja',
-          descriptionOr: 'ପଶ୍ଚିମ ସିକ୍କିମର ପବିତ୍ର ତାଶିଡିଙ୍ଗ ମଠରେ ଫାଲଗୁନ ପୂର୍ଣ୍ଣିମାରେ ପବିତ୍ର ଭୁମଚୁ ଜଳକଳସ ଉନ୍ମୋଚନ ଉତ୍ସବ।',
-          descriptionHi: 'पश्चिम सिक्किम के पावन ताशिडिंग मठ में फाल्गुन पूर्णिमा पर पवित्र भुमचु जल कलश उत्सव।',
-          descriptionEn: 'Sacred sacred-water vase opening ceremony celebrated at Tashiding Monastery in Sikkim on Phalguna Purnima.',
-          isGovernmentHoliday: false,
-        });
-      }
-    }
   }
 
   // 3. Dynamic Weekday & Official Fixed State Festivals / Holidays

@@ -66,7 +66,7 @@ function openApp(store: Record<string, string>, istMinutes: number) {
 }
 
 const SEEN = { divyajyoti_splash_seen_v1: '1', divyajyoti_lang: 'hi' };
-const memory = (m: Partial<WelcomeMemory>) => JSON.stringify({ state: 'Odisha', shrine: '/textures/skyline/odisha.webp', rise: 378, set: 1033, ...m });
+const memory = (m: Partial<WelcomeMemory>) => JSON.stringify({ state: 'Odisha', shrine: '/textures/skyline/odisha.webp', rise: 379, set: 1033, ...m });
 
 describe('Welcome "Pratham Kiran": the first open', () => {
   it('needs only two small pictures and the logo, all part of the app', () => {
@@ -126,7 +126,7 @@ describe('Welcome: every later open', () => {
       expect(mem.has(WELCOME_MEMORY_KEY)).toBe(false);
       saveUserLocation(ODISHA_CITIES.find((c) => c.id === 'bhubaneswar')!);
       rememberWelcome(now);
-      expect(JSON.parse(mem.get(WELCOME_MEMORY_KEY)!)).toEqual({ state: 'Odisha', shrine: '/textures/skyline/odisha.webp', rise: 378, set: 1033 });
+      expect(JSON.parse(mem.get(WELCOME_MEMORY_KEY)!)).toEqual({ state: 'Odisha', shrine: '/textures/skyline/odisha.webp', rise: 379, set: 1033 });
       saveUserLocation(getRepresentativeLocationForState('Delhi'), { guess: true });
       rememberWelcome(now);
       expect(JSON.parse(mem.get(WELCOME_MEMORY_KEY)!)).toMatchObject({ state: '', shrine: '' });
