@@ -87,6 +87,9 @@ purani tareekh. Doosri tareekh tyohar ke neeche ek chhoti line mein, list ke naa
 Baaki saal: list aane tak app usi niyam se chalta hai jo in listein ka hai. Odisha ki 2019 aur 2021 se 2025 ki listein is niyam se milti hain
 (Sankranti 14 Jan 2023 aur Janmashtami 30 Aug 2021 pehle ek din galat the). Naye saal ki list aane par `governmentDates.ts` mein ek line jodni hoti hai.
 
+Nandotsava (Odisha) pehle Janmashtami ke do din baad aata tha, ab agle din: 16 Aug 2025, 5 Sep 2026, 25 Aug 2027.
+Banabhoji Besha uske saath likha tha; woh Bhadraba Krishna Dashami ka besha hai aur apni jagah alag se hai.
+
 **Jo is niyam mein nahi baithe:**
 - Netrotsava 2026 (Odisha): kisi sarkari list mein naam nahi. App mein 15 July, aur pehle se likha hai ki yeh ek din pehle bhi ho sakta hai.
 - Cheiraoba (Manipur): sarkari list mein dono din chhutti hai. Sajibu wala din upar, "ek aur Cheiraoba: 14 April" note mein.
@@ -112,12 +115,15 @@ Bina chhape source ki parampara: Dishashool ke upay ("dahi khakar jaayein"), tit
   Bina 3D wala Chand, grahon ka note, theek ki hui Hera Panchami (20 Jul 2026) aur sab tools ki patti theek dikhe.
 - Wahan 3 cheezein aur mili, theek ki: Purnima ki raat "Margasira, Krishna Paksha" likha aata tha, ab naya mahina "Pausha" (dakshin aur pashchim mein
   Amavasya ke baad); pahad ke peeche aadha chhupa grah ka naam ab nahi likha jaata; Odia ke 3 shabd (ଛାଡ଼ନ୍ତୁ, ପଡ଼ୁଥିବା, ବଡ଼ବଡ଼ୁଆ).
+- 25 Dec raat test app phir: Hindi aur English; baaki 5 rang (Tulsi, Neelkanth, Ganga, Sandal, Basanti); compass (computer par saaf likha aata hai ki
+  compass phone mein khulega); kitaab ka PDF save (15 panne, file bani); 24 Aug 2027 ka Janmashtami note teeno bhasha mein; Nandotsava 25 Aug.
+  Do cheezein mili, theek ki: Hindi note mein ank "25" ki jagah "२५"; keyboard ka Esc compass ke saath neeche wali patti bhi band karta tha.
 
 ## Nahi dekha
 - 360 aur 414 px ki asli chaudai (mera browser 500 se chhota nahi hota), asli phone, tablet.
 - 3D: Chand, Navagraha aur mandir ghoomte hue; panna palatne ki aawaz.
-- Baaki 5 rang; compass kholna; PDF save aur WhatsApp par bhejna.
-- Is branch ka test app Hindi aur English mein; yeh aakhri 3 sudhaar screen par.
+- Compass ghoomta hua (phone chahiye); PDF ke andar ke panne khol kar; PDF WhatsApp par bhejna.
+- Aakhri do sudhaar (Hindi ank, Esc) screen par nahi, sirf test se.
 
 ## Tools ki jagah
 Upar ki patti (Muhurat, Rashifal, Grah, Tyohar, Sab) aur teen group user ke kaam ke kram mein hain, isliye kuch nahi hilaya. Ek idea neeche hai.
@@ -127,7 +133,7 @@ Dono isi Surya-Chandra hisaab par chalte hain. 600 janm: sabse bada farak pehle 
 Surya rashi badli, sab theek kinare wale. 300 jodi: Guna mein koi badlaav nahi.
 
 ## Test
-25 Dec, main ka naya version (kitaab wala kaam) milane ke baad: `npx tsc --noEmit` 0 galti; `npx vitest run` 1,760 paas, 1 fail; `npm run build` theek (25 second).
+25 Dec, main ka naya version (kitaab aur zoom lens, PR 57 aur 60) milane ke baad: `npx tsc --noEmit` 0 galti; `npx vitest run` 1,762 paas, 1 fail; `npm run build` theek (25 second).
 Fail wala `nativeAlarms.test.tsx` hai: woh `android/` folder ki apne aap bani file dekhta hai, main par bhi cloud mein yahi fail hota hai.
 Naye test: `governmentDates`, `sunAccuracy`, `tibetanCalendar`, `panchangFestivalRules`, `panchangBookWording`, aur `grahaGochar` mein ek naya.
 
