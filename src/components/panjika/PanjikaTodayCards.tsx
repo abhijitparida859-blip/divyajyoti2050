@@ -729,7 +729,7 @@ export const PanjikaRulesCard: React.FC<{ language: Language; rules: DayRule[] }
             <div className="min-w-0 flex-1">
               <div className="text-sm text-dj-muted leading-snug">{r.label}</div>
               <div className="text-base font-medium leading-snug break-words">{r.value}</div>
-              {r.note && <div className="mt-0.5 text-sm text-dj-muted leading-snug break-words">{r.note}</div>}
+              {r.note && <div className="mt-0.5 whitespace-pre-line text-sm text-dj-muted leading-snug break-words">{r.note}</div>}
             </div>
           </li>
         ))}

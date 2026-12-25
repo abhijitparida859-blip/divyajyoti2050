@@ -101,16 +101,26 @@ describe('festival days of the government lists', () => {
   }, 120_000);
 });
 
+describe('Nandotsava', () => {
+  it('is the day after Janmashtami in Odisha', () => {
+    for (const [janmashtami, next] of [['2023-09-06', '2023-09-07'], ['2025-08-15', '2025-08-16'], ['2026-09-04', '2026-09-05'], ['2027-08-24', '2027-08-25']]) {
+      expect(shownOn('Odisha', 'janmashtami', janmashtami)).toEqual([janmashtami]);
+      const days = [-3, -2, -1, 0, 1, 2, 3].map((o) => dayOf('Odisha', next, o)).filter((d) => d.festivals.some((f) => f.id === 'nandotsava'));
+      expect(days.map((d) => d.dateStr)).toEqual([next]);
+    }
+  });
+});
+
 describe('the line about the other day', () => {
   it('names the list and its day, in three languages', () => {
     const odisha = textOf('Odisha', 'janmashtami', '2027-08-24');
-    expect(odisha.or).toMatch(/^ଭାରତ ସରକାରଙ୍କ ତାଲିକାରେ: ୨୫ ଅଗଷ୍ଟ। /);
-    expect(odisha.hi).toMatch(/^भारत सरकार की सूची में: 25 अगस्त। /);
-    expect(odisha.en).toMatch(/^In the Government of India list: 25 August\. /);
+    expect(odisha.or).toMatch(/^ଭାରତ ସରକାରଙ୍କ ତାଲିକାରେ: ୨୫ ଅଗଷ୍ଟ।\n/);
+    expect(odisha.hi).toMatch(/^भारत सरकार की सूची में: २५ अगस्त।\n/);
+    expect(odisha.en).toMatch(/^In the Government of India list: 25 August\.\n/);
     expect(textOf('Kerala', 'janmashtami', '2027-08-24').en).toContain('25 August');
-    expect(textOf('Delhi', 'janmashtami', '2027-08-25').en).toMatch(/^In the government lists of .+: 24 August\. /);
+    expect(textOf('Delhi', 'janmashtami', '2027-08-25').en).toMatch(/^In the government lists of .+: 24 August\.\n/);
     expect(textOf('Odisha', 'mahalaya', '2027-09-30').en).toContain('29 September');
-    expect(textOf('Odisha', 'makara_sankranti', '2027-01-14').hi).toContain('15 जनवरी');
+    expect(textOf('Odisha', 'makara_sankranti', '2027-01-14').hi).toContain('१५ जनवरी');
     expect(textOf('Punjab', 'holi', '2027-03-23').en).toContain('22 March');
     expect(textOf('Odisha', 'rama_navami', '2026-03-27').or).toContain('୨୬ ମାର୍ଚ୍ଚ');
     expect(textOf('Tamil Nadu', 'thai_pongal', '2026-01-15').en).toContain('14 January');
@@ -118,10 +128,10 @@ describe('the line about the other day', () => {
   });
 
   it('names the rule in the years without lists', () => {
-    expect(textOf('Odisha', 'janmashtami', '2022-08-18').en).toMatch(/^By the Ashtami of sunrise \(Vaishnava\): 19 August\. /);
-    expect(textOf('Delhi', 'janmashtami', '2022-08-19').hi).toContain('आधी रात की अष्टमी (स्मार्त): 18 अगस्त');
+    expect(textOf('Odisha', 'janmashtami', '2022-08-18').en).toMatch(/^By the Ashtami of sunrise \(Vaishnava\): 19 August\.\n/);
+    expect(textOf('Delhi', 'janmashtami', '2022-08-19').hi).toContain('आधी रात की अष्टमी (स्मार्त): १८ अगस्त');
     // Transit of 14 January 2031, after sunset
-    expect(textOf('Odisha', 'makara_sankranti', '2031-01-14').en).toMatch(/after a transit past sunset: 15 January\. /);
+    expect(textOf('Odisha', 'makara_sankranti', '2031-01-14').en).toMatch(/after a transit past sunset: 15 January\.\n/);
     expect(textOf('Karnataka', 'makara_sankranti', '2031-01-15').or).toContain('୧୪ ଜାନୁଆରୀ');
   });
 

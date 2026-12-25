@@ -135,13 +135,13 @@ const MONTHS: Trilingual[] = [
   { or: 'ଅକ୍ଟୋବର', hi: 'अक्टूबर', en: 'October' }, { or: 'ନଭେମ୍ବର', hi: 'नवंबर', en: 'November' },
   { or: 'ଡିସେମ୍ବର', hi: 'दिसंबर', en: 'December' },
 ];
-const odiaDigits = (n: number) => String(n).replace(/\d/g, (d) => '୦୧୨୩୪୫୬୭୮୯'[Number(d)]);
+const digits = (n: number, set: string) => String(n).replace(/\d/g, (d) => set[Number(d)]);
 
-/** '08-25' → 25 August, in the three languages (Hindi keeps the plain digits, as the festival texts do). */
+/** '08-25' → 25 August, in the three languages, with the digits of the page. */
 export function dayInWords(monthDay: string): Trilingual {
   const [m, d] = monthDay.split('-').map(Number);
   const month = MONTHS[m - 1];
-  return { or: `${odiaDigits(d)} ${month.or}`, hi: `${d} ${month.hi}`, en: `${d} ${month.en}` };
+  return { or: `${digits(d, '୦୧୨୩୪୫୬୭୮୯')} ${month.or}`, hi: `${digits(d, '०१२३४५६७८९')} ${month.hi}`, en: `${d} ${month.en}` };
 }
 
 /** What another government list prints for a festival the state keeps on `today` ('MM-DD'). */
@@ -183,12 +183,13 @@ function otherListLine(
 /** Manipur's lists have two holidays of this name: the lunar one of the app and 14 April (2026, 2027). */
 const CHEIRAOBA_LINE: Trilingual = {
   or: 'ସରକାରୀ ତାଲିକାରେ ଆଉ ଏକ ଚେରାଓବା: ୧୪ ଏପ୍ରିଲ।',
-  hi: 'सरकारी सूची में एक और चेराओबा: 14 अप्रैल।',
+  hi: 'सरकारी सूची में एक और चेराओबा: १४ अप्रैल।',
   en: 'The government list has a second Cheiraoba: 14 April.',
 };
 
 /**
- * Puts the line about the other day in front of the text of each festival of `today`.
+ * Puts the line about the other day in front of the text of each festival of `today`, as a line of its own ('\n';
+ * where a screen does not keep the line break it reads on as the first sentence).
  * `ruleLines` hold the same line for the festivals whose two rules give two days, for years without lists.
  */
 export function addOtherDayLines(
@@ -208,9 +209,9 @@ export function addOtherDayLines(
     if (!line) return;
     festivals[i] = {
       ...f,
-      descriptionOr: `${line.or} ${f.descriptionOr}`,
-      descriptionHi: `${line.hi} ${f.descriptionHi || f.descriptionEn}`,
-      descriptionEn: `${line.en} ${f.descriptionEn}`,
+      descriptionOr: `${line.or}\n${f.descriptionOr}`,
+      descriptionHi: `${line.hi}\n${f.descriptionHi || f.descriptionEn}`,
+      descriptionEn: `${line.en}\n${f.descriptionEn}`,
     };
   });
 }

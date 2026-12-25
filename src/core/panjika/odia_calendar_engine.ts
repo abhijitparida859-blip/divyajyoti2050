@@ -1491,7 +1491,7 @@ export function calculateOdiaCalendarDay(
   // (Mumbai, Ahmedabad 4 Sep 2026). Sunrise Ashtami, as the Government of India list: one day for all of India, by the
   // sunrise of New Delhi; the first of two sunrises, and the midnight day where no sunrise has it.
   const janmashtami = (() => {
-    const none = { midnight: false, sunrise: false, other: null as string | null };
+    const none = { midnight: false, sunrise: false, midnightYesterday: false, other: null as string | null };
     if (lunarMonthId !== 'bhadraba' || isAdhikaMasa || tithiNumber < 21 || tithiNumber > 25) return none;
     const night = (o: number) => getTithiInfoAt(onDay(o, nishithaMinute)).tithiNumber === 23;
     const local = (o: number) => getTithiInfoAt(onDay(o, sunriseMinutes)).tithiNumber === 23;
@@ -1504,7 +1504,7 @@ export function calculateOdiaCalendarDay(
       night(o) ? !night(o + 1) : local(o) && !night(o - 1) && !night(o + 1) && !local(o + 1);
     const sunrise = (o: number) =>
       delhi(o) ? !delhi(o - 1) : night(o) && !delhi(o - 1) && !delhi(o + 1) && !night(o + 1);
-    const today = { midnight: midnight(0), sunrise: sunrise(0) };
+    const today = { midnight: midnight(0), sunrise: sunrise(0), midnightYesterday: midnight(-1) };
     if (today.midnight === today.sunrise) return { ...today, other: null };
     const theOther = today.midnight ? sunrise : midnight;
     const at = [-1, 1].find(theOther);
@@ -1515,6 +1515,9 @@ export function calculateOdiaCalendarDay(
     'janmashtami',
     keepsMidnightJanmashtami ? janmashtami.midnight : janmashtami.sunrise
   );
+  // Nandotsava of the Srimandir: the day after Janmashtami (Saturday 16 August 2025, after Friday the 15th).
+  const listedJanmashtami = governmentDay('Odisha', 'janmashtami', civilParts.year);
+  const isNandotsavaToday = listedJanmashtami ? listedJanmashtami === monthDay(-1) : janmashtami.midnightYesterday;
 
   // Ganesh Chaturthi: Bhadraba Shukla Chaturthi in the Madhyahna, the day with more of it (19 Sep 2023, Odisha list;
   // 27 Aug 2025 in Mumbai, where the first day had one minute of it). The southern lists keep the first of the two
@@ -2211,7 +2214,7 @@ export function calculateOdiaCalendarDay(
     if (isJanmashtamiToday) {
       festivals.push({
         id: 'janmashtami',
-        nameOr: 'ଶ୍ରୀକୃଷ୍ଣ ଜନ୍ମାଷ୍ଟମୀ (ମହା ଅଷ୍ଟମୀ ବ୍ରତ)',
+        nameOr: 'ଶ୍ରୀକୃଷ୍ଣ ଜନ୍ମାଷ୍ଟମୀ',
         nameHi: 'श्रीकृष्ण जन्माष्टमी',
         nameEn: 'Shri Krishna Janmashtami',
         type: 'major',
@@ -2221,16 +2224,16 @@ export function calculateOdiaCalendarDay(
         isGovernmentHoliday: true
       });
     }
-    if (!isShukla && isTithiObservanceToday(24)) {
+    if (isNandotsavaToday) {
       festivals.push({
         id: 'nandotsava',
-        nameOr: 'ନନ୍ଦୋତ୍ସବ (ଶ୍ରୀମନ୍ଦିର ବନଭୋଜି ବେଶ)',
-        nameHi: 'नंदोत्सव (श्रीमंदिर वनभोजि वेश)',
+        nameOr: 'ନନ୍ଦୋତ୍ସବ',
+        nameHi: 'नंदोत्सव',
         nameEn: 'Nandotsava',
         type: 'puja',
-        descriptionOr: 'ଗୋକୁଳରେ ନନ୍ଦରାଜାଙ୍କ ଆନନ୍ଦୋତ୍ସବ ଓ ଶ୍ରୀମନ୍ଦିରରେ ମହାପ୍ରଭୁଙ୍କ ବନଭୋଜି ବେଶ।',
-        descriptionHi: 'गोकुल में नंदराजा का आनंदोत्सव एवं पुरी श्रीमंदिर में महाप्रभु का पावन वनभोजि वेश।',
-        descriptionEn: 'Joyous festivities of King Nanda in Gokul; Banabhoji Besha in Srimandir.'
+        descriptionOr: 'ଶ୍ରୀକୃଷ୍ଣ ଜନ୍ମର ପରଦିନ ଗୋକୁଳରେ ନନ୍ଦରାଜାଙ୍କ ଆନନ୍ଦୋତ୍ସବ; ଶ୍ରୀମନ୍ଦିରରେ ମଧ୍ୟ ପାଳିତ।',
+        descriptionHi: 'श्रीकृष्ण जन्म के अगले दिन गोकुल में नंदराजा का आनंदोत्सव; पुरी श्रीमंदिर में भी मनाया जाता है।',
+        descriptionEn: 'The joy of King Nanda in Gokul on the day after Krishna’s birth, kept in the Srimandir too.'
       });
     }
     if (isAmavasyaObservance) {
