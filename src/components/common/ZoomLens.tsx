@@ -1,6 +1,7 @@
 // ============================================================================
 //  ZOOM LENS — hold a finger anywhere for a moment and a magnifying glass opens there,
-//  on every page, sheet and book. It stays until the red switch on its handle is tapped.
+//  on every page, sheet and book. It stays until the red switch on its handle is tapped;
+//  opened in a book, it goes away with the book (the phone's back button closes both).
 //  • Slide it by the glass or the handle; with the first hold the finger can slide on at once.
 //  • The button on the rim (1.5× / 2× / 3×) or two fingers change how much it enlarges.
 //  • A tap on the glass presses the thing that is seen there.
@@ -198,10 +199,15 @@ const Glass: React.FC<{
   // A book opened or closed under the glass: the page behind it is drawn (or not) again, so the copy is made afresh
   const [book, setBook] = useState(() => document.documentElement.dataset.djBookOpen);
   useEffect(() => {
-    const mo = new MutationObserver(() => setBook(document.documentElement.dataset.djBookOpen));
+    const inBook = Boolean(document.documentElement.dataset.djBookOpen);
+    const mo = new MutationObserver(() => {
+      const now = document.documentElement.dataset.djBookOpen;
+      if (inBook && !now) onClose(); // its book was closed: it must not float over the page behind
+      else setBook(now);
+    });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dj-book-open'] });
     return () => mo.disconnect();
-  }, []);
+  }, [onClose]);
 
   const place = useCallback(() => {
     const p = pose.current;
