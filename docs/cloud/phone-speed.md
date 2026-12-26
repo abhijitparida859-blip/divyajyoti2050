@@ -70,13 +70,12 @@ aur saans ka chitra user dekh raha hota hai.
 
 ## Test
 - `npx tsc --noEmit`: saaf. `npm run build`: theek.
-- `npx vitest run`: 1,778 mein se 1,777 pass, 1 fail.
-- Fail wala `nativeAlarms.test.tsx` main par bhi fail hai (`setup_android.cjs` ki copy aur `native/android` mein farak).
+- `npx vitest run`: naye main (Panchang aur daam ke saath) mein 1,789 mein se 1,789 pass.
 
-## Takraav (test merge, main mein kuch nahi gaya)
-- `main` (a8dc0c9): koi nahi.
-- `feature/prices` (bfc47dd): koi nahi. Dono ne badli files: `CLAUDE.md`, `App.tsx`, `DigitalMala108`, `CalmStudio`, `MilanMatchView`,
-  `MilanPrintSheet`, `PanjikaView`, `StatusStudio`, `SmartVedicTodo`, `VedicWatchLogoModal`, `phonePolishDec2026.test.ts`.
+## Takraav
+- `main` (5e5057c, Panchang PR #56 aur daam PR #62 ke saath) mila liya gaya, koi takraav nahi. Dono ne badli files padhkar dekhi: `App.tsx`,
+  `DigitalMala108`, `CalmStudio`, `MilanMatchView`, `MilanPrintSheet`, `PanjikaView`, `StatusStudio`, `SmartVedicTodo`, `VedicWatch3D`,
+  `VedicWatchLogoModal`. Purani niche wali ad patti (`SmartBannerAd` `App.tsx` mein) daam wale kaam ne hatayi thi, wo hati hi hai.
 - `cloud/home-widget` (9935bb4, PR #58): ek line, `settingsIndex.ts` mein `threeD` ke theek neeche `widget`. Jo baad mein mile, dono line rakhe.
 
 ## Sirf asli phone par pata chalega
