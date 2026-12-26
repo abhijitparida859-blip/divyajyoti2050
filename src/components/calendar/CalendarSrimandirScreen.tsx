@@ -87,7 +87,6 @@ export const CalendarSrimandirScreen: React.FC<Props> = ({ place, year, initialP
                     <h3 className="text-base font-bold leading-snug">{name(n)}</h3>
                     <p className="text-sm font-semibold text-dj-accent tabular-nums">{formatNumber(loc.timeApprox)}</p>
                     <p className="mt-0.5 text-sm leading-snug">{L(n.descriptionOr, n.descriptionHi, n.descriptionEn)}</p>
-                    <p className="mt-0.5 text-xs leading-snug text-dj-muted">{L('ସେବକ', 'सेवक', 'Servitors')}: {formatNumber(loc.sevaka)}</p>
                   </div>
                 </li>
               );
