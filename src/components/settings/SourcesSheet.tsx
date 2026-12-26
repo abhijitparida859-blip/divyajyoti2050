@@ -32,6 +32,7 @@ const GROUPS: { id: string; title: Tri; rows: { name: string; what: Tri; licence
       { name: 'Brihat Samhita, tr. N. Chidambaram Iyer (1884)', what: { or: 'ହସ୍ତରେଖା, ରାଶିଫଳ, ହୋରାର କାମ', hi: 'हस्तरेखा, राशिफल, होरा के काम', en: 'Palm reading, Rashifal, works of the Hora' }, licence: 'Public domain' },
       { name: 'Brahma Vaivarta Purana, Brahma Khanda', what: { or: 'ତିଥି ଅନୁସାରେ ଖାଇବା ନିୟମ', hi: 'तिथि के अनुसार खान-पान', en: 'Food rule by Tithi' }, licence: 'Read for facts' },
       { name: 'Muhurta Chintamani, Daivagya Rama; tika of Mahidhar Sharma', what: { or: 'ହୋରା, ଦିଗଶୂଳ, ଲଗ୍ନ', hi: 'होरा, दिशाशूल, लग्न', en: 'Hora, Dishashool, Lagna' }, licence: 'Read for facts' },
+      { name: 'Garuda Purana, tr. Manmatha Nath Dutt (1908)', what: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm reading' }, licence: 'Public domain' },
       { name: 'Cheiro, Palmistry for All (1916)', what: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm reading' }, licence: 'Public domain' },
       { name: 'Brihat Stotra Ratnakara, Nirnayasagar Press (1912)', what: { or: 'ସ୍ତୋତ୍ରର ପାଠ ଯାଞ୍ଚ', hi: 'स्तोत्रों के पाठ की जाँच', en: 'Check of the stotra texts' }, licence: 'Public domain' },
       { name: 'Works of Sri Sankaracharya, vol. 18, Vani Vilas Press (1910)', what: { or: 'ସ୍ତୋତ୍ରର ପାଠ ଯାଞ୍ଚ', hi: 'स्तोत्रों के पाठ की जाँच', en: 'Check of the stotra texts' }, licence: 'Public domain' },
