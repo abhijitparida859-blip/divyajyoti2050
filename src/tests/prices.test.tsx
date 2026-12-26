@@ -269,6 +269,19 @@ describe('Google Play', () => {
     }
   });
 
+  it('the back button closes only the ad window, and an ad seen to its end is never lost', () => {
+    const src = readFileSync('src/components/commerce/RewardedAdModal.tsx', 'utf8');
+    expect(src).toContain("useBackToClose(open && !adsOff, 'djAdWindow', leave)");
+    expect(src).toMatch(/const leave = \(\) => \{\s*if \(phase === 'done'\) onUnlocked\(\);\s*onClose\(\);/);
+    // Every way out of the window goes through leave()
+    expect(src).not.toMatch(/onClick=\{onClose\}/);
+  });
+
+  it('what a pass does not hold is said without a tick', () => {
+    const no = getAllBillingPlans().flatMap((p) => p.features.filter((f) => f.no).map(() => p.sku));
+    expect(no).toEqual(['milan_pass_1m_51']);
+  });
+
   it('the Android side gives the purchase to the page before it is consumed', () => {
     const java = readFileSync('setup_android.cjs', 'utf8');
     const got = java.slice(java.indexOf('public void onPurchasesUpdated'), java.indexOf('public class AndroidPlayBillingBridge'));

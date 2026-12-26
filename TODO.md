@@ -62,6 +62,10 @@ notification, dragging the Sun with a finger, the photo from the phone's gallery
    until `APP_ALL_FREE` and `ADS_OFF` in `core/commerce/freeForNow.ts` are set to false. Before that: every item of `getAllBillingPlans()` must be made in the Play Console as a **one-time product**
    with the id `dj_<sku>` and its price (names in `plans.ts` and `passPlans.ts`), an AdMob account for real strips (now a strip shows only the app's own PRO line), a test purchase with a
    licence tester on a phone, dollar prices (not decided). Never tried with real Google Play: only the Java was compiled and the web side tested.
+   **26 Dec 2026:** newest `main` merged in; every lock, ad window, price list and test purchase of Kundali, Milan, wedding card, print calendar, Greetings, Planner dials,
+   good days and the Panchang book opened in a browser (390 px) with prices on. Mended: UPI paid late or without an answer, one purchase given twice, the back button behind the
+   ad window, a seen ad lost on closing, an ad dial that stayed for ever, the year book of the coming year opening at this year, words on refunds and on deleting data.
+   **When `cloud/phone-speed` (PR 59) is merged:** `src/App.tsx` conflicts. Keep its two `SoundPageHost` blocks and drop its `<SmartBannerAd activeTab=…>`: ad strips stand only where `adPlaces.ts` says.
 5. **Weak and old phones: only the open page runs, everything else rests.** (high)
    - Phones: first everything on the owner's Realme 6 (Android 11), then what is left on the Android 16 phone. The app installs from Android 7 on (`minSdk 24`), but the pages need a fairly new Android System WebView (`:has()` in index.css needs 105): find out what an old one shows, and tell its user plainly to update it.
    - Today only the open page is mounted (`App.tsx`), and most 3D scenes stop off screen. To check: does a page go on drawing under a full-screen window opened over it, is every WebGL scene freed on leaving, how long the start takes (the main file is 3.8 MB), memory and heat after opening all pages one after the other.
