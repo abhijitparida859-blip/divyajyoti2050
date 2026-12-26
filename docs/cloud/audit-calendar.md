@@ -47,6 +47,10 @@ Hamare din list se zyada bhi hain (jaise Odisha 2027 mein 89), kyunki listein kh
 
 Guru Simha ka niyam sirf Odisha mein: Bengal aur Gujarat ki 2027 ki listein 25 Jan se pehle bhi vivah deti hain.
 
+## Test aur dekha hua
+- Naye main (daam wala, 5e5057c) ke saath: 1,794 mein 1,794 test paas, type check aur build theek. `cloud/phone-speed` aur `cloud/home-widget` se koi takraav nahi.
+- Khol kar dekha: Odia (Puri), English (Kochi), Hindi (Dilli); Divya Raat aur Kamal rang, sabse bade akshar. Baaki 7 rang sirf `themeColours` test se.
+
 ## Nahi dekha
 - Asli phone, 360 aur 414 px (mera browser 500 se chhota nahi hota), asli printer, 3D Chand ghoomta hua.
 - Puja samagri aur vidhi ke source (agla kaam: mantra aur puja path). Srimandir ke samay page par "anumanik" likhe hain.
