@@ -65,7 +65,8 @@ function drawHand(ctx: CanvasRenderingContext2D, im: HTMLImageElement, r: PalmRe
 /** The whole hand with its labels, inside the box (x, y, w, h). `px` = size of the letters. */
 export async function paintLabelledHand(ctx: CanvasRenderingContext2D, r: PalmReading, lang: Language, x: number, y: number, w: number, h: number, px: number): Promise<void> {
   const im = await loadHand();
-  const unit = Math.min(h / 2.36, w / 2.3);
+  // the lowest labels stand at 1.11 units below the middle, with a second row of letters under them
+  const unit = Math.min(h / 2.36, w / 2.3, (h / 2 - px * 1.35) / 1.11);
   const { X, Y } = drawHand(ctx, im, r, x + w / 2, y + h / 2, unit, null);
   const labels = marginLabels(r, lang);
   ctx.strokeStyle = '#4a1c0c';

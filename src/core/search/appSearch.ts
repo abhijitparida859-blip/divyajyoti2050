@@ -106,12 +106,17 @@ export function searchableTools(): SearchTool[] {
   return allTools;
 }
 
-/** Lower case, no accents, spaces or signs, so "Rahu-Kaal", "rahu kaal" and "rahukaal" meet. */
+/**
+ * Lower case, no accents, spaces or signs, so "Rahu-Kaal", "rahu kaal" and "rahukaal" meet. In Hindi and
+ * Odia the dot below (सफ़र / सफर) and the two ways to write a nasal (कुण्डली / कुंडली, पाँच / पांच) count as the same.
+ */
 export function normalizeQuery(s: string): string {
   return s
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0300-\u036f\u093c\u0b3c\u200c\u200d]/g, '')
+    .replace(/[ङञणनम]\u094d(?=[क-ह])|\u0901/g, '\u0902')
+    .replace(/[ଙଞଣନମ]\u0b4d(?=[କ-ହ])|\u0b01/g, '\u0b02')
     .replace(/[\s\-_.,'’"()/·:;!?]+/g, '');
 }
 

@@ -18,6 +18,7 @@ import {
   TIP_LABEL,
   type PalmLang,
   type Tri,
+  palmDigits,
 } from './palmSources';
 
 export const REKHA_KEYS: RekhaKey[] = ['ayu', 'buddhi', 'hridaya', 'bhagya', 'surya', 'vivaha', 'swasthya'];
@@ -298,10 +299,7 @@ export function readingCounts(r: PalmReading): ReadingCounts {
   };
 }
 
-/** A count in the digits of the language. */
-export const palmDigits = (lang: PalmLang, x: number | string): string =>
-  lang === 'en' ? String(x) : String(x).replace(/[0-9]/g, d => (lang === 'or' ? '୦୧୨୩୪୫୬୭୮୯' : '०१२३४५६७८९')[Number(d)]);
-
+export { palmDigits };
 /** Plain counts, e.g. "५ रेखाएँ (३ साफ़) · ४ पर्वत (२ उभरे)"; a part with nothing in it is left out. No verdict, no score. */
 export function readingSummary(lang: PalmLang, r: PalmReading): string {
   const c = readingCounts(r);
@@ -340,7 +338,7 @@ export const HAND_LABEL: Record<PalmHand, Tri> = {
  */
 export const HAND_NOTE: Tri = {
   or: 'ବୃହତ୍ ସଂହିତା (୭୦.୧୦ ର ଟିପ୍ପଣୀ) ପୁରୁଷଙ୍କ ଡାହାଣ ଓ ସ୍ତ୍ରୀଙ୍କ ବାମ ହାତ ଦେଖିବାକୁ କହେ। ଆପଣ ଯେକୌଣସି ହାତ ବାଛି ପାରିବେ।',
-  hi: 'बृहत् संहिता (70.10 की टिप्पणी) पुरुष का दायाँ और स्त्री का बायाँ हाथ देखने को कहती है। आप कोई भी हाथ चुन सकते हैं।',
+  hi: 'बृहत् संहिता (७०.१० की टिप्पणी) पुरुष का दायाँ और स्त्री का बायाँ हाथ देखने को कहती है। आप कोई भी हाथ चुन सकते हैं।',
   en: 'Brihat Samhita (note on 70.10) reads a man’s right hand and a woman’s left. You can pick either hand.',
 };
 

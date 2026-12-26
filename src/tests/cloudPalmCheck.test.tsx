@@ -83,7 +83,7 @@ describe('Palm cloud check (CLOUD_KAAM task 3)', () => {
   });
 
   it('every meaning names its book and place in all three languages', () => {
-    // The centre of the palm (ketuRahu) has no meaning of its own in the books, so no source either.
+    // The page gives no meaning for the centre of the palm (ketuRahu), so no source either.
     const all = [...Object.values(LINE_TRADITION), ...Object.entries(MOUNT_TRADITION).filter(([k]) => k !== 'ketuRahu').map(([, t]) => t)];
     for (const t of all) {
       expect(t.refs.length).toBeGreaterThan(0);
