@@ -7,7 +7,7 @@ import { BirthChartData, PlanetName } from '../../types/jataka';
 import { calculateNavamshaSign, ZODIAC_SIGNS } from '../../core/jataka/kundali_engine';
 import { dateText } from '../../core/jataka/jataka_localization';
 import { EAST_INDIAN_CELLS } from '../jataka/KundaliCharts';
-import { MilanSynastryMandalaSvg } from './MilanSynastry3D';
+import { MilanSynastryMandalaSvg } from './MilanSynastryMandala';
 import { RashiEmblem } from '../jataka/RashiEmblem';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService, type PdfAccess } from '../../core/commerce/entitlementService';

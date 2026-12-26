@@ -13,6 +13,8 @@ import {
   MuhurtaEventType,
   MuhurtaRecommendation,
   findPersonalMuhurtas,
+  isTraditionEvent,
+  DAY_LIST_KIND,
 } from '../../core/muhurta/muhurta_finder_engine';
 import { PUJA_CARD_COLOURS, PUJA_CARD_H, PUJA_CARD_W, type PujaCardColour } from '../../core/panjika/pujaCard';
 import { renderMuhurtaSheet, type MuhurtaSheetInput } from '../../core/muhurta/muhurtaSheet';
@@ -22,6 +24,7 @@ import { useAdPdf } from '../commerce/useAdPdf';
 import { hasSavedUserRashi, loadSavedUserRashiIndex } from '../../core/panjika/dailyRashiEngine';
 import { resolveStateFromCoordinatesSync } from '../../core/panjika/indianStateFestivals';
 import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
+import { ruleNoteFor } from '../../core/panjika/ruleNote';
 import { timeRange } from '../../core/ui/timeRange';
 import { BookScreen } from '../book/BookScreen';
 import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
@@ -56,6 +59,9 @@ const EVENT_CARDS: {
   { id: 'travel', icon: Plane, label: { or: 'ଯାତ୍ରା', hi: 'यात्रा', en: 'Travel' } },
   { id: 'finance', icon: Coins, label: { or: 'ଟଙ୍କା ଜମା', hi: 'धन जमा', en: 'Savings' } },
 ];
+
+/** Days on screen before "Show more". */
+const FIRST_DAYS = 8;
 
 /** Work with a rite shows the Kalash on the sheet. */
 const RITES: ReadonlySet<MuhurtaEventType> = new Set<MuhurtaEventType>(['vivaha', 'griha_pravesh', 'bhoomi_puja', 'naming']);
@@ -142,9 +148,32 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         lon,
         natalNakshatraIndex: natalNakIdx >= 0 ? natalNakIdx : undefined,
         natalMoonSignIndex: natalRashiIdx >= 0 ? natalRashiIdx : undefined,
-        maxResults: effectiveDays >= 90 ? 12 : effectiveDays >= 30 ? 8 : 4,
       }),
     [eventType, startDateObj, effectiveDays, lat, lon, natalNakIdx, natalRashiIdx]
+  );
+
+  // Today's good time may be over already; the rest is shown a few days at a time.
+  const days = result.candidates.filter((c) => c.endsAt > nowTick.getTime() || startDateObj.getMonth() !== istNowParts.month || startDateObj.getFullYear() !== istNowParts.year);
+  const [shown, setShown] = useState(FIRST_DAYS);
+  useEffect(() => setShown(FIRST_DAYS), [result]);
+
+  const ruleNote = isTraditionEvent(eventType) ? null : ruleNoteFor(DAY_LIST_KIND[eventType], resolveStateFromCoordinatesSync(lat, lon) ?? '');
+
+  /** Where the days come from; above the list for gold, travel and savings. */
+  const listNote = (
+    <p data-testid="muhurta-finder-note" className="text-xs leading-snug text-dj-muted">
+      {isTraditionEvent(eventType)
+        ? L(
+            'ଏହା ପରମ୍ପରାର ନକ୍ଷତ୍ର, ତିଥି ଓ ବାରରୁ ବାହାରିଛି; ଏପରି ଦିନର କୌଣସି ଛପା ତାଲିକା ସହ ମିଳାଯାଇ ନାହିଁ। ଲାଭ-କ୍ଷତିର ନିଷ୍ପତ୍ତି ଏହା ଦେଖି ନିଅନ୍ତୁ ନାହିଁ।',
+            'ये दिन परंपरा के नक्षत्र, तिथि और वार से निकले हैं; ऐसे दिनों की किसी छपी सूची से मिलाए नहीं गए। पैसे का फ़ैसला इन्हें देखकर न करें।',
+            'These days come from the traditional nakshatras, Tithis and weekdays; they were not compared with any printed list. Do not base a money decision on them.'
+          )
+        : L(
+            'ଏହି ଦିନ “ମାସର ଶୁଭ ଦିନ” ତାଲିକାର; ଜନ୍ମ ରାଶି ବା ନକ୍ଷତ୍ର ଦେଲେ ଖରାପ ତାରା ଏବଂ ୪, ୮, ୧୨ ଚନ୍ଦ୍ରର ଦିନ ହଟିଯାଏ।',
+            'ये दिन “महीने के शुभ दिन” वाली सूची के हैं; जन्म राशि या नक्षत्र देने पर बुरे तारा और चौथे, आठवें, बारहवें चंद्र के दिन हट जाते हैं।',
+            'These are days of the “Good days of the month” list; once you give your birth Rashi or Nakshatra, days of a bad Tara or the 4th, 8th or 12th Moon are left out.'
+          )}
+    </p>
   );
 
   /** Odisha: no wedding day while Guru is in Simha, so a short or empty list says why. */
@@ -166,12 +195,20 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   const sheetTitle = L('ଶୁଭ ମୁହୂର୍ତ୍ତ ପତ୍ର (PDF)', 'शुभ मुहूर्त पत्र (PDF)', 'Muhurta sheet (PDF)');
   const { access: certAccess, guard: guardSheet, adWindow } = useAdPdf('muhurta', certKey, sheetTitle);
   /** The good time; past midnight with the date it ends on. */
-  const goodTime = (item: MuhurtaRecommendation) =>
-    fmtWin(item.auspiciousWindow) + (item.windowEndDate ? ` (${
+  const goodTime = (item: MuhurtaRecommendation) => {
+    const [from, to] = item.auspiciousWindow.split('–').map((t) => t.trim());
+    // Sunrise to sunrise reads like no time at all ("06:23 – 06:23"), so it is said in words.
+    if (from === to && item.windowEndDate) {
+      return L(`ସାରା ଦିନ ଓ ରାତି, ${formatNumber(item.windowEndDate)} ତାରିଖ ${formatTime(to)} ପର୍ଯ୍ୟନ୍ତ`, `पूरा दिन और रात, ${formatNumber(item.windowEndDate)} तारीख ${formatTime(to)} तक`, `All day and night, until ${formatTime(to)} on date ${item.windowEndDate}`);
+    }
+    // Across midnight both times keep their part of the day: "09:21 – 06:47 AM" would mislead.
+    const across = item.windowEndDate && !item.windowAfterMidnight;
+    return (across ? `${formatTime(from)} – ${formatTime(to)}` : fmtWin(item.auspiciousWindow)) + (item.windowEndDate ? ` (${
           item.windowAfterMidnight
             ? L(`${formatNumber(item.windowEndDate)} ତାରିଖ`, `${formatNumber(item.windowEndDate)} तारीख`, `on date ${item.windowEndDate}`)
             : L(`${formatNumber(item.windowEndDate)} ତାରିଖରେ ଶେଷ`, `${formatNumber(item.windowEndDate)} तारीख को समाप्त`, `ends on date ${item.windowEndDate}`)
         })` : '');
+  };
 
   const fmtWin = (winStr: string) => {
     const parts = winStr.split('–').map(s => s.trim());
@@ -370,7 +407,8 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
       {simhastha && (
         <p data-testid="muhurta-finder-simhastha" className="rounded-2xl bg-dj-surface-2 p-3 text-sm leading-snug">{SIMHASTHA_NOTE[language]}</p>
       )}
-      {result.candidates.length === 0 ? (
+      {isTraditionEvent(eventType) && listNote}
+      {days.length === 0 ? (
         <p data-testid="muhurta-finder-none" className="rounded-2xl bg-dj-surface-2 p-4 text-center text-sm leading-snug text-dj-muted">
           {L(
             `ଏହି ${formatNumber(effectiveDays)} ଦିନରେ ଏହି କାମ ପାଇଁ ଶୁଭ ଦିନ ମିଳିଲା ନାହିଁ। ଅନ୍ୟ ମାସ ବା ଅଧିକ ଦିନ ଦେଖନ୍ତୁ।`,
@@ -380,15 +418,19 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         </p>
       ) : (
         <>
-        <p className="text-sm text-dj-muted">{L('ସବୁଠୁ ଭଲ ଦିନ ଆଗରେ', 'सबसे अच्छे दिन पहले', 'Best days first')}</p>
+        <p data-testid="muhurta-finder-count" className="text-sm text-dj-muted">
+          {L(`${formatNumber(days.length)}ଟି ଦିନ, ତାରିଖ କ୍ରମରେ`, `${formatNumber(days.length)} दिन, तारीख के क्रम में`, `${days.length} ${days.length === 1 ? 'day' : 'days'}, in order of date`)}
+        </p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {result.candidates.map((item) => (
+          {days.slice(0, shown).map((item) => (
             <article key={item.dateStr} className="flex flex-col gap-1.5 rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
               <div className="flex items-start justify-between gap-2">
                 <h4 className="text-base font-bold leading-snug text-dj-accent">{formatIsoDateLocalized(item.dateStr)}</h4>
-                <span className={`shrink-0 text-sm font-bold ${item.rating === 'Excellent' ? 'text-dj-good' : 'text-dj-accent'}`}>
-                  {item.rating === 'Excellent' ? L('ବହୁତ ଶୁଭ', 'बहुत शुभ', 'Very good') : L('ଶୁଭ', 'शुभ', 'Good')}
-                </span>
+                {item.fit && (
+                  <span data-testid="muhurta-finder-fit" className={`shrink-0 text-sm font-bold ${item.fit === 'good' ? 'text-dj-good' : 'text-dj-accent'}`}>
+                    {item.fit === 'good' ? L('ଆପଣଙ୍କ ପାଇଁ ଶୁଭ', 'आपके लिए शुभ', 'Good for you') : L('ମଧ୍ୟମ', 'मध्यम', 'Middling')}
+                  </span>
+                )}
               </div>
               <p className="text-sm font-semibold leading-snug">{item.tithiName[language]} · {item.nakshatraName[language]}</p>
               <p className="text-sm leading-snug text-dj-good">
@@ -407,8 +449,20 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
             </article>
           ))}
         </div>
+        {days.length > shown && (
+          <button
+            type="button"
+            data-testid="muhurta-finder-more"
+            onClick={() => setShown(shown + 12)}
+            className="inline-flex min-h-[2.75rem] w-full items-center justify-center rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-sm font-semibold text-dj-accent cursor-pointer"
+          >
+            {L(`ଆଉ ${formatNumber(days.length - shown)}ଟି ଦିନ ଦେଖନ୍ତୁ`, `${formatNumber(days.length - shown)} दिन और देखें`, `Show ${days.length - shown} more`)}
+          </button>
+        )}
         </>
       )}
+      {!isTraditionEvent(eventType) && listNote}
+      {ruleNote && <p data-testid="muhurta-finder-rule" className="text-xs leading-snug text-dj-muted">{ruleNote[language]}</p>}
 
       <BookScreen
         open={isCertOpen}

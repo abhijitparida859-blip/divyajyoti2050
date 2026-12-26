@@ -54,7 +54,6 @@ import {
   type FestivalPreviewItem,
   type TimingItem,
 } from './PanjikaTodayCards';
-import { ViralPanchangCardModal } from './ViralPanchangCardModal';
 import { YatraDishaCard } from './YatraDishaCard';
 import { istDaysBetween, limbUntilLabel } from '../home/LimbProgressTile';
 import { findSignChange } from '../../core/astronomy/grahaGochar';
@@ -178,6 +177,8 @@ function savedCityToPlaceLocation(saved: OdishaCityLocation): PlaceLocation {
 
 // Page-turn Panchang book (and its PDF) — loaded only when the user opens it.
 const PanchangBookReader = lazy(() => import('./PanchangBookReader'));
+// The greeting studio (posters, video maker) is large and comes when it is opened
+const ViralPanchangCardModal = lazy(() => import('./ViralPanchangCardModal').then((m) => ({ default: m.ViralPanchangCardModal })));
 const GhataChakraScreen = lazy(() => import('./GhataChakraScreen').then((m) => ({ default: m.GhataChakraScreen })));
 
 export interface PanjikaViewProps {
@@ -1985,6 +1986,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
       {/* Morning / Evening / Night 20+20 Daily Status Photo & 9:16 Video Studio Modal (lazy-mounted so closed modal never triggers deep getters!) */}
       {posterOpen && (
+        <Suspense fallback={null}>
         <ViralPanchangCardModal
           open={posterOpen}
           initialLayout={posterVerse ? 'verse' : undefined}
@@ -2020,6 +2022,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             posterVerse ? posterVerse.reference : posterShlokaMode === 'secondary' ? secondaryShlokaVerse.reference : heroShlokaVerse.reference
           }
         />
+        </Suspense>
       )}
     </div>
   );
