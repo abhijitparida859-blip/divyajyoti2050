@@ -40,7 +40,7 @@ import {
 import { APP_PLAY_STORE_URL } from '../appLinks';
 
 import { drawSceneVideoFrame, isSceneVideoStyle } from './videoScenes';
-import { buildPosterContent, type PosterContent } from './posterContent';
+import { buildPosterContent, topLineOf, type PosterContent } from './posterContent';
 import { drawPosterBody, drawPosterDatePage } from './posterLayouts';
 
 const PLAY_STORE_URL = APP_PLAY_STORE_URL;
@@ -65,6 +65,8 @@ export interface RoyalVideoSpec {
   gitaReference?: string;
   // Personalization & Invitation Fields
   headline?: string;
+  /** English name of the festival the video is for. */
+  festivalNameEn?: string;
   blessing?: string;
   recipientName?: string; // Birthday / Congrats / Sanskar / Shraddhanjali person
   recipientPhotoDataUrl?: string;
@@ -780,6 +782,7 @@ export function videoPosterContent(spec: RoyalVideoSpec): PosterContent {
     occasion: spec.occasion,
     dailyGreeting: spec.dailyGreeting,
     customGreetingTitle: spec.headline,
+    festivalNameEn: spec.festivalNameEn,
     customGreetingBlessing: spec.blessing,
     recipientName: spec.recipientName,
     partnerOneName: spec.partnerOneName,
@@ -891,7 +894,7 @@ export function renderRoyalVideoFrame(
     spec.occasion !== 'shraddhanjali';
   const greetingPreset =
     supportsGreetingPreset && spec.dailyGreeting ? getDailyGreetingPreset(spec.dailyGreeting) : null;
-  const activeMantra = greetingPreset ? greetingPreset.mantra[lang] : meta.topMantra[lang];
+  const activeMantra = greetingPreset ? greetingPreset.mantra[lang] : topLineOf(spec.occasion, spec.festivalNameEn || spec.dayInfo.festivals[0]?.nameEn || '', lang);
   const appName = getOfficialAppBrandName(lang, spec.stateEn);
   const fontSans = 'system-ui, "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif';
   const fontSerif = 'Georgia, "Noto Serif Oriya", "Noto Serif Devanagari", serif';

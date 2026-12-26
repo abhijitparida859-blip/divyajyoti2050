@@ -523,9 +523,9 @@ function bodyText(c: PosterContent): string {
   if (c.kind === 'panchang') return c.verse?.meaning || c.verse?.sanskrit || c.smartLine;
   return c.blessing;
 }
-function metaLine(c: PosterContent): string {
+function metaLine(c: PosterContent, noDate = false): string {
   if (c.kind === 'panchang') return `${c.pakshaLine} · ${c.locText}`;
-  return [c.eventLine, `${c.dateText} · ${c.tithi}`].filter(Boolean).join('  ·  ');
+  return [c.eventLine, noDate ? c.tithi : `${c.dateText} · ${c.tithi}`].filter(Boolean).join('  ·  ');
 }
 function senderLine(c: PosterContent): string {
   return `${c.sender.kicker}: ${c.sender.title}`;
@@ -647,6 +647,8 @@ function drawFamily(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxur
     y = drawText(ctx, subline(c), cx, y + 6, { size: 54, min: 34, family: SERIF, weight: '700', color: '#ffffff', maxW: inner, maxLines: 2 });
   }
   y = drawText(ctx, bodyText(c), cx, y + 18, { size: 46, min: 28, family: SANS, weight: '500', color: '#e7e9ff', maxW: inner, maxLines: 4, lead: 1.4 });
+  // An invitation without its day, time and place would be of no use
+  if (c.eventLine) y = drawText(ctx, metaLine(c), cx, y + 14, { size: 36, min: 26, family: SANS, weight: '700', color: '#ffd27a', maxW: inner, maxLines: 3, lead: 1.3 });
   // The family's own box: as tall as its words
   const hasPhoto = Boolean(img.sender);
   const bw = W - 260 - (hasPhoto ? 150 : 0);
@@ -1142,15 +1144,18 @@ function drawSceneFull(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Lu
   // Card at the foot
   const bandTop = H - 116;
   const first = c.kind === 'panchang' ? `${c.date.weekday} · ${c.tithi}` : `${c.dateText} · ${c.tithi}`;
-  const second = c.sender.custom ? senderLine(c) : c.kind === 'panchang' ? c.rows.slice(2, 3).map((r) => `${r.label} ${r.value}`).join('') : c.eventLine || c.locText;
+  const event = c.kind === 'panchang' ? '' : c.eventLine;
+  const second = c.sender.custom ? senderLine(c) : c.kind === 'panchang' ? c.rows.slice(2, 3).map((r) => `${r.label} ${r.value}`).join('') : event ? '' : c.locText;
   const o1: TextOpts = { size: 38, min: 26, family: SANS, weight: '800', color: '#7a2e0b', maxW: W - 200, maxLines: 2 };
   const o2: TextOpts = { size: 32, min: 24, family: SANS, weight: '700', color: '#2b5c70', maxW: W - 200, maxLines: 2 };
-  const cardH = Math.max(150, textHeight(ctx, first, o1) + textHeight(ctx, second, o2) + 52);
+  const oe: TextOpts = { size: 36, min: 25, family: SANS, weight: '800', color: '#7a2e0b', maxW: W - 200, maxLines: 3, lead: 1.25 };
+  const cardH = Math.max(150, textHeight(ctx, first, o1) + textHeight(ctx, event, oe) + textHeight(ctx, second, o2) + 52);
   const cardY = bandTop - cardH - 24;
   ctx.fillStyle = 'rgba(255,250,240,0.92)';
   rrect(ctx, 70, cardY, W - 140, cardH, 28);
   ctx.fill();
-  const y1 = drawText(ctx, first, cx, cardY + 22, o1);
+  let y1 = drawText(ctx, first, cx, cardY + 22, o1);
+  if (event) y1 = drawText(ctx, event, cx, y1 + 2, oe);
   drawText(ctx, second, cx, y1 + 4, o2);
   appBand(ctx, W, H, c, img);
 }
@@ -1195,7 +1200,7 @@ function drawFullStatus(ctx: Ctx, W: number, H: number, c: PosterContent, pal: L
   } else {
     y = drawText(ctx, headline(c), cx, y + 30, { size: 110, min: 56, family: DISPLAY, weight: '400', color: '#ffffff', maxW: inner, maxLines: 3, lead: 1.15, shadow: 'rgba(255,190,90,0.6)' });
     y = drawText(ctx, subline(c), cx, y + 10, { size: 60, min: 36, family: SERIF, weight: '700', color: '#ffd43b', maxW: inner, maxLines: 2 });
-    y = drawText(ctx, metaLine(c), cx, y + 10, { size: 40, min: 28, family: SANS, weight: '600', color: '#ffe3c2', maxW: inner, maxLines: 2 });
+    y = drawText(ctx, metaLine(c, kicker === c.dateText), cx, y + 10, { size: 40, min: 28, family: SANS, weight: '600', color: '#ffe3c2', maxW: inner, maxLines: 3 });
   }
   const textEnd = ground - H * 0.17;
   const body = bodyText(c);

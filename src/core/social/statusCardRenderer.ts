@@ -66,6 +66,8 @@ export interface StatusCardInput {
   dailyGreeting?: DailyGreetingId;
   // Personalization & Invitation details
   customGreetingTitle?: string;
+  /** English name of the festival the card is for. */
+  festivalNameEn?: string;
   customGreetingBlessing?: string;
   recipientName?: string;
   recipientPhotoDataUrl?: string;
@@ -414,13 +416,14 @@ async function renderDailyPanchangStatusCanvas(
 
   // 2. TOP OFFICIAL DIVYAJYOTI APP LOGO + APP NAME + MANTRA CREST
   const crestTopY = isArchTheme ? 132 : 114;
+  const content = buildPosterContent(input);
   if (scenicFrame) {
     // The scene shows through the window, so the name and mantra sit on a paper tab.
     ctx.font = `900 32px ${fontSerif}`;
     const nameW = ctx.measureText(fitSingleCanvasLine(ctx, officialAppName, W - 240)).width;
     ctx.font = `bold 21px ${fontSans}`;
     const mantraW = ctx.measureText(
-      fitSingleCanvasLine(ctx, greetingPreset ? greetingPreset.mantra[language] : meta.topMantra[language], W - 240)
+      fitSingleCanvasLine(ctx, content.mantra, W - 240)
     ).width;
     drawScenicCrestTab(ctx, scenicFrame.palette, {
       cx: W / 2,
@@ -442,13 +445,12 @@ async function renderDailyPanchangStatusCanvas(
 
   ctx.fillStyle = pal.inkSecondary;
   ctx.font = `bold 21px ${fontSans}`;
-  const activeTopMantra = greetingPreset ? greetingPreset.mantra[language] : meta.topMantra[language];
-  ctx.fillText(fitSingleCanvasLine(ctx, activeTopMantra, W - 240), W / 2, crestTopY + 116);
+  ctx.fillText(fitSingleCanvasLine(ctx, content.mantra, W - 240), W / 2, crestTopY + 116);
 
   drawClassicBody(
     ctx,
     W,
-    buildPosterContent(input),
+    content,
     pal,
     { logo: appLogoImg, recipient: recipientPhotoImg, sender: senderPhotoImg },
     { margin: isArchTheme ? 128 : 82, from: crestTopY + 150 }

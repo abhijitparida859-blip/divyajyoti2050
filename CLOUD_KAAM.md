@@ -12,9 +12,9 @@ is lost when the limit ends; after a break go on where the branch stands. The ow
 | 3 | Panchang page and its data, all 36 states | high | `cloud/audit-panchang` | in `main`, report `docs/cloud/audit-panchang.md` |
 | 4 | Calendar page and print studio | high | `cloud/audit-calendar` | in `main` (PR 61), report `docs/cloud/audit-calendar.md` |
 | 5 | Planner, alarms, reminders, widget (web side) | high | `cloud/audit-planner` | in `main` (PR 69), report `docs/cloud/audit-planner.md`; the widget is PR 58; alarms with the app closed are for a real phone |
-| 6 | Jap Mala and Dhyan | medium | `cloud/audit-mala-dhyan` | ready, report `docs/cloud/audit-mala-dhyan.md`; microphone and sound with the screen off are for a real phone |
+| 6 | Jap Mala and Dhyan | medium | `cloud/audit-mala-dhyan` | in `main` (PR 70), report `docs/cloud/audit-mala-dhyan.md`; microphone and sound with the screen off are for a real phone |
 | 7 | Palm, Services, search, Compass, Journey, Family Tithi | medium | `cloud/audit-palm` | ready, report `docs/cloud/audit-palm-services.md`; open there: the verse and chapter numbers of the two palm books could not be read again |
-| 8 | Greetings, sounds, first launch, Settings, location, backup | high | `cloud/audit-settings` | in `main` (PR 68) except Greetings and sounds, report `docs/cloud/audit-settings.md`; Greetings and sounds come with the Shubh Sandesh check |
+| 8 | Greetings, sounds, first launch, Settings, location, backup | high | `cloud/audit-settings`, `cloud/audit-shubh-sandesh` | Settings in `main` (PR 68), report `docs/cloud/audit-settings.md`; Greetings and sounds ready, report `docs/cloud/audit-shubh-sandesh.md`; its new two steps wait for the owner's yes |
 | 9 | Whole app: speed, memory, old phones, offline, safety, left-over code | high | `cloud/audit-whole-app` | open, last |
 | 10 | All prices, ads and the Google Play purchase path | high | `feature/prices` | **in `main` since 26 Dec 2026 (PR 62)**; asleep while the app is free. Open: a real purchase, real ads, the items in Play Console |
 
