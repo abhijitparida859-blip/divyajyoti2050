@@ -62,7 +62,8 @@ import { KundaliChartsView } from './KundaliChartsView';
 import { VargottamaPowerMatrixView } from './VargottamaPowerMatrixView';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { buildProfileKey, entitlementService } from '../../core/commerce/entitlementService';
-import { BOOK_SKU, openKundaliBooks, priceOf } from '../../core/commerce/bookShop';
+import { isAppAllFree } from '../../core/commerce/freeForNow';
+import { BOOK_SKU, defaultBookYear, openKundaliBooks, priceOf } from '../../core/commerce/bookShop';
 import { FREE_BOOK_PAGES, WHOLE_TAB_LOCK, type ToolLockId } from '../../core/commerce/toolLocks';
 import { JatakaMobileEditSheet } from './JatakaMobileHub';
 import {
@@ -172,7 +173,7 @@ interface TabCategory {
 
 export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> = ({ onNavigate }) => {
   const { t, formatNumber, tRashi, tGraha, tNakshatra, language } = useI18n();
-  useCommerce(); // draws the page again after a pass or a purchase
+  const commerce = useCommerce(); // draws the page again after a pass or a purchase
   const [vaultToast, setVaultToast] = useState('');
   const [mobileFormOpen, setMobileFormOpen] = useState(false);
   // A new user fills the phone form first: date, time and place must each be picked
@@ -647,6 +648,16 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   /** A book that is not bought: its first pages can be read, then one page says how to get it. */
   const bookClosed =
     printMode !== 'short' && !isSampleActive && !entitlementService.canExportKundaliPdf(printMode, profileKey, printYear).allowed;
+
+  // In November and December the price list offers the year book of the coming year: once it is bought, that
+  // is the year the book opens at, not the closed one of this year
+  useEffect(() => {
+    if (isAppAllFree()) return;
+    const bought = (y: number) => entitlementService.canExportKundaliPdf('year', profileKey, y).via === 'sachet';
+    if (!bought(printYear) && bought(defaultBookYear())) setPrintYear(defaultBookYear());
+    // Only after a purchase or for another person: a year picked by hand stays
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commerce, profileKey]);
 
   const handlePrint = () => {
     // Open the modern full-screen Print Preview modal instead of raw window.print()

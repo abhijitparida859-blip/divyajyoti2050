@@ -66,7 +66,8 @@ export interface CommercialPlan {
   highlight?: boolean;
   title: TrilingualText;
   subtitle: TrilingualText;
-  features: TrilingualText[];
+  /** `no`: said openly that this is not in it (no tick beside it). */
+  features: (TrilingualText & { no?: true })[];
 }
 
 const BOOK_AGAIN: TrilingualText = {

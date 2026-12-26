@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Crown, Play, X } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
@@ -6,6 +6,7 @@ import { entitlementService } from '../../core/commerce/entitlementService';
 import { showNativeRewardedAdAsync } from '../../core/commerce/adManager';
 import { areAdsOff } from '../../core/commerce/freeForNow';
 import { getPlanBySku } from '../../core/commerce/plans';
+import { useBackToClose } from '../../core/ui/useBackToClose';
 
 interface Props {
   open: boolean;
@@ -37,6 +38,8 @@ export const RewardedAdModal: React.FC<Props> = ({ open, passKey, rewardTitle, o
   const [phase, setPhase] = useState<'ready' | 'watching' | 'done' | 'error'>('ready');
   const [watchingNative, setWatchingNative] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(5);
+  const openNow = useRef(open);
+  openNow.current = open;
 
   useEffect(() => {
     if (open) return;
@@ -67,6 +70,13 @@ export const RewardedAdModal: React.FC<Props> = ({ open, passKey, rewardTitle, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, adsOff]);
 
+  /** Closed in any way: an ad that was seen to its end always gives its thing. */
+  const leave = () => {
+    if (phase === 'done') onUnlocked();
+    onClose();
+  };
+  useBackToClose(open && !adsOff, 'djAdWindow', leave);
+
   if (!open || adsOff || typeof document === 'undefined') return null;
 
   const start = async () => {
@@ -78,6 +88,10 @@ export const RewardedAdModal: React.FC<Props> = ({ open, passKey, rewardTitle, o
     const res = await showNativeRewardedAdAsync(passKey);
     setWatchingNative(false);
     if (res.rewarded) grantReward();
+    if (!openNow.current) {
+      if (res.rewarded) onUnlocked();
+      return;
+    }
     setPhase(res.rewarded ? 'done' : 'error');
   };
 
@@ -113,7 +127,7 @@ export const RewardedAdModal: React.FC<Props> = ({ open, passKey, rewardTitle, o
       data-testid="rewarded-ad-modal"
       className="fixed inset-0 z-[110000] flex items-center justify-center bg-black/75 p-4"
       onClick={(e) => {
-        if (e.target === e.currentTarget && phase !== 'watching') onClose();
+        if (e.target === e.currentTarget && phase !== 'watching') leave();
       }}
     >
       <div className="w-full max-w-md space-y-4 rounded-3xl border border-dj-line bg-dj-surface p-5 text-center text-dj-text shadow-2xl">
@@ -122,7 +136,7 @@ export const RewardedAdModal: React.FC<Props> = ({ open, passKey, rewardTitle, o
           {phase !== 'watching' && (
             <button
               type="button"
-              onClick={onClose}
+              onClick={leave}
               aria-label={L('ବନ୍ଦ', 'बंद करें', 'Close')}
               className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-dj-surface-2 text-dj-muted"
             >
@@ -172,10 +186,7 @@ export const RewardedAdModal: React.FC<Props> = ({ open, passKey, rewardTitle, o
             <button
               type="button"
               data-testid="rewarded-ad-continue"
-              onClick={() => {
-                onUnlocked();
-                onClose();
-              }}
+              onClick={leave}
               className={main}
             >
               {L('ଆଗକୁ', 'आगे बढ़ें', 'Continue')}

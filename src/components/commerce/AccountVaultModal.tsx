@@ -2,7 +2,7 @@
 // plans. Everything here is kept on the phone; there is no sign-in and nothing is sent to a server of
 // ours. Opened from anywhere with entitlementService.openModal({ tab }).
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { Award, BookOpen, Check, Crown, Gift, ReceiptText, RotateCcw, Search, Share2, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { Award, BookOpen, Check, Crown, Gift, Minus, ReceiptText, RotateCcw, Search, Share2, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
@@ -396,7 +396,7 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
               <ul className="flex-1 space-y-1.5">
                 {plan.features.map((f, i) => (
                   <li key={i} className="flex items-start gap-2 text-sm leading-snug">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-dj-good" aria-hidden="true" />
+                    {f.no ? <Minus className="mt-0.5 h-4 w-4 shrink-0 text-dj-muted" aria-hidden="true" /> : <Check className="mt-0.5 h-4 w-4 shrink-0 text-dj-good" aria-hidden="true" />}
                     <span>{f[language]}</span>
                   </li>
                 ))}

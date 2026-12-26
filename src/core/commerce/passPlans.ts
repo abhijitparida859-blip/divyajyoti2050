@@ -28,7 +28,7 @@ function plan(
   priceInr: number,
   title: TrilingualText,
   subtitle: TrilingualText,
-  features: TrilingualText[],
+  features: (TrilingualText & { no?: true })[],
   extra: Partial<Pick<CommercialPlan, 'badge' | 'highlight'>> = {},
 ): CommercialPlan {
   return { sku, playProductId: `dj_${sku}`, category, isSubscription: false, durationDays: PASS_RULES[sku]?.days ?? null, priceInr, title, subtitle, features, ...extra };
@@ -74,7 +74,7 @@ const milan = (sku: PlanSku, price: number, term: TrilingualText, matches: numbe
       T(`${or(weddings)}ଟି ବିବାହର ଫଟୋ କାର୍ଡ ଓ କାର୍ଡ PDF, ଅସୀମିତ`, `${hi(weddings)} विवाह के फ़ोटो कार्ड और कार्ड PDF, असीमित`, `Photo cards and card PDFs of ${weddings} ${weddings === 1 ? 'wedding' : 'weddings'}, without limit`),
       videos
         ? T(`${or(videos)} ବିବାହ ଭିଡିଓ ଓ ଚଳନ୍ତା କାର୍ଡ`, `${hi(videos)} विवाह वीडियो और चलते कार्ड`, `${videos} wedding videos and moving cards`)
-        : T('ଭିଡିଓ ଓ ଚଳନ୍ତା କାର୍ଡ ଏଥିରେ ନାହିଁ (₹୧୦୧ ପାସ୍‌ରୁ ମିଳେ)', 'वीडियो और चलता कार्ड इसमें नहीं (₹१०१ वाले पास से मिलते हैं)', 'Videos and moving cards are not in it (they begin with the ₹101 pass)'),
+        : { ...T('ଭିଡିଓ ଓ ଚଳନ୍ତା କାର୍ଡ ଏଥିରେ ନାହିଁ (₹୧୦୧ ପାସ୍‌ରୁ ମିଳେ)', 'वीडियो और चलता कार्ड इसमें नहीं (₹१०१ वाले पास से मिलते हैं)', 'Videos and moving cards are not in it (they begin with the ₹101 pass)'), no: true as const },
       T('ଏହି ପୃଷ୍ଠାରେ ବିଜ୍ଞାପନ ନାହିଁ, ସବୁ ଟୁଲ୍ ଖୋଲା', 'इस पेज पर विज्ञापन नहीं, सारे टूल खुले', 'No ads on this page, every tool open'),
       SAME_COUPLE,
     ],
