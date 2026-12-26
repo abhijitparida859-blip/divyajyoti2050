@@ -16,7 +16,8 @@ const NOW = new Date('2026-12-20T06:00:00Z');
 
 describe('Milan wedding days', () => {
   it('never names a day the Calendar does not have, whatever the birth stars', () => {
-    const wrongBefore = ['2027-3-15', '2027-10-20', '2027-11-1', '2027-11-3', '2027-11-5', '2027-11-10', '2027-11-11', '2027-11-12', '2027-12-8'];
+    // 10 and 11 Nov 2027 were on this list too: they come after Dev Uthani and Drik Panchang does publish them
+    const wrongBefore = ['2027-3-15', '2027-10-20', '2027-11-1', '2027-11-3', '2027-11-5', '2027-11-12', '2027-12-8'];
     let seen = 0;
     for (let i = 0; i < 27; i++) {
       const moon = { groomNak: i, groomSign: Math.floor((i * 4) / 9), brideNak: (i * 5 + 3) % 27, brideSign: Math.floor((((i * 5 + 3) % 27) * 4) / 9) };

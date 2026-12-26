@@ -6,7 +6,7 @@ import { FlowBook } from '../book/FlowBook';
 import { CalendarPlus, Heart, Mail } from 'lucide-react';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { useI18n } from '../../localization/i18n';
-import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
+import { isSimhasthaGuru, keepsSimhasthaGuru, localAlmanacOf, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
 import type { ShubhaMuhurta } from '../../core/panjika/odia_calendar_engine';
 import { MuhurtaFinderPanel } from '../todo/MuhurtaFinderPanel';
 import { Chips, rowButtonClass, Segments, Stepper } from './calendarUi';
@@ -31,6 +31,41 @@ const KINDS: ReadonlyArray<{ id: Kind; label: Tri }> = [
 
 /** How far "Find the next good day" looks. */
 const SEARCH_MONTHS = 18;
+
+/** Whose rule the days follow, wherever printed lists do not agree with one another. */
+function ruleNoteFor(kind: Kind, stateEn: string): Tri | null {
+  const local = localAlmanacOf(stateEn);
+  const weddings = kind === 'vivaha' || kind === 'all';
+  if (weddings && local === 'tamil') {
+    return {
+      or: 'ବିବାହ ଦିନ ତାମିଲ ପାଞ୍ଜି ନିୟମରେ: ଆଡି, ପୁରଟ୍ଟାସି, ମାର୍ଗଳିରେ ନାହିଁ; ମଙ୍ଗଳବାର ଓ ଶନିବାର ନାହିଁ। ଛପା ତାମିଲ ତାଲିକାରେ ଏଥିରୁ କିଛି କମ୍ ଦିନ ଥାଏ।',
+      hi: 'विवाह के दिन तमिल पंचांग के नियम से हैं: आडि, पुरट्टासि और मार्गळि में नहीं; मंगलवार और शनिवार नहीं। छपी तमिल सूचियों में इनसे कुछ कम दिन होते हैं।',
+      en: 'Wedding days follow the Tamil almanac rule: none in Aadi, Purattasi and Margazhi, none on Tuesday or Saturday. Printed Tamil lists give somewhat fewer days.',
+    };
+  }
+  if (weddings && local === 'malayalam') {
+    return {
+      or: 'ଏହି ବିବାହ ଦିନ ସାଧାରଣ (ଉତ୍ତର ଭାରତୀୟ) ନିୟମରେ। କେରଳର ଛପା ପଞ୍ଚାଙ୍ଗ ଅଲଗା ନିୟମ ମାନେ ଓ ବହୁତ କମ୍ ଦିନ ଦିଏ, ତେଣୁ ସ୍ଥାନୀୟ ଜ୍ୟୋତିଷଙ୍କୁ ପଚାରନ୍ତୁ।',
+      hi: 'ये विवाह के दिन सामान्य (उत्तर भारतीय) नियम से हैं। केरल के छपे पंचांग अलग नियम मानते हैं और बहुत कम दिन देते हैं, इसलिए स्थानीय ज्योतिषी से पूछें।',
+      en: 'These wedding days follow the common (north Indian) rule. Printed Kerala almanacs keep other rules and give far fewer days, so ask a local astrologer.',
+    };
+  }
+  if (kind === 'vivaha' || kind === 'gruhapravesha') {
+    return {
+      or: 'ରାଜ୍ୟର ଛପା ପାଞ୍ଜିରେ କିଛି ଦିନ ଅଲଗା ହୋଇପାରେ, କାରଣ ନିୟମ ସବୁଠି ଏକା ନୁହେଁ।',
+      hi: 'राज्य के छपे पंचांग में कुछ दिन अलग हो सकते हैं, क्योंकि नियम हर जगह एक नहीं हैं।',
+      en: 'The printed almanac of your state may give some other days, because the rules are not the same everywhere.',
+    };
+  }
+  if (kind === 'bratopanayana' || kind === 'vyavasaya') {
+    return {
+      or: 'ଏହି କାମ ପାଇଁ ଛପା ତାଲିକାଗୁଡ଼ିକ ନିଜେ ଅଲଗା ଅଲଗା। ଏଠାରେ କଡ଼ା ନିୟମର ଅଳ୍ପ ଦିନ ଅଛି; ଅନ୍ୟ ତାଲିକାରେ ଅଧିକ ଦିନ ମିଳିପାରେ।',
+      hi: 'इस काम की छपी सूचियाँ आपस में ही अलग हैं। यहाँ कड़े नियम के थोड़े दिन हैं; दूसरी सूची में ज़्यादा दिन मिल सकते हैं।',
+      en: 'Printed lists for this work differ among themselves. Here are the few days of the strict rule; another list may have more.',
+    };
+  }
+  return null;
+}
 
 interface Props {
   place: CalendarPlace;
@@ -77,6 +112,8 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
   /** Guru in Simha: Odisha's almanacs give no wedding or Upanayana day then. */
   const simhastha =
     (kind === 'vivaha' || kind === 'bratopanayana' || kind === 'all') && keepsSimhasthaGuru(place.stateEn) && [2, 15, 27].some((day) => isSimhasthaGuru(Date.UTC(year, month, day, 6)));
+
+  const ruleNote = ruleNoteFor(kind, place.stateEn);
 
   // Some ceremonies have only a few days a year: look through the coming months, one at a time.
   const [search, setSearch] = useState<'idle' | 'busy' | 'none'>('idle');
@@ -254,6 +291,7 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
               )}
             </p>
           )}
+          {ruleNote && <p data-testid="muhurta-rule-note" className="text-xs leading-snug text-dj-muted">{ruleNote[language]}</p>}
           <p className="text-xs leading-snug text-dj-muted">
             {L(
               'ଏହା ସାଧାରଣ ତାଲିକା। ବିବାହ, ବ୍ରତଘର, ଗୃହପ୍ରବେଶ ଓ ଶିଶୁ ସଂସ୍କାର ପୂର୍ବରୁ ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।',

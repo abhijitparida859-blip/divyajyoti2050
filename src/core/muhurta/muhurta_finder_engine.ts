@@ -12,7 +12,8 @@ import {
   istInstantFromMinutes,
 } from '../astronomy/istTime';
 import { resolveStateFromCoordinatesSync } from '../panjika/indianStateFestivals';
-import { isChaturmasDay, isPitruPakshaDay, keepsSimhasthaGuru, lunarMonthAt, samskaraWindows, type SamskaraKind, type SamskaraWindow } from '../panjika/samskaraMuhurta';
+import { isChaturmasDay, isPitruPakshaDay, localAlmanacOf, lunarMonthAt, samskaraWindows, type SamskaraKind, type SamskaraWindow } from '../panjika/samskaraMuhurta';
+import { moonHouseFit, taraFit } from '../panjika/moonHouse';
 import { calculateMuhurtas } from '../panjika/muhurta';
 import { calculateChoghadiya, calculateDailyLagnas } from '../panjika/odia_calendar_engine';
 import { TITHI_NAMES_TRILINGUAL, NAKSHATRA_NAMES_TRILINGUAL } from '../jataka/jataka_localization';
@@ -32,8 +33,8 @@ export type MuhurtaEventType =
 export interface MuhurtaRecommendation {
   dateStr: string; // YYYY-MM-DD
   weekdayIndex: number; // 0=Sun..6=Sat
-  score: number; // 0..100
-  rating: 'Excellent' | 'Good' | 'Average';
+  /** How the day suits the user: only when the birth Rashi or Nakshatra is known (a bad fit is never offered). */
+  fit?: 'good' | 'middling';
   tithiNum: number;
   paksha: 'Shukla' | 'Krishna';
   tithiName: { en: string; hi: string; or: string };
@@ -44,6 +45,8 @@ export interface MuhurtaRecommendation {
   /** 1..12; left out when the birth Rashi is not known. */
   chandrabalaHouse?: number;
   auspiciousWindow: string; // from the local sunrise: Choghadiya / Abhijit outside Rahu Kaal and Yamaganda, or the ceremony window
+  /** Epoch ms at which the good time is over. */
+  endsAt: number;
   /** Day of the month on which the window ends, when it runs past midnight. */
   windowEndDate?: number;
   /** The whole window is after midnight, not only its end. */
@@ -63,62 +66,39 @@ export interface MuhurtaSearchResult {
   candidates: MuhurtaRecommendation[];
 }
 
-// Classical Muhurta Chintamani auspicious Nakshatra indices (0-based: 0=Ashwini .. 26=Revati)
-const EVENT_FAVORABLE_NAKSHATRAS: Record<MuhurtaEventType, number[]> = {
-  // Rohini(3), Mrigashira(4), Magha(9), Uttara Phalguni(11), Hasta(12), Swati(14), Anuradha(16), Mula(18), Uttara Ashadha(20), Uttara Bhadrapada(25), Revati(26)
-  vivaha: [3, 4, 9, 11, 12, 14, 16, 18, 20, 25, 26],
-  // Rohini(3), Mrigashira(4), Uttara Phalguni(11), Chitra(13), Anuradha(16), Uttara Ashadha(20), Shatabhisha(23), Uttara Bhadrapada(25), Revati(26)
-  griha_pravesh: [3, 4, 11, 13, 16, 20, 23, 25, 26],
-  // Vehicle, property, Bhoomi Puja and naming: the nakshatras of samskaraMuhurta.ts
-  vehicle: [3, 4, 6, 7, 12, 13, 14, 16, 21, 22, 23, 26],
-  // Pushya(7 - Gurupushya/Ravipushya!), Rohini(3), Uttara Phalguni(11), Hasta(12), Chitra(13), Swati(14), Anuradha(16), Shravana(21), Dhanishta(22), Revati(26), Ashwini(0)
-  gold: [0, 3, 6, 7, 11, 12, 13, 14, 16, 21, 22, 26],
-  property: [4, 6, 8, 10, 15, 16, 18, 19, 24, 26],
-  bhoomi_puja: [3, 4, 11, 12, 13, 16, 20, 25],
-  // Ashwini(0), Rohini(3), Punarvasu(6), Pushya(7), Uttara Phalguni(11), Hasta(12), Chitra(13), Swati(14), Anuradha(16), Shravana(21), Dhanishta(22), Revati(26)
-  business: [0, 3, 6, 7, 11, 12, 13, 14, 16, 21, 22, 26],
-  naming: [0, 3, 4, 6, 7, 11, 12, 13, 14, 16, 20, 21, 22, 23, 25, 26],
-  // Ashwini(0), Mrigashira(4), Punarvasu(6), Pushya(7), Hasta(12), Anuradha(16), Mula(18), Shravana(21), Dhanishta(22), Revati(26)
-  travel: [0, 4, 6, 7, 12, 16, 18, 21, 22, 26],
-  // Rohini(3), Punarvasu(6), Pushya(7), Uttara Phalguni(11), Hasta(12), Swati(14), Anuradha(16), Uttara Ashadha(20), Shravana(21), Revati(26)
-  finance: [3, 6, 7, 11, 12, 14, 16, 20, 21, 26],
+/**
+ * Buying gold, travel and savings have no day list of their own: the favourable nakshatras and weekdays of the
+ * common almanacs. No published list of such days could be compared, and the screen says so.
+ */
+export type TraditionEventType = 'gold' | 'travel' | 'finance';
+const TRADITION_RULES: Record<TraditionEventType, { nakshatras: ReadonlySet<number>; weekdays: ReadonlySet<number> }> = {
+  // Ashwini, Rohini, Punarvasu, Pushya, Uttara Phalguni, Hasta, Chitra, Swati, Anuradha, Shravana, Dhanishta, Revati
+  gold: { nakshatras: new Set([0, 3, 6, 7, 11, 12, 13, 14, 16, 21, 22, 26]), weekdays: new Set([0, 1, 3, 4, 5]) },
+  // Ashwini, Mrigashira, Punarvasu, Pushya, Hasta, Anuradha, Mula, Shravana, Dhanishta, Revati
+  travel: { nakshatras: new Set([0, 4, 6, 7, 12, 16, 18, 21, 22, 26]), weekdays: new Set([0, 1, 3, 4, 5]) },
+  // Rohini, Punarvasu, Pushya, Uttara Phalguni, Hasta, Swati, Anuradha, Uttara Ashadha, Shravana, Revati
+  finance: { nakshatras: new Set([3, 6, 7, 11, 12, 14, 16, 20, 21, 26]), weekdays: new Set([1, 3, 4, 5]) },
 };
-
-// Auspicious weekdays per Muhurta Chintamani (0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat)
-const EVENT_FAVORABLE_WEEKDAYS: Record<MuhurtaEventType, number[]> = {
-  vivaha: [1, 3, 4, 5],
-  griha_pravesh: [1, 3, 4, 5, 6],
-  vehicle: [0, 1, 3, 4, 5],
-  gold: [0, 1, 3, 4, 5],
-  property: [4, 5],
-  bhoomi_puja: [1, 3, 4, 5],
-  business: [0, 1, 3, 4, 5],
-  naming: [1, 3, 4, 5],
-  travel: [0, 1, 3, 4, 5],
-  finance: [1, 3, 4, 5],
-};
+export const isTraditionEvent = (e: MuhurtaEventType): e is TraditionEventType => e in TRADITION_RULES;
 
 /** Kinds of work whose days come from the same day list as the Calendar page. */
-const DAY_LIST_KIND: Partial<Record<MuhurtaEventType, SamskaraKind>> = {
+const DAY_LIST_KIND: Record<Exclude<MuhurtaEventType, TraditionEventType>, SamskaraKind> = {
   vivaha: 'vivaha',
   griha_pravesh: 'gruhapravesha',
   vehicle: 'vahana',
   property: 'sampatti',
   bhoomi_puja: 'bhoomipuja',
+  business: 'vyavasaya',
   naming: 'namakarana',
 };
 
 // Rikta tithis (4, 9, 14, 19, 24, 29) and Amavasya (30) avoided for auspicious starts
 const RIKTA_AND_AVOID_TITHIS = new Set([4, 9, 14, 19, 24, 29, 30]);
 
-// Tarabala groups (1-based): 2=Sampat, 4=Kshema, 6=Sadhaka, 8=Mitra, 9=Parama-Mitra are good, 1=Janma is middling.
-const GOOD_TARAS = new Set([2, 4, 6, 8, 9]);
-/** Vipat, Pratyari, Vadha and the 8th / 12th Moon: such a time is never offered (same rule as coupleWeddingDays.ts). */
-const BAD_TARAS = new Set([3, 5, 7]);
-const BAD_CHANDRA_HOUSES = new Set([8, 12]);
-
-// Auspicious Chandrabala houses from Natal Moon
-const GOOD_CHANDRA_HOUSES = new Set([1, 2, 3, 5, 6, 7, 9, 10, 11]);
+/** Yogas left out as in the day lists (1-based): Shula, Ganda, Vajra, Vyatipata, Parigha, Vaidhriti. */
+const BAD_YOGAS = new Set([9, 10, 15, 17, 19, 27]);
+/** The day list's hours are read in steps of 2 minutes: a new star or sign may begin this far inside an edge. */
+const EDGE_MINUTES = 3;
 
 const TARA_LABELS: Record<number, { en: string; hi: string; or: string }> = {
   1: { en: 'Janma Tara', hi: 'जन्म तारा', or: 'ଜନ୍ମ ତାରା' },
@@ -158,11 +138,6 @@ function fmtMins12h(mins: number): string {
   const ap = hh24 >= 12 ? 'PM' : 'AM';
   const hh12 = hh24 % 12 === 0 ? 12 : hh24 % 12;
   return `${String(hh12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${ap}`;
-}
-
-function angularDistDeg(a: number, b: number): number {
-  const diff = Math.abs(((a % 360) + 360) % 360 - (((b % 360) + 360) % 360));
-  return diff > 180 ? 360 - diff : diff;
 }
 
 interface DayTimes {
@@ -219,7 +194,7 @@ export function ceremonyWindow(kind: SamskaraKind, dayCivil: { year: number; mon
     isAdhikaMasa: month.isAdhikaMasa,
     isChaturmas: isChaturmasDay(month.amantaMonth, month.tithi),
     isPitruPaksha: isPitruPakshaDay(month.amantaMonth, month.tithi),
-    keepsSimhastha: keepsSimhasthaGuru(resolveStateFromCoordinatesSync(lat, lon)),
+    almanac: localAlmanacOf(resolveStateFromCoordinatesSync(lat, lon)),
     amantaMonth: month.amantaMonth,
     lagnas: needsLagna
       ? calculateDailyLagnas(carrier, lat, lon, parseClockMinutes(sun.sunrise)).map((l) => ({ sign: l.rashiIdx, from: midnight + l.startMinutes * 60000, to: midnight + l.endMinutes * 60000 }))
@@ -228,8 +203,9 @@ export function ceremonyWindow(kind: SamskaraKind, dayCivil: { year: number; mon
 }
 
 /**
- * Scans the coming days with the Panjika engine for one kind of work and, when they are known,
- * the user's birth Nakshatra and Moon sign (Tarabala, Chandrabala).
+ * The coming good days for one kind of work, in date order: the Calendar's own day list (gold, travel and
+ * savings: TRADITION_RULES) without the days of a bad Tara or Moon, when the birth Nakshatra or Rashi is known.
+ * No points: a day passes or it does not, and every reason is shown.
  */
 export function findPersonalMuhurtas(options: {
   eventType: MuhurtaEventType;
@@ -237,8 +213,9 @@ export function findPersonalMuhurtas(options: {
   scanDays: number; // 7 Free, 30 Rewarded Ad, 90/365 Muhurta Pack or PRO
   lat: number;
   lon: number;
-  natalNakshatraIndex?: number; // 0..26 (optional; defaults to universal scoring)
+  natalNakshatraIndex?: number; // 0..26
   natalMoonSignIndex?: number; // 0..11
+  /** Stops after so many days. */
   maxResults?: number;
 }): MuhurtaSearchResult {
   const {
@@ -249,7 +226,7 @@ export function findPersonalMuhurtas(options: {
     lon,
     natalNakshatraIndex,
     natalMoonSignIndex,
-    maxResults = 15,
+    maxResults = Infinity,
   } = options;
 
   const baseCivil = startDate
@@ -259,104 +236,66 @@ export function findPersonalMuhurtas(options: {
     : getIstCivilDateParts(new Date());
 
   const clampedDays = Math.max(7, Math.min(365, Math.round(scanDays)));
-  const favNaks = new Set(EVENT_FAVORABLE_NAKSHATRAS[eventType]);
-  const favDays = new Set(EVENT_FAVORABLE_WEEKDAYS[eventType]);
   const candidates: MuhurtaRecommendation[] = [];
 
-  const dayListKind = DAY_LIST_KIND[eventType];
-  // Only these are checked for Guru / Shukra and Kharmas.
-  const needsMajorSamskaraShuddhi = eventType === 'vivaha' || eventType === 'griha_pravesh';
+  const tradition = isTraditionEvent(eventType) ? TRADITION_RULES[eventType] : undefined;
+  const dayListKind = isTraditionEvent(eventType) ? undefined : DAY_LIST_KIND[eventType];
+  const tamilWedding = eventType === 'vivaha' && localAlmanacOf(resolveStateFromCoordinatesSync(lat, lon)) === 'tamil';
 
-  for (let offset = 0; offset < clampedDays; offset++) {
+  /** Tara and Moon of a moment for the user; 0 = not known. */
+  const personal = (at: Date) => {
+    const p = calculatePlanetaryPositions(at);
+    const moon = ((p.moon % 360) + 360) % 360;
+    const elongation = (((p.moon - p.sun) % 360) + 360) % 360;
+    const tara = typeof natalNakshatraIndex === 'number' ? ((Math.floor((moon * 27) / 360) - natalNakshatraIndex + 27) % 9) + 1 : 0;
+    const house = typeof natalMoonSignIndex === 'number' ? ((Math.floor(moon / 30) - natalMoonSignIndex + 12) % 12) + 1 : 0;
+    const fits = [...(tara ? [taraFit(tara)] : []), ...(house ? [moonHouseFit(house, elongation < 180)] : [])];
+    return { tara, house, fits };
+  };
+  const suitsUser = (at: Date) => !personal(at).fits.includes('bad');
+
+  for (let offset = 0; offset < clampedDays && candidates.length < maxResults; offset++) {
     const dayCivil = addCivilDays(baseCivil, offset);
-    // Anchor strictly at 09:30 AM IST (570 min) so results are 100% identical in every host timezone!
     const weekday = getCivilWeekday(dayCivil);
+    if (tradition && !tradition.weekdays.has(weekday)) continue;
     const ceremony = dayListKind ? ceremonyWindow(dayListKind, dayCivil, weekday, lat, lon) : null;
     if (dayListKind && !ceremony) continue;
     const midnight = istInstantFromMinutes(dayCivil, 0).getTime();
     const minutesOf = (ms: number) => (ms - midnight) / 60000;
     const times = dayTimes(dayCivil, weekday, lat, lon);
-    const suitsUser = (moonLon: number) => {
-      const moon = ((moonLon % 360) + 360) % 360;
-      const tara = typeof natalNakshatraIndex === 'number' ? ((Math.floor((moon * 27) / 360) - natalNakshatraIndex + 27) % 9) + 1 : 0;
-      const house = typeof natalMoonSignIndex === 'number' ? ((Math.floor(moon / 30) - natalMoonSignIndex + 12) % 12) + 1 : 0;
-      return !BAD_TARAS.has(tara) && !BAD_CHANDRA_HOUSES.has(house);
-    };
     let win: [number, number] | undefined;
     if (ceremony) {
       win = [Math.ceil(minutesOf(ceremony.from)), Math.floor(minutesOf(ceremony.to))];
-      // The Moon can pass into the next nakshatra or sign inside the window: both ends must suit
-      if (![ceremony.from, ceremony.to].every((ms) => suitsUser(calculatePlanetaryPositions(new Date(ms)).moon))) continue;
+      // The Moon can pass into the next nakshatra or sign inside the window: all of it must suit
+      const checks = [win[0] + EDGE_MINUTES, (win[0] + win[1]) / 2, win[1] - EDGE_MINUTES];
+      if (!checks.every((minute) => suitsUser(istInstantFromMinutes(dayCivil, minute)))) continue;
     } else {
-      // The first good stretch that keeps a favourable nakshatra and a clean Tithi, without Bhadra, from start to end
+      // The first good stretch that keeps a favourable nakshatra, a clean Tithi and yoga, without Bhadra, from start to end
       win = times.slots.find((slot) =>
         [slot[0] + 1, slot[1] - 1].every((minute) => {
           const at = istInstantFromMinutes(dayCivil, minute);
           const q = calculatePanjika(at, lat, lon);
           return (
-            favNaks.has((q.nakshatra.number || 1) - 1) &&
+            tradition!.nakshatras.has((q.nakshatra.number || 1) - 1) &&
             !RIKTA_AND_AVOID_TITHIS.has(q.tithi.number) &&
+            !BAD_YOGAS.has(q.yoga.number) &&
             q.karana.nameKey !== 'Vishti' &&
-            suitsUser(calculatePlanetaryPositions(at).moon)
+            suitsUser(at)
           );
         })
       );
       if (!win) continue;
     }
-    // The day is judged in the middle of its own good time.
+    // The day is named by the middle of its own good time.
     const dtIst = istInstantFromMinutes(dayCivil, (win[0] + win[1]) / 2);
     const p = calculatePanjika(dtIst, lat, lon);
-    const planets = calculatePlanetaryPositions(dtIst);
     const tithiNum = p.tithi.number; // 1..30
     const nakIdx = Math.max(0, Math.min(26, (p.nakshatra.number || 1) - 1));
-    const transitMoonSignIdx = Math.floor((((planets.moon % 360) + 360) % 360) / 30);
-    const sunLon = ((planets.sun % 360) + 360) % 360;
-    const sunSignIdx = Math.floor(sunLon / 30);
-
-    // 1. Hard Vedic exclusions for auspicious ceremonies (Rikta Tithis & Amavasya)
-    if (RIKTA_AND_AVOID_TITHIS.has(tithiNum)) continue;
-    if (eventType === 'vivaha' && (weekday === 2 || weekday === 6)) continue;
-
-    // 2. Kharmas (Sun in Dhanu=8 or Meena=11) and Guru/Shukra, for the label below; ceremonies were checked above
-    const isKharmas = sunSignIdx === 8 || sunSignIdx === 11;
-    const guruCombust = angularDistDeg(sunLon, planets.jupiter) < 11;
-    const shukraCombust = angularDistDeg(sunLon, planets.venus) < 9.5;
-    // 3. Panchaka caution on Griha Pravesh (last 5 Nakshatras 22..26 penalized heavily for housewarming)
-    const isPanchaka = nakIdx >= 22;
-
-    // Tarabala (1..9) and Chandrabala (1..12), only when the birth star or sign is known
-    const tarabalaGroup = typeof natalNakshatraIndex === 'number' ? ((nakIdx - natalNakshatraIndex + 27) % 9) + 1 : undefined;
-    const chandrabalaHouse = typeof natalMoonSignIndex === 'number' ? ((transitMoonSignIdx - natalMoonSignIndex + 12) % 12) + 1 : undefined;
-
-    // Points only put the days in order; what must not be was left out above
-    let score = 46;
-    if (favNaks.has(nakIdx)) score += 22;
-    if (favDays.has(weekday)) score += 12;
-    if (p.tithi.paksha === 'Shukla') score += 7;
-    if ([2, 3, 5, 7, 10, 11, 13].includes(tithiNum % 15 || 15)) score += 6;
-
-    // Special Guru-Pushya / Ravi-Pushya Yoga bonus for Gold, Business, Property & Finance!
-    const isGuruRaviPushya = nakIdx === 7 && (weekday === 4 || weekday === 0);
-    if (isGuruRaviPushya && ['gold', 'business', 'property', 'finance', 'vehicle'].includes(eventType)) {
-      score += 10;
-    }
-
-    if (eventType === 'griha_pravesh' && isPanchaka) {
-      score -= 10;
-    }
-
-    if (tarabalaGroup) score += GOOD_TARAS.has(tarabalaGroup) ? 10 : -4;
-    if (chandrabalaHouse) score += GOOD_CHANDRA_HOUSES.has(chandrabalaHouse) ? 7 : -6;
-
-    // Penalize Ashubha Yogas (Vyatipata=17, Vaidhriti=27, Vishkambha=1, Atiganda=6, Shula=9, Ganda=10, Vyaghata=13, Vajra=15, Parigha=19)
-    const badYogaIndices = new Set([1, 6, 9, 10, 13, 15, 17, 19, 27]);
-    if (badYogaIndices.has(p.yoga.number)) score -= 12;
-
-    score = Math.max(25, Math.min(99, score));
-    if (score < 64) continue;
-
-    const rating: 'Excellent' | 'Good' | 'Average' =
-      score >= 86 ? 'Excellent' : score >= 74 ? 'Good' : 'Average';
+    const sunSignIdx = Math.floor((((calculatePlanetaryPositions(dtIst).sun % 360) + 360) % 360) / 30);
+    const own = personal(dtIst);
+    const tarabalaGroup = own.tara || undefined;
+    const chandrabalaHouse = own.house || undefined;
+    const fit = own.fits.length === 0 ? undefined : own.fits.includes('middling') ? 'middling' : 'good';
 
     const nakTri = NAKSHATRA_NAMES_TRILINGUAL[nakIdx] || { en: p.nakshatra.nameKey, hi: p.nakshatra.nameKey, or: p.nakshatra.nameKey };
     const tithiBaseKey = p.tithi.nameKey.replace(/^(Shukla|Krishna)\s+/i, '').trim();
@@ -366,42 +305,36 @@ export function findPersonalMuhurtas(options: {
     const windowEndDate = win[1] > 1440 ? addCivilDays(dayCivil, 1).day : undefined;
     const windowAfterMidnight = win[0] >= 1440;
 
-    // The window of a day list may hold Rahu Kaal (shown beside it): never call it Rahu-free.
-    const shuddhiTag = dayListKind && !needsMajorSamskaraShuddhi
-      ? isGuruRaviPushya
-        ? { en: 'Pushya Nakshatra', hi: 'पुष्य नक्षत्र', or: 'ପୁଷ୍ୟା ନକ୍ଷତ୍ର' }
-        : { en: 'Good Tithi and Nakshatra', hi: 'शुभ तिथि-नक्षत्र', or: 'ଶୁଭ ତିଥି-ନକ୍ଷତ୍ର' }
-      : isGuruRaviPushya
-      ? {
-          en: 'Siddha Pushya Yoga • Rahu-Free',
-          hi: 'सिद्ध पुष्य महायोग • राहु-मुक्त',
-          or: 'ସିଦ୍ଧ ପୁଷ୍ୟ ମହାଯୋଗ • ରାହୁ-ମୁକ୍ତ',
-        }
-      : (ceremony && needsMajorSamskaraShuddhi) || (!guruCombust && !shukraCombust && !isKharmas)
-      ? {
-          en: 'Guru-Shukra Udaya • Kharmas-Free',
-          hi: 'गुरु-शुक्र उदय • खरमास-मुक्त',
-          or: 'ଗୁରୁ-ଶୁକ୍ର ଉଦୟ • ଖରମାସ-ମୁକ୍ତ',
-        }
-      : {
-          en: 'Tithi-Nakshatra Shuddha • Rahu-Free',
-          hi: 'तिथि-नक्षत्र शुद्ध • राहु-मुक्त',
-          or: 'ତିଥି-ନକ୍ଷତ୍ର ଶୁଦ୍ଧ • ରାହୁ-ମୁକ୍ତ',
-        };
+    // Only what was really checked for this kind of work is said. The hours of a day list may hold Rahu Kaal
+    // (shown beside them), so only the hours of gold, travel and savings are called free of it.
+    const isGuruRaviPushya = nakIdx === 7 && (weekday === 4 || weekday === 0);
+    const guruShukraChecked = (eventType === 'vivaha' && !tamilWedding) || eventType === 'griha_pravesh';
+    const tags: Array<{ en: string; hi: string; or: string }> = [];
+    if (isGuruRaviPushya) {
+      tags.push(
+        weekday === 4
+          ? { en: 'Guru Pushya', hi: 'गुरु पुष्य', or: 'ଗୁରୁ ପୁଷ୍ୟା' }
+          : { en: 'Ravi Pushya', hi: 'रवि पुष्य', or: 'ରବି ପୁଷ୍ୟା' }
+      );
+    } else if (guruShukraChecked) {
+      tags.push({ en: 'Guru and Shukra visible', hi: 'गुरु-शुक्र उदित', or: 'ଗୁରୁ-ଶୁକ୍ର ଉଦିତ' });
+      if (sunSignIdx !== 8 && sunSignIdx !== 11) tags.push({ en: 'Not in Kharmas', hi: 'खरमास नहीं', or: 'ଖରମାସ ନୁହେଁ' });
+    } else {
+      tags.push({ en: 'Good Tithi and Nakshatra', hi: 'शुभ तिथि-नक्षत्र', or: 'ଶୁଭ ତିଥି-ନକ୍ଷତ୍ର' });
+    }
+    if (tradition) tags.push({ en: 'Outside Rahu Kaal', hi: 'राहु काल से बाहर', or: 'ରାହୁ କାଳ ବାହାରେ' });
 
-    const good = favNaks.has(nakIdx);
     const reasons = {
-      en: [`${good ? 'Good Nakshatra for this work' : 'Nakshatra'} (${nakTri.en})`, taraTri?.en, chandrabalaHouse && `Moon in house ${chandrabalaHouse} from your Rashi`],
-      hi: [`${good ? 'इस काम के लिए शुभ नक्षत्र' : 'नक्षत्र'} (${nakTri.hi})`, taraTri?.hi, chandrabalaHouse && `आपकी राशि से चंद्र भाव ${chandrabalaHouse}`],
-      or: [`${good ? 'ଏହି କାମ ପାଇଁ ଶୁଭ ନକ୍ଷତ୍ର' : 'ନକ୍ଷତ୍ର'} (${nakTri.or})`, taraTri?.or, chandrabalaHouse && `ଆପଣଙ୍କ ରାଶିରୁ ଚନ୍ଦ୍ର ଭାବ ${chandrabalaHouse}`],
+      en: [`Good Nakshatra for this work (${nakTri.en})`, taraTri?.en, chandrabalaHouse && `Moon in house ${chandrabalaHouse} from your Rashi`],
+      hi: [`इस काम के लिए शुभ नक्षत्र (${nakTri.hi})`, taraTri?.hi, chandrabalaHouse && `आपकी राशि से चंद्र भाव ${chandrabalaHouse}`],
+      or: [`ଏହି କାମ ପାଇଁ ଶୁଭ ନକ୍ଷତ୍ର (${nakTri.or})`, taraTri?.or, chandrabalaHouse && `ଆପଣଙ୍କ ରାଶିରୁ ଚନ୍ଦ୍ର ଭାବ ${chandrabalaHouse}`],
     };
     const line = (parts: Array<string | number | undefined>) => parts.filter(Boolean).join(' • ');
 
     candidates.push({
       dateStr: formatCivilYMD(dayCivil),
       weekdayIndex: weekday,
-      score,
-      rating,
+      fit,
       tithiNum,
       paksha: p.tithi.paksha,
       tithiName: tithiTri,
@@ -410,22 +343,17 @@ export function findPersonalMuhurtas(options: {
       tarabalaGroup,
       chandrabalaHouse,
       auspiciousWindow: `${fmtMins12h(win[0])} – ${fmtMins12h(win[1])}`,
+      endsAt: midnight + win[1] * 60000,
       windowEndDate,
       windowAfterMidnight,
       rahuKaal: times.rahuLabel,
       rahuInside: Math.max(win[0], times.rahu[0]) < Math.min(win[1], times.rahu[1]),
       sunrise: times.sunrise,
       sunset: times.sunset,
-      shuddhiTag,
+      shuddhiTag: { en: line(tags.map((t) => t.en)), hi: line(tags.map((t) => t.hi)), or: line(tags.map((t) => t.or)) },
       reasons: { en: line(reasons.en), hi: line(reasons.hi), or: line(reasons.or) },
     });
   }
 
-  candidates.sort((a, b) => b.score - a.score || a.dateStr.localeCompare(b.dateStr));
-
-  return {
-    eventType,
-    scannedDays: clampedDays,
-    candidates: candidates.slice(0, maxResults),
-  };
+  return { eventType, scannedDays: clampedDays, candidates };
 }

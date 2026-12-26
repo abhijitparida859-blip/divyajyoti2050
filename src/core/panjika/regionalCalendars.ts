@@ -1,3 +1,4 @@
+import { dayPart } from '../ui/dayPart';
 import { calculateSunMoonSidereal, normalizeDegrees } from '../astronomy/ephemeris';
 import { timeRange } from '../ui/timeRange';
 import { calculateSunTimes } from '../astronomy/solar_lunar';
@@ -122,18 +123,11 @@ function formatTimeAscii(totalMinutes: number): string {
 function formatWindowTrilingual(startMin: number, endMin: number): TrilingualText {
   const sEn = formatTimeAscii(startMin);
   const eEn = formatTimeAscii(endMin);
-  // Same day-part words as `formatTime` in i18n.tsx
-  const partIdx = (min: number) => {
-    const h = Math.floor((((Math.round(min) % 1440) + 1440) % 1440) / 60);
-    return h < 4 ? 0 : h < 7 ? 1 : h < 12 ? 2 : h < 17 ? 3 : h < 20 ? 4 : 5;
-  };
-  const HI_PARTS = ['निशीथ', 'प्रातः', 'पूर्वाह्न', 'अपराह्न', 'सायं', 'रात्रि'];
-  const OR_PARTS = ['ନିଶୀଥ', 'ପ୍ରାତଃ', 'ପୂର୍ବାହ୍ନ', 'ଅପରାହ୍ନ', 'ସନ୍ଧ୍ୟା', 'ରାତ୍ରି'];
-  const withPart = (text: string, min: number, parts: string[]) => text.replace(/AM|PM/, parts[partIdx(min)]);
+  const withPart = (text: string, min: number, lang: 'or' | 'hi') => text.replace(/AM|PM/, dayPart((((Math.round(min) % 1440) + 1440) % 1440) / 60, lang));
 
   return {
-    or: timeRange(toOdiaDigits(withPart(sEn, startMin, OR_PARTS)), toOdiaDigits(withPart(eEn, endMin, OR_PARTS))),
-    hi: timeRange(toDevaDigits(withPart(sEn, startMin, HI_PARTS)), toDevaDigits(withPart(eEn, endMin, HI_PARTS))),
+    or: timeRange(toOdiaDigits(withPart(sEn, startMin, 'or')), toOdiaDigits(withPart(eEn, endMin, 'or'))),
+    hi: timeRange(toDevaDigits(withPart(sEn, startMin, 'hi')), toDevaDigits(withPart(eEn, endMin, 'hi'))),
     en: timeRange(sEn, eEn),
   };
 }

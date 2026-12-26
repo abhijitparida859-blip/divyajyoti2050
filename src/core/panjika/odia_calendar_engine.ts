@@ -52,7 +52,8 @@ import {
 } from './regionalCalendars';
 
 import { resolveStateFromCoordinatesSync } from './indianStateFestivals';
-import { isChaturmasDay, isPitruPakshaDay, keepsSimhasthaGuru, samskaraWindows, type SamskaraKind, type SamskaraWindow } from './samskaraMuhurta';
+import { dayPart } from '../ui/dayPart';
+import { isChaturmasDay, isPitruPakshaDay, localAlmanacOf, samskaraWindows, type SamskaraKind, type SamskaraWindow } from './samskaraMuhurta';
 
 export type { OdishaEclipseEvent, RegionalCalendarInfo, RegionalCalendarSystemId, TamilNallaNeramInfo };
 export {
@@ -1033,8 +1034,7 @@ export function formatTimeInOdia(timeStr: string): string {
 export function minutesToOdiaTimeStr(totalMinutes: number): string {
   const m = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
-  const period =
-    h < 4 ? 'ନିଶୀଥ' : h < 7 ? 'ପ୍ରାତଃ' : h < 12 ? 'ପୂର୍ବାହ୍ନ' : h < 17 ? 'ଅପରାହ୍ନ' : h < 20 ? 'ସନ୍ଧ୍ୟା' : 'ରାତ୍ରି';
+  const period = dayPart(h, 'or');
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${formatOdiaNum(h12.toString().padStart(2, '0'))}:${formatOdiaNum((m % 60).toString().padStart(2, '0'))} ${period}`;
 }
@@ -1047,8 +1047,7 @@ function formatHindiNum(val: string | number): string {
 export function minutesToHindiTimeStr(totalMinutes: number): string {
   const m = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
-  const period =
-    h < 4 ? 'निशीथ' : h < 7 ? 'प्रातः' : h < 12 ? 'पूर्वाह्न' : h < 17 ? 'अपराह्न' : h < 20 ? 'सायं' : 'रात्रि';
+  const period = dayPart(h, 'hi');
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${formatHindiNum(h12.toString().padStart(2, '0'))}:${formatHindiNum((m % 60).toString().padStart(2, '0'))} ${period}`;
 }
@@ -3915,7 +3914,7 @@ export function calculateMonthMuhurtas(
       isAdhikaMasa: !!dayInfo.isAdhikaMasa,
       isChaturmas: isChaturmasDay(amantaMonth, panjika.tithi.number),
       isPitruPaksha: isPitruPakshaDay(amantaMonth, panjika.tithi.number),
-      keepsSimhastha: keepsSimhasthaGuru(stateEn || resolveStateFromCoordinatesSync(lat, lon)),
+      almanac: localAlmanacOf(stateEn || resolveStateFromCoordinatesSync(lat, lon)),
       amantaMonth,
       lagnas: dayInfo.dailyLagnas?.map((l) => ({ sign: l.rashiIdx, from: midnight + l.startMinutes * 60000, to: midnight + l.endMinutes * 60000 }))
     });
