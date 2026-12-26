@@ -34,4 +34,4 @@ Meri Yatra (Journey), Parivar ki Tithi.
 - 3D haath "halki chaal" (reduced motion) setting mein; compass ke rang halke themes mein.
 
 ## Sirf vichar (bina haan ke nahi banega)
-- Haath scan screen ka naya roop, page ke teeno roop jaisa: namoone ki tasveer 26 Dec 2026 ko dikhayi gayi.
+- Haath scan screen ka naya roop, page ke teeno roop jaisa: namoone ki tasveer 26 Dec 2026 ko dikhayi gayi, haan mili aur ban gaya (branch `cloud/palm-scan-look`). Saath mein theek hua: ek hi lakeer ko do naam milna, gallery kholte samay apne-aap photo khinch jaana, bina haath wali photo par galat sandesh. Asli phone ke camera par abhi nahi dekha.

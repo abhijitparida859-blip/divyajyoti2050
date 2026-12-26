@@ -40,7 +40,11 @@ describe('Palm cloud check (CLOUD_KAAM task 3)', () => {
     const src = read('components/palm/PalmScanScreen.tsx');
     const rp = src.slice(src.indexOf('const readPhoto'), src.indexOf('const takePhoto'));
     expect(rp).toContain('if (!alive.current) return;');
-    expect(rp).toContain('if (alive.current) onDone();');
+    // The reading is handed over only by finish(), once, and only while the screen is open
+    const fin = src.slice(src.indexOf('const finish = '), src.indexOf('const close = '));
+    expect(fin).toContain('if (finished.current || !alive.current) return;');
+    expect(fin).toContain('if (alive.current) onDone();');
+    expect(rp).not.toContain('onDone()');
     expect(rp).not.toMatch(/setTimeout\(onDone,/);
   });
 

@@ -345,7 +345,7 @@ export const HAND_NOTE: Tri = {
 /** Words of a photo that could not be read well. */
 export function scanWarningText(lang: PalmLang, code: string): string {
   const t: Record<string, Tri> = {
-    low_skin: { or: 'ହାତ ଛୋଟ ଦେଖାଯାଉଛି। ଟିକେ ପାଖକୁ ଆଣନ୍ତୁ।', hi: 'हाथ छोटा दिख रहा है। थोड़ा पास लाएँ।', en: 'The hand looks small. Bring it a little closer.' },
+    low_skin: { or: 'ଫଟୋରେ ହାତ ଦେଖାଗଲା ନାହିଁ କିମ୍ବା ବହୁତ ଛୋଟ ଅଛି। ଟିକେ ପାଖକୁ ଆଣନ୍ତୁ।', hi: 'फोटो में हाथ नहीं दिखा या बहुत छोटा है। थोड़ा पास लाएँ।', en: 'No hand is seen in the photo, or it is very small. Bring it a little closer.' },
     no_palm: { or: 'ହାତ ଠିକ୍ ଚିହ୍ନଟ ହେଲା ନାହିଁ।', hi: 'हाथ ठीक से पहचाना नहीं गया।', en: 'The hand was not found clearly.' },
     cropped: { or: 'ହାତର କିଛି ଅଂଶ ଫ୍ରେମ୍ ବାହାରେ।', hi: 'हाथ का कुछ हिस्सा फ्रेम से बाहर है।', en: 'Part of the hand is outside the frame.' },
     flat_light: { or: 'ଆଲୋକ ସମାନ ନୁହେଁ, ରେଖା ହାଲୁକା ଦେଖାଯାଏ।', hi: 'रोशनी बराबर नहीं, रेखाएँ हल्की दिखती हैं।', en: 'Light is uneven, lines look faint.' },

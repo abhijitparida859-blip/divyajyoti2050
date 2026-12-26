@@ -1,6 +1,6 @@
 // Palm page (`#palm`), rebuilt 18 Dec 2026 (owner: "hame koi jhoot nehi bolna hai").
 //
-// Welcome → camera scan (PalmScanScreen: dashed hand outline, scan hum, shutter) or a gallery
+// Welcome → camera scan (PalmScanScreen: outline of a hand, scan hum, shutter) or a gallery
 // photo or filling by hand → home with the 3D hand, plain counts and six option cards; each
 // option opens its tools on a full screen. Every item says whether the photo guessed it or the
 // user picked it, every meaning names its book (palmSources.ts), and nothing gives an age, an
@@ -230,7 +230,8 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
       }
       const r = readingFromScan(ap, h, await smallPhoto(url));
       if (ap.hand && ap.hand !== h) r.seenHand = ap.hand;
-      return { result: { ok: true }, reading: r };
+      const lines = REKHA_KEYS.filter(k => ap.lines[k] && r.rekha[k].visible !== 'absent').map(key => ({ key, path: ap.lines[key].path }));
+      return { result: { ok: true, lines }, reading: r };
     } catch {
       return { result: { ok: false, message: T({ or: 'ଫଟୋ ପଢ଼ି ହେଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', hi: 'फोटो पढ़ी नहीं जा सकी। फिर कोशिश करें।', en: "Couldn't read the photo. Try again." }) } };
     }
@@ -669,6 +670,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
         createPortal(
           <PalmScanScreen
             lang={lang}
+            look={look}
             hand={hand}
             onHandChange={setHand}
             analyze={async url => {
