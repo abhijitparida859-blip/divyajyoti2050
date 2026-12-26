@@ -7,6 +7,7 @@
 //    Flying Birds, Butterflies, Swans, Ocean Palms, Moonlit Fireflies & Stars!
 //  • 100% Pure Trilingual (Odia, Hindi, English) — Zero Script Leakage
 // ============================================================================
+import { dayPart } from '../ui/dayPart';
 import { getIstClockMinutes } from '../astronomy/istTime';
 import type { DynamicOdiaDayInfo } from '../panjika/odia_calendar_engine';
 import type { LangCode, TrilingualString } from './royalWishCatalog';
@@ -191,30 +192,7 @@ export function localizeClockForScenic(rawAmPm: string, lang: LangCode): string 
       const isPm = mer.toUpperCase() === 'PM';
       const h24 = (h12 % 12) + (isPm ? 12 : 0);
       const clock = sStr ? `${hStr}:${mStr}:${sStr}` : `${hStr}:${mStr}`;
-      const period =
-        lang === 'hi'
-          ? h24 < 4
-            ? 'निशीथ'
-            : h24 < 7
-              ? 'प्रातः'
-              : h24 < 12
-                ? 'पूर्वाह्न'
-                : h24 < 17
-                  ? 'अपराह्न'
-                  : h24 < 20
-                    ? 'सायं'
-                    : 'रात्रि'
-          : h24 < 4
-            ? 'ନିଶୀଥ'
-            : h24 < 7
-              ? 'ପ୍ରାତଃ'
-              : h24 < 12
-                ? 'ପୂର୍ବାହ୍ନ'
-                : h24 < 17
-                  ? 'ଅପରାହ୍ନ'
-                  : h24 < 20
-                    ? 'ସନ୍ଧ୍ୟା'
-                    : 'ରାତ୍ରି';
+      const period = dayPart(h24, lang === 'hi' ? 'hi' : 'or');
       return `${clock} ${period}`;
     }
   );

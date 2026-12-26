@@ -52,7 +52,8 @@ import {
 } from './regionalCalendars';
 
 import { resolveStateFromCoordinatesSync } from './indianStateFestivals';
-import { isChaturmasDay, isPitruPakshaDay, keepsSimhasthaGuru, samskaraWindows, type SamskaraKind, type SamskaraWindow } from './samskaraMuhurta';
+import { dayPart } from '../ui/dayPart';
+import { isChaturmasDay, isPitruPakshaDay, localAlmanacOf, samskaraWindows, type SamskaraKind, type SamskaraWindow } from './samskaraMuhurta';
 
 export type { OdishaEclipseEvent, RegionalCalendarInfo, RegionalCalendarSystemId, TamilNallaNeramInfo };
 export {
@@ -1033,8 +1034,7 @@ export function formatTimeInOdia(timeStr: string): string {
 export function minutesToOdiaTimeStr(totalMinutes: number): string {
   const m = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
-  const period =
-    h < 4 ? 'ନିଶୀଥ' : h < 7 ? 'ପ୍ରାତଃ' : h < 12 ? 'ପୂର୍ବାହ୍ନ' : h < 17 ? 'ଅପରାହ୍ନ' : h < 20 ? 'ସନ୍ଧ୍ୟା' : 'ରାତ୍ରି';
+  const period = dayPart(h, 'or');
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${formatOdiaNum(h12.toString().padStart(2, '0'))}:${formatOdiaNum((m % 60).toString().padStart(2, '0'))} ${period}`;
 }
@@ -1047,8 +1047,7 @@ function formatHindiNum(val: string | number): string {
 export function minutesToHindiTimeStr(totalMinutes: number): string {
   const m = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
   const h = Math.floor(m / 60);
-  const period =
-    h < 4 ? 'निशीथ' : h < 7 ? 'प्रातः' : h < 12 ? 'पूर्वाह्न' : h < 17 ? 'अपराह्न' : h < 20 ? 'सायं' : 'रात्रि';
+  const period = dayPart(h, 'hi');
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${formatHindiNum(h12.toString().padStart(2, '0'))}:${formatHindiNum((m % 60).toString().padStart(2, '0'))} ${period}`;
 }
@@ -3915,7 +3914,7 @@ export function calculateMonthMuhurtas(
       isAdhikaMasa: !!dayInfo.isAdhikaMasa,
       isChaturmas: isChaturmasDay(amantaMonth, panjika.tithi.number),
       isPitruPaksha: isPitruPakshaDay(amantaMonth, panjika.tithi.number),
-      keepsSimhastha: keepsSimhasthaGuru(stateEn || resolveStateFromCoordinatesSync(lat, lon)),
+      almanac: localAlmanacOf(stateEn || resolveStateFromCoordinatesSync(lat, lon)),
       amantaMonth,
       lagnas: dayInfo.dailyLagnas?.map((l) => ({ sign: l.rashiIdx, from: midnight + l.startMinutes * 60000, to: midnight + l.endMinutes * 60000 }))
     });
@@ -4124,7 +4123,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     nameOr: 'ରୋଶହୋମ ଓ ସୂର୍ଯ୍ୟପୂଜା',
     nameHi: 'रोषहोम व सूर्य पूजा',
     nameEn: 'Roshahoma & Surya Puja',
-    timeApprox: 'ପ୍ରାତଃ ୦୭:୩୦',
+    timeApprox: 'ପୂର୍ବାହ୍ନ ୦୭:୩୦',
     descriptionOr: 'ପବିତ୍ର ରୋଷଘରେ ଅଗ୍ନି ସଂଯୋଗ ପାଇଁ ବୈଷ୍ଣବାଗ୍ନି ହୋମ ଏବଂ ସୂର୍ଯ୍ୟ ଦେବତାଙ୍କ ଉପାସନା।',
     descriptionHi: 'पवित्र रसोई में अग्नि प्रज्वलन व सूर्य देव की पूजा।',
     descriptionEn: 'Igniting sacred temple hearth fires with Vedic homa and worship of Sun God at the Surya temple.',
@@ -4136,7 +4135,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     nameOr: 'ଦ୍ୱାରପାଳ ପୂଜା',
     nameHi: 'द्वारपाल पूजा',
     nameEn: 'Dwarapala Puja',
-    timeApprox: 'ପ୍ରାତଃ ୦୮:୦୦',
+    timeApprox: 'ପୂର୍ବାହ୍ନ ୦୮:୦୦',
     descriptionOr: 'ଜୟ-ବିଜୟ ଦ୍ୱାରପାଳଙ୍କ ପୂଜା ଓ ଶ୍ରୀଜୀଉମାନଙ୍କ ସମ୍ମୁଖରେ ପବିତ୍ର ବେଶ ସଂପାଦନ।',
     descriptionHi: 'द्वारपाल जय-विजय की अर्चना।',
     descriptionEn: 'Worship of celestial guardians Jaya and Vijaya at the sanctum entrance.',
@@ -4148,7 +4147,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     nameOr: 'ସକାଳ ବେଶ (ଦୈନିକ ସିଙ୍ଗାର)',
     nameHi: 'सकाल वेश (श्रृंगार)',
     nameEn: 'Sakala Besha (Morning Adornment)',
-    timeApprox: 'ପ୍ରାତଃ ୦୮:୧୫',
+    timeApprox: 'ପୂର୍ବାହ୍ନ ୦୮:୧୫',
     descriptionOr: 'ଦିନର ବାର ଅନୁସାରେ ରଙ୍ଗୀନ ପାଟ ବସ୍ତ୍ର, ଚନ୍ଦନ, ତୁଳସୀ ମଞ୍ଜରୀ ଓ ସ୍ୱର୍ଣ୍ଣ ଅଳଙ୍କାରରେ ସୁସଜ୍ଜିତ।',
     descriptionHi: 'वार के अनुसार रेशमी वस्त्र, चन्दन और पुष्पों से श्रृंगार।',
     descriptionEn: 'Daily adornment with weekday-specific colored silk, fragrant sandalwood paste, and tulsi garlands.',
@@ -4160,7 +4159,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     nameOr: 'ଗୋପାଳ ବଲ୍ଲଭ ଭୋଗ (ପ୍ରାତଃ ଜଳଖିଆ)',
     nameHi: 'गोपाल वल्लभ भोग (प्रातः अल्पाहार)',
     nameEn: 'Gopal Ballav Bhoga (Morning Breakfast)',
-    timeApprox: 'ପ୍ରାତଃ ୦୯:୦୦',
+    timeApprox: 'ପୂର୍ବାହ୍ନ ୦୯:୦୦',
     descriptionOr: 'ମିଠା ଖଇ, କୋରା, ପାଚିଲା କଦଳୀ, ଲହୁଣୀ, ସର, ନଡ଼ିଆ କୋରା ଓ ଛେନା ଅର୍ପଣ।',
     descriptionHi: 'मिश्री, मलाई, मक्खन, केला, खोया और खई का भोग।',
     descriptionEn: 'Sweet puffed rice, fresh butter, condensed cream, ripe bananas, and scraped coconut offerings.',
@@ -4172,7 +4171,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     nameOr: 'ସକାଳ ଧୂପ (କୋଠ ଭୋଗ)',
     nameHi: 'सकाल धूप (मुख्य राजभोग)',
     nameEn: 'Sakala Dhupa (Morning Royal Feast)',
-    timeApprox: 'ପ୍ରଭାତ ୧୦:୦୦',
+    timeApprox: 'ପୂର୍ବାହ୍ନ ୧୦:୦୦',
     descriptionOr: 'ଷୋଡ଼ଶ ଉପଚାର ପୂଜାରେ ଏଣ୍ଡୁରୀ ପିଠା, ଖେଚୁଡ଼ି, କାକରା, ଝିଲି ଓ ସାଧା ଅନ୍ନ ଡାଲି ଅର୍ପଣ।',
     descriptionHi: 'षोडशोपचार पूजा द्वारा खिचड़ी, ककड़ा, और मीठे भात का भोग।',
     descriptionEn: 'Grand royal feast offered with 16 sacred Vedic rituals, steamed Enduri pitha, and spiced rice.',
@@ -4184,7 +4183,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     nameOr: 'ଭୋଗମଣ୍ଡପ ଭୋଗ (ଜନସାଧାରଣ ପ୍ରସାଦ)',
     nameHi: 'भोगमण्डप भोग',
     nameEn: 'Bhogamandapa Bhoga (Public Mahaprasad)',
-    timeApprox: 'ମଧ୍ୟାହ୍ନ ୧୧:୩୦',
+    timeApprox: 'ପୂର୍ବାହ୍ନ ୧୧:୩୦',
     descriptionOr: 'ଆନନ୍ଦ ବଜାରରେ ଭକ୍ତମାନଙ୍କ ପାଇଁ ପ୍ରଚୁର ପରିମାଣରେ ପ୍ରସ୍ତୁତ ଅନ୍ନ, ଡାଲି, ବେସର, ମହୁର ଭୋଗ ହୁଏ।',
     descriptionHi: 'विशाल भोगमंडप में भक्तों के लिए महाप्रसाद का अर्पण।',
     descriptionEn: 'Massive offering sanctifying hundreds of earthen pots of rice, dal, and curries for Ananda Bazar.',
@@ -4220,7 +4219,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     nameOr: 'ବଡ଼ସିଂହାର ବେଶ ଓ ଧୂପ',
     nameHi: 'बड़ा श्रृंगार वेश एवं धूप',
     nameEn: 'Badasimhara Besha & Dhupa',
-    timeApprox: 'ରାତ୍ର ୧୦:୩୦',
+    timeApprox: 'ରାତ୍ରି ୧୦:୩୦',
     descriptionOr: 'ପ୍ରଭୁଙ୍କ ସର୍ବମୋହକ ଶୟନ ବେଶ! ଗୀତଗୋବିନ୍ଦ ଖଚିତ ଖଣ୍ଡୁଆ ପାଟ, ସୁବାସିତ ଫୁଲ ମାଳି ଏବଂ କଦଳୀ ପାୟସ ଭୋଗ।',
     descriptionHi: 'गीतगोविंद वस्त्रों व सुगंधित पुष्पों से रात्रि का दिव्य श्रृंगार।',
     descriptionEn: 'The most enchanting bedtime attire wrapped in Geetagovinda verse silks and floral coronets.',
@@ -4232,7 +4231,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     nameOr: 'ରାତ୍ର ପହୁଡ଼ (ଶୟନ ଆରତୀ)',
     nameHi: 'रात्रि पहुड़ (शयन)',
     nameEn: 'Ratri Pahuda (Divine Slumber)',
-    timeApprox: 'ରାତ୍ର ୧୧:୩୦',
+    timeApprox: 'ରାତ୍ରି ୧୧:୩୦',
     descriptionOr: 'ପଲଙ୍କ ବିଜେ, ପୁଷ୍ପାଞ୍ଜଳି, କର୍ପୂର ଆରତୀ ଏବଂ ଜୟ ବିଜୟ ଦ୍ୱାର ସିଲ୍ ବନ୍ଦ କରାଯାଇ ପହୁଡ଼ ସମାପ୍ତ ହୁଏ।',
     descriptionHi: 'भगवान का शयन और मंदिर के कपाट बंद करने की विधि।',
     descriptionEn: 'Final bedtime lullaby, putting the deities to sleep on golden beds, and sealing the sanctum doors.',
@@ -5274,6 +5273,8 @@ export function generateVedicSankalpa(
   const solarMonthOr = dayInfo.odiaSolarMonth.nameOr;
   const solarDayOr = `${formatOdiaNum(dayInfo.odiaSolarDay)} ଦିବସ`;
   const lunarMonthOr = dayInfo.lunarMonthName.or;
+  /** The month's name alone: the sentence adds "ମାସ" itself. */
+  const lunarMonthNameOr = lunarMonthOr.replace(/\s*ଚାନ୍ଦ୍ରମାସ/, '');
   const lunarMonthHi = dayInfo.lunarMonthName.hi
     .replace(/\s*\(अमांत\)/g, '')
     .replace(/\s*चंद्र मास/g, '')
@@ -5437,7 +5438,7 @@ export function generateVedicSankalpa(
     const cityDisplayHi = formatCityWithState(cleanCityHi, stateLabel.hi);
     const cityDisplayEn = formatCityWithState(cleanCityEn, stateLabel.en);
 
-    const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ${cityDisplayOr} ମଣ୍ଡଳରେ, ${rc ? rc.primaryEra.or : vikramSamvat}, ${shakaSamvat}, ${ayanaOr}, ${rituOr}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.or}, ` : ''}${lunarMonthOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଶ୍ରୀପରମେଶ୍ୱରଙ୍କ ପ୍ରୀତି ତଥା ${safePurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
+    const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ${cityDisplayOr} ମଣ୍ଡଳରେ, ${rc ? rc.primaryEra.or : vikramSamvat}, ${shakaSamvat}, ${ayanaOr}, ${rituOr}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.or}, ` : ''}${lunarMonthNameOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଶ୍ରୀପରମେଶ୍ୱରଙ୍କ ପ୍ରୀତି ତଥା ${safePurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
 
     const explanationHi = `हे परमेश्वर! ${todayWordHi} श्वेतवराह कल्प, वैवस्वत मन्वंतर, कलियुग में ${cityDisplayHi} क्षेत्र में, ${rc ? rc.primaryEra.hi : vikramSamvatHi}, ${shakaSamvatHi}, ${ayanaHi}, ${rituHi}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.hi}, ` : ''}${lunarMonthHi} मास ${pakshaHi} की पवित्र ${tithiHi} व ${vaaraHi} (${nakshatraHi}, ${yogaHi}) पर; ${gotraHi} गोत्र के ${devoteeHi}, समस्त पापों के क्षय एवं श्रीपरमेश्वर प्रीति तथा ${safePurposeHi} हेतु यह पवित्र वैदिक संकल्प ग्रहण करते हैं।`;
 
@@ -5514,7 +5515,7 @@ export function generateVedicSankalpa(
   const kshetraOr = `ଭାରତବର୍ଷେ ଭରତଖଣ୍ଡେ ଜମ୍ବୁଦ୍ୱୀପେ ଉତ୍କଳପ୍ରଦେଶେ ଶ୍ରୀପୁରୁଷୋତ୍ତମକ୍ଷେତ୍ରେ ଶ୍ରୀଜଗନ୍ନାଥସ୍ୟ ରାଜ୍ୟେ, ${city.nameOr} ମଣ୍ଡଳେ`;
 
   const royalEn = isDibyasinghaEra ? `Gajapati Shri Divyasingha Deva ${ankaNumber} Anka` : 'Shri Gajapati Maharaja';
-  const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ଶ୍ରୀକ୍ଷେତ୍ର ଓଡ଼ିଶା ରାଜ୍ୟରେ (${city.nameOr}), ${royalPossessiveWithAnkaOr}, ${amliSala}, ${vikramSamvat}, ${ayanaOr}, ${rituOr}, ${solarMonthOr} ମାସ ${solarDayOr}, ${lunarMonthOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଇଷ୍ଟଦେବ ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ପ୍ରୀତି ତଥା ${odiaPurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
+  const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ଶ୍ରୀକ୍ଷେତ୍ର ଓଡ଼ିଶା ରାଜ୍ୟରେ (${city.nameOr}), ${royalPossessiveWithAnkaOr}, ${amliSala}, ${vikramSamvat}, ${ayanaOr}, ${rituOr}, ${solarMonthOr} ମାସ ${solarDayOr}, ${lunarMonthNameOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଇଷ୍ଟଦେବ ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ପ୍ରୀତି ତଥା ${odiaPurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
 
   const explanationHi = `हे परमेश्वर! ${todayWordHi} श्वेतवराह कल्प, वैवस्वत मन्वंतर, कलियुग में श्रीक्षेत्र ओडिशा (${cleanCityHi}) में, ${royalClauseHi}, अमली ${formatDevanagariNum(amliYear)}, ${vikramSamvatHi}, ${shakaSamvatHi}, ${lunarMonthHi} मास ${pakshaHi} की ${tithiHi} व ${vaaraHi} (${nakshatraHi}) पर; ${gotraHi} गोत्र के ${devoteeHi}, ${odiaPurposeHi} हेतु यह पवित्र वैदिक संकल्प ग्रहण करते हैं।`;
 
@@ -5812,7 +5813,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ବର୍ଷା ଋତୁ',
     attireOr: 'ସୁନା ଅଳଙ୍କାର - ଶ୍ରୀପୟର, ଶ୍ରୀଭୁଜ, କିରୀଟ, ଘାଗୁଡ଼ା, କାନଫୁଲ, ଚନ୍ଦ୍ର-ସୂର୍ଯ୍ୟ, ମୟୂର ଚନ୍ଦ୍ରିକା।',
     significanceOr: 'ବାହୁଡ଼ା ଯାତ୍ରା ପରେ ସିଂହଦ୍ୱାରରେ ତିନି ରଥ ଉପରେ ଶ୍ରୀଜୀଉମାନଙ୍କ ସ୍ୱର୍ଣ୍ଣାଳଙ୍କାର ସଜ୍ଜିତ ରାଜରାଜେଶ୍ୱର ଦର୍ଶନ। ଲକ୍ଷାଧିକ ଭକ୍ତଙ୍କ ପାପ ମୋଚନକାରୀ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୪:୩୦ ରୁ ରାତ୍ର ୧୧:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୪:୩୦ ରୁ ରାତ୍ରି ୧୧:୩୦'
   },
   {
     id: 'hati_besha',
@@ -5827,7 +5828,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ଗ୍ରୀଷ୍ମ ଋତୁ',
     attireOr: 'ଗଜମୁଖ, ସୁବର୍ଣ୍ଣ ଦନ୍ତ, କର୍ଣ୍ଣ କୁଣ୍ଡଳ ଓ ସୋଲ-କନାର ହସ୍ତୀ ରୂପ ଶୃଙ୍ଗାର।',
     significanceOr: 'ମହାରାଷ୍ଟ୍ରର ଗଣପତି ଭକ୍ତ ମାଧବ ଗଣେଶଙ୍କ ଭକ୍ତି ପରୀକ୍ଷାରେ ଶ୍ରୀଜଗନ୍ନାଥ ଓ ବଳଭଦ୍ର ଗଜାନନ ରୂପ ଧାରଣ କରି ସ୍ନାନବେଦୀରେ ଦର୍ଶନ ଦେଇଥିଲେ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୩୦ ରୁ ରାତ୍ର ୦୯:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୩୦ ରୁ ରାତ୍ରି ୦୯:୩୦'
   },
   {
     id: 'padma_besha',
@@ -5842,7 +5843,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ଶିଶିର ଋତୁ',
     attireOr: 'ଶତଦଳ ପଦ୍ମ ପୁଷ୍ପ, ସୋଲ ନିର୍ମିତ କମଳବନ, ହଂସ, ବଗ ଓ କଦମ୍ବ କଢ଼ି।',
     significanceOr: 'ବଡ଼ଛତା ମଠ ପକ୍ଷରୁ ସେବା। ଭକ୍ତ ମନୋହର ଦାସଙ୍କ ପଦ୍ମ ପୁଷ୍ପ ସମର୍ପଣର ଚିରନ୍ତନ ସ୍ମାରକ। ରତ୍ନସିଂହାସନ ଏକ ଦିବ୍ୟ ପଦ୍ମ ପୋଖରୀରେ ପରିଣତ ହୁଏ।',
-    darshanTimeApproxOr: 'ରାତ୍ର ୧୦:୦୦ (ବଡ଼ସିଂହାର ପରଠାରୁ ପ୍ରଭାତ ପର୍ଯ୍ୟନ୍ତ)'
+    darshanTimeApproxOr: 'ରାତ୍ରି ୧୦:୦୦ (ବଡ଼ସିଂହାର ପରଠାରୁ ପ୍ରଭାତ ପର୍ଯ୍ୟନ୍ତ)'
   },
   {
     id: 'gajauddharana_besha',
@@ -5857,7 +5858,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ଶିଶିର ଋତୁ',
     attireOr: 'ଗରୁଡ଼ାରୂଢ଼ ଚତୁର୍ଭୁଜ ନାରାୟଣ, ଶଙ୍ଖ-ଚକ୍ର-ଗଦା-ପଦ୍ମ, ଗଜ ଓ ଗ୍ରାହ (କୁମ୍ଭୀର) ମୂର୍ତ୍ତି।',
     significanceOr: 'ଶ୍ରୀମଦ୍ ଭାଗବତର ଗଜେନ୍ଦ୍ର ମୋକ୍ଷଣ ଲୀଳା ସ୍ମୃତିରେ ଶ୍ରୀହରିଙ୍କ ଭକ୍ତରକ୍ଷକ ଅଭୟ ପ୍ରଦାନ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ସନ୍ଧ୍ୟା ୦୮:୦୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ରି ୦୮:୦୦'
   },
   {
     id: 'rajarajeshwara_besha',
@@ -5872,7 +5873,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ହେମନ୍ତ ଋତୁ',
     attireOr: 'ରତ୍ନ ସିଂହାସନରେ ସମସ୍ତ ସ୍ୱର୍ଣ୍ଣ ଅଳଙ୍କାର, ରାଜକୀୟ ଖଣ୍ଡା, ଢାଲ ଓ ସୁବର୍ଣ୍ଣ କିରୀଟ।',
     significanceOr: 'କାର୍ତ୍ତିକ ମାସର ପବିତ୍ର ପଞ୍ଚୁକ ସମାପନରେ ମହାପ୍ରଭୁଙ୍କ ରାଜାଧିରାଜ ସ୍ୱରୂପ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୪:୦୦ ରୁ ରାତ୍ର ୧୧:୦୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୪:୦୦ ରୁ ରାତ୍ରି ୧୧:୦୦'
   },
   {
     id: 'radha_damodara_besha',
@@ -5902,7 +5903,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ହେମନ୍ତ ଋତୁ',
     attireOr: 'ସ୍ୱର୍ଣ୍ଣ ଶଙ୍ଖ, ଚକ୍ର, ହଳ, ମୂଷଳ, ରତ୍ନ କିରୀଟ ଓ ପାଟବସ୍ତ୍ର।',
     significanceOr: 'ପଞ୍ଚୁକ ବ୍ରତର ପ୍ରଥମ ଦିବସରେ ଶ୍ରୀଜଗନ୍ନାଥ ନାରାୟଣ ଓ ବଳଭଦ୍ର ବାସୁଦେବ ରୂପରେ ଭକ୍ତଙ୍କୁ ଦର୍ଶନ ଦିଅନ୍ତି।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୨:୦୦ ରୁ ରାତ୍ର ୧୦:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୨:୦୦ ରୁ ରାତ୍ରି ୧୦:୩୦'
   },
   {
     id: 'bankachuda_besha',
@@ -5917,7 +5918,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ହେମନ୍ତ ଋତୁ',
     attireOr: 'ମସ୍ତକର ଦକ୍ଷିଣ ଭାଗକୁ ବଙ୍କା ହୋଇଥିବା ସୁବର୍ଣ୍ଣ ଚୂଳ, ଚନ୍ଦ୍ରିକା ଓ କଦମ୍ବ ଫୁଲ।',
     significanceOr: 'ଶ୍ରୀକୃଷ୍ଣଙ୍କ ଅତୁଳନୀୟ ଗୋପଲୀଳାର ବାଙ୍କିଆ ଚୂଳ ମଣ୍ଡିତ ମୋହିନୀ ରୂପ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୨:୦୦ ରୁ ରାତ୍ର ୧୦:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୨:୦୦ ରୁ ରାତ୍ରି ୧୦:୩୦'
   },
   {
     id: 'tribikrama_besha',
@@ -5932,7 +5933,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ହେମନ୍ତ ଋତୁ',
     attireOr: 'ଉଭୟ ପାର୍ଶ୍ୱରେ ସ୍ୱର୍ଣ୍ଣ କଦମ୍ବ କଳିକା, ଆଡ଼କିଆ ଚୂଳ ଓ ପୁଷ୍ପମାଳା।',
     significanceOr: 'ବାମନଙ୍କ ବିଶ୍ୱରୂପ ତ୍ରିବିକ୍ରମ ଅବତାରର ସ୍ମୃତି, ଯେଉଁଥିରେ ସମଗ୍ର ବ୍ରହ୍ମାଣ୍ଡ ତିନି ପାଦରେ ମାପିଥିଲେ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୨:୦୦ ରୁ ରାତ୍ର ୧୦:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୨:୦୦ ରୁ ରାତ୍ରି ୧୦:୩୦'
   },
   {
     id: 'lakshmi_nrusimha_besha',
@@ -5947,7 +5948,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ହେମନ୍ତ ଋତୁ',
     attireOr: 'ଡାଳିକିଆ ସ୍ୱର୍ଣ୍ଣ ଚୂଳ, ଅଭୟ ମୁଦ୍ରା ଓ ଶଙ୍ଖ-ଚକ୍ର ଧାରଣ।',
     significanceOr: 'ଭକ୍ତ ପ୍ରହ୍ଲାଦ ରକ୍ଷାର୍ଥେ ଉଗ୍ରନୃସିଂହ ଶାନ୍ତ ହୋଇ ଲକ୍ଷ୍ମୀଙ୍କ ସହ ଦିବ୍ୟ ଅଭୟ ପ୍ରଦାନ କରିଥିଲେ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୨:୦୦ ରୁ ରାତ୍ର ୧୦:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୨:୦୦ ରୁ ରାତ୍ରି ୧୦:୩୦'
   },
   {
     id: 'nagarjuna_besha',
@@ -5977,7 +5978,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ବର୍ଷା ଋତୁ',
     attireOr: 'ଛୋଟ ଛତା, କୁଶ ଆସନ, କମଣ୍ଡଳୁ, ଦଣ୍ଡ ଓ ବଟୁ ବ୍ରାହ୍ମଣ ବସ୍ତ୍ର।',
     significanceOr: 'ରାଜା ବଳିଙ୍କ ଅହଂକାର ଦମନ କରିବା ପାଇଁ ଶ୍ରୀହରିଙ୍କ ବାମନ ଅବତାର ଗ୍ରହଣ। ସୁନିଆଁରେ ନୂତନ ଅଙ୍କ ଗଣନା ଆରମ୍ଭ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୨:୩୦ ରୁ ସନ୍ଧ୍ୟା ୦୮:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୨:୩୦ ରୁ ରାତ୍ରି ୦୮:୩୦'
   },
   {
     id: 'kaliyadalan_besha',
@@ -5992,7 +5993,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ବର୍ଷା ଋତୁ',
     attireOr: 'ସପ୍ତଫଣା ବିଶିଷ୍ଟ କାଳୀୟ ନାଗ ମସ୍ତକ ଉପରେ ଶ୍ରୀକୃଷ୍ଣଙ୍କ ନୃତ୍ୟରତ ମୁଦ୍ରା।',
     significanceOr: 'ଯମୁନା ହ୍ରଦରୁ ବିଷଧର କାଳୀୟ ନାଗର ଦର୍ପ ଚୂର୍ଣ୍ଣ କରି ବ୍ରଜବାସୀଙ୍କୁ ଅଭୟ ପ୍ରଦାନ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ର ୦୯:୦୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ରି ୦୯:୦୦'
   },
   {
     id: 'pralambasura_badha_besha',
@@ -6007,7 +6008,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ବର୍ଷା ଋତୁ',
     attireOr: 'ପ୍ରଭୁ ବଳଭଦ୍ର ଅସୁର କାନ୍ଧରେ ବସି ମୁଷ୍ଟି ପ୍ରହାର କରୁଥିବା ବୀରତ୍ୱପୂର୍ଣ୍ଣ ବେଶ।',
     significanceOr: 'ପ୍ରଭୁ ବଳରାମଙ୍କ ଦ୍ୱାରା ଅସୁର ପ୍ରଳମ୍ବର ବିନାଶ ଓ ଗୋପାଳ ବାଳକଙ୍କ ରକ୍ଷା।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ର ୦୯:୦୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ରି ୦୯:୦୦'
   },
   {
     id: 'krishna_balaram_besha',
@@ -6022,7 +6023,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ବର୍ଷା ଋତୁ',
     attireOr: 'କୃଷ୍ଣ-ବଳରାମଙ୍କ ଗୋପାଳ ବେଶ, ହାତରେ ଲଉଡ଼ି, ସିଙ୍ଗା ଓ କାନ୍ଧରେ ପିଚୁକା।',
     significanceOr: 'ଦୁଇ ଭ୍ରାତାଙ୍କ ବ୍ରଜଧାମରେ ଗୋଚାରଣ ଲୀଳା ଓ ଅପୂର୍ବ ସ୍ନେହର ସ୍ମୃତି।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ର ୦୯:୦୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ରି ୦୯:୦୦'
   },
   {
     id: 'raja_besha',
@@ -6037,7 +6038,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ଶରତ ଋତୁ',
     attireOr: 'ରାଜକୀୟ ସୁବର୍ଣ୍ଣ ଧନୁଶର, ଖଣ୍ଡା, କିରୀଟ ଓ ବିଜୟ ବସ୍ତ୍ର।',
     significanceOr: 'ଅସତ୍ୟ ଉପରେ ସତ୍ୟର ବିଜୟ। ଆୟୁଧ ପୂଜା ପରେ ଜଗତର ନାଥଙ୍କ ସମ୍ରାଟ ରୂପ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୪:୦୦ ରୁ ରାତ୍ର ୧୦:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୪:୦୦ ରୁ ରାତ୍ରି ୧୦:୩୦'
   },
   {
     id: 'chandan_besha',
@@ -6082,7 +6083,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ହେମନ୍ତ ଋତୁ',
     attireOr: 'ନଅଟି ଖଣ୍ଡ ପାଟବସ୍ତ୍ର, ନଅ ପ୍ରକାରର ପୁଷ୍ପ ମାଳା ଓ ନବାଙ୍କ ବେଢ଼ା।',
     significanceOr: 'ଧନୁ ମୁଆଁ ଭୋଗ ପୂର୍ବରୁ ସୂର୍ଯ୍ୟଙ୍କ ଧନୁ ରାଶି ପ୍ରବେଶ ଉପଲକ୍ଷେ ଦିବ୍ୟ ଶୃଙ୍ଗାର।',
-    darshanTimeApproxOr: 'ସନ୍ଧ୍ୟା ୦୬:୦୦ ରୁ ରାତ୍ର ୧୦:୦୦'
+    darshanTimeApproxOr: 'ସନ୍ଧ୍ୟା ୦୬:୦୦ ରୁ ରାତ୍ରି ୧୦:୦୦'
   },
   {
     id: 'makara_chula_besha',
@@ -6097,7 +6098,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ଶିଶିର ଋତୁ',
     attireOr: 'ମକର ଚୂଳ ପୁଷ୍ପ ଶୃଙ୍ଗାର, ସୁବର୍ଣ୍ଣ କିରୀଟ ଓ ମକର ଚାଉଳ ଭୋଗ।',
     significanceOr: 'ଉତ୍ତରାୟଣ ପୁଣ୍ୟକାଳରେ ସୂର୍ଯ୍ୟଙ୍କ ମକର ରାଶି ପ୍ରବେଶ ଓ ନୂତନ ଧାନ ଚାଉଳର ନୈବେଦ୍ୟ।',
-    darshanTimeApproxOr: 'ମଧ୍ୟାହ୍ନ ୧୨:୦୦ ରୁ ସନ୍ଧ୍ୟା ୦୭:୦୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୧୨:୦୦ ରୁ ସନ୍ଧ୍ୟା ୦୭:୦୦'
   },
   {
     id: 'ghodalagi_besha',
@@ -6142,7 +6143,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ବର୍ଷା ଋତୁ',
     attireOr: 'ଶ୍ରୀକୃଷ୍ଣ-ବଳରାମ ବନଭୋଜି ପାଇଁ ଯାଉଥିବା ସଜ୍ଜା, ହାତରେ ସର ଓ ନବନୀତ।',
     significanceOr: 'ବୃନ୍ଦାବନରେ ସଖାମାନଙ୍କ ସହିତ ବନଭୋଜି ଆନନ୍ଦର ଦିବ୍ୟ ଝଲକ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ସନ୍ଧ୍ୟା ୦୮:୦୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ରି ୦୮:୦୦'
   },
   {
     id: 'kolibika_besha',
@@ -6157,7 +6158,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ବର୍ଷା ଋତୁ',
     attireOr: 'କୋଳି ବିକୁଥିବା ବୃଦ୍ଧା ସହିତ ଶ୍ରୀକୃଷ୍ଣଙ୍କ ମନୋରମ ଶୃଙ୍ଗାର।',
     significanceOr: 'ଭକ୍ତିରେ ଦିଆଯାଇଥିବା କୋଳି ବଦଳରେ ଶ୍ରୀକୃଷ୍ଣ ବୃଦ୍ଧାର ଡାଲିକୁ ରତ୍ନରେ ଭରିଦେଇଥିଲେ।',
-    darshanTimeApproxOr: 'ସନ୍ଧ୍ୟା ୦୫:୦୦ ରୁ ରାତ୍ର ୦୯:୦୦'
+    darshanTimeApproxOr: 'ସନ୍ଧ୍ୟା ୦୫:୦୦ ରୁ ରାତ୍ରି ୦୯:୦୦'
   },
   {
     id: 'chitalagi_besha',
@@ -6187,7 +6188,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ସର୍ବ ଋତୁ',
     attireOr: 'ଗୀତଗୋବିନ୍ଦ ଖଣ୍ଡୁଆ ପାଟ, ସୁଗନ୍ଧି କରବୀର, ମଲ୍ଲୀ, ଟଗର ଓ ତୁଳସୀ ମାଳା।',
     significanceOr: 'ଶୟନ ପୂର୍ବରୁ ଜୟଦେବଙ୍କ ଗୀତଗୋବିନ୍ଦ ଗାନ ଓ ପୁଷ୍ପ ଶୃଙ୍ଗାରରେ ପ୍ରଭୁ ପହୁଡ଼ ଯାଆନ୍ତି।',
-    darshanTimeApproxOr: 'ରାତ୍ର ୧୦:୩୦ ରୁ ୧୧:୧୫'
+    darshanTimeApproxOr: 'ରାତ୍ରି ୧୦:୩୦ ରୁ ୧୧:୧୫'
   },
   {
     id: 'rahurekhalagi_besha',
@@ -6217,7 +6218,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ବସନ୍ତ ଋତୁ',
     attireOr: 'ସ୍ୱର୍ଣ୍ଣ ଅଳଙ୍କାର, ଫଗୁ ଚୂଳ, ଅବିର ଚନ୍ଦନ ଓ ଦୋଳ ବିମାନ ବେଶ।',
     significanceOr: 'ନୂତନ ପାଞ୍ଜି ପଠନ, ବସନ୍ତ ଉତ୍ସବ ଓ ଦୋଳବେଦୀରେ ରାଧାକୃଷ୍ଣ ଭ୍ରମଣ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୩୦ ରୁ ରାତ୍ର ୧୧:୦୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୩୦ ରୁ ରାତ୍ରି ୧୧:୦୦'
   },
   {
     id: 'pushyabhisheka_suna_besha',
@@ -6232,7 +6233,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ଶିଶିର ଋତୁ',
     attireOr: 'ରାଜାଧିରାଜ ସ୍ୱର୍ଣ୍ଣ କିରୀଟ, ସୁବର୍ଣ୍ଣ ଛତ୍ର, ଚାମର ଓ ରତ୍ନ ଅଳଙ୍କାର।',
     significanceOr: 'ମହାପ୍ରଭୁଙ୍କ ରାଜ୍ୟାଭିଷେକ ମହୋତ୍ସବ ଓ ସାର୍ବଭୌମ ରାଜାଧିରାଜ ଭାବରେ ସିଂହାସନାରୋହଣ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୩୦ ରୁ ରାତ୍ର ୧୦:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୩୦ ରୁ ରାତ୍ରି ୧୦:୩୦'
   },
   {
     id: 'raghunatha_besha',
@@ -6247,7 +6248,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ବସନ୍ତ',
     attireOr: 'ଶ୍ରୀରାମଚନ୍ଦ୍ର ସ୍ୱରୂପ ଧନୁର୍ଧାରୀ ସଜ୍ଜା, ସୁବର୍ଣ୍ଣ କିରୀଟ, ଧନୁ-ବାଣ ଓ ରାଜକୀୟ ଆଭୂଷଣ।',
     significanceOr: 'ରାମନବମୀ ଦିନ ଶ୍ରୀ ଜଗନ୍ନାଥ ଶ୍ରୀରାମଚନ୍ଦ୍ର ସ୍ୱରୂପରେ ରଘୁନାଥ ବେଶ ଧାରଣ କରନ୍ତି। ରାମାୟଣ ଅନୁସାରେ ଦଶରଥ ନନ୍ଦନ ଶ୍ରୀରାମଙ୍କ ଅବତାର ଲୀଳା ସ୍ମରଣ କରାଯାଏ।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ର ୦୯:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ରି ୦୯:୩୦'
   },
   {
     id: 'dhadi_besha',
@@ -6277,7 +6278,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     seasonOr: 'ବର୍ଷା',
     attireOr: 'ସୁବର୍ଣ୍ଣ ଆଭୂଷଣ (ସୁନା ବେଶ), ଶ୍ରୀ ପାୟରା, ଶ୍ରୀ ଭୁଜ, ସୁନା କିରୀଟ ଓ ସୁନା ହାଥ।',
     significanceOr: 'ନୀଳାଦ୍ରି ବିଜେ ଦିନ ମହାପ୍ରଭୁ ଶ୍ରୀମନ୍ଦିରରେ ପୁନଃ ପ୍ରବେଶ କରନ୍ତି। ଲକ୍ଷ୍ମୀଙ୍କ ସହ ପୁନର୍ମିଳନ ହୁଏ ଓ ସୁନା ବେଶରେ ଭକ୍ତଙ୍କୁ ଦର୍ଶନ ଦିଅନ୍ତି।',
-    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୪:୦୦ ରୁ ରାତ୍ର ୧୧:୩୦'
+    darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୪:୦୦ ରୁ ରାତ୍ରି ୧୧:୩୦'
   }
 ];
 

@@ -7,6 +7,7 @@ import { CalendarPlus, Heart, Mail } from 'lucide-react';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { useI18n } from '../../localization/i18n';
 import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
+import { ruleNoteFor } from '../../core/panjika/ruleNote';
 import type { ShubhaMuhurta } from '../../core/panjika/odia_calendar_engine';
 import { MuhurtaFinderPanel } from '../todo/MuhurtaFinderPanel';
 import { SmartBannerAd } from '../commerce/SmartBannerAd';
@@ -78,6 +79,8 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
   /** Guru in Simha: Odisha's almanacs give no wedding or Upanayana day then. */
   const simhastha =
     (kind === 'vivaha' || kind === 'bratopanayana' || kind === 'all') && keepsSimhasthaGuru(place.stateEn) && [2, 15, 27].some((day) => isSimhasthaGuru(Date.UTC(year, month, day, 6)));
+
+  const ruleNote = ruleNoteFor(kind, place.stateEn);
 
   // Some ceremonies have only a few days a year: look through the coming months, one at a time.
   const [search, setSearch] = useState<'idle' | 'busy' | 'none'>('idle');
@@ -255,6 +258,7 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
               )}
             </p>
           )}
+          {ruleNote && <p data-testid="muhurta-rule-note" className="text-xs leading-snug text-dj-muted">{ruleNote[language]}</p>}
           <p className="text-xs leading-snug text-dj-muted">
             {L(
               'ଏହା ସାଧାରଣ ତାଲିକା। ବିବାହ, ବ୍ରତଘର, ଗୃହପ୍ରବେଶ ଓ ଶିଶୁ ସଂସ୍କାର ପୂର୍ବରୁ ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।',

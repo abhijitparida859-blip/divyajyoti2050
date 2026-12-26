@@ -7,6 +7,7 @@
 //  • Shastric Pakatyaga / Sutaka (12h/9h)
 //  • 100% Pure Trilingual Odia, Hindi (Devanagari), and English output
 // ============================================================================
+import { dayPart } from '../ui/dayPart';
 import { calculatePlanetaryPositions, normalizeDegrees } from '../astronomy/ephemeris';
 import { lunarEclipseNear, lunarSeenFrom, solarEclipseNear, solarSeenFrom } from '../astronomy/eclipseGeometry';
 import { IST_OFFSET_MS, getIstCivilDateParts } from '../astronomy/istTime';
@@ -77,7 +78,7 @@ function signedAngleDiff(a: number, b: number): number {
 }
 
 const MONTHS_OR = ['ଜାନୁଆରୀ', 'ଫେବୃଆରୀ', 'ମାର୍ଚ୍ଚ', 'ଏପ୍ରିଲ', 'ମଇ', 'ଜୁନ', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେମ୍ବର', 'ଅକ୍ଟୋବର', 'ନଭେମ୍ବର', 'ଡିସେମ୍ବର'];
-const MONTHS_HI = ['जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
+const MONTHS_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** IST clock time; the date is added when it is not the day the eclipse is listed under (cardDay). */
@@ -93,31 +94,9 @@ function formatEclipseClock(instant: Date, cardDay: number): { or: string; hi: s
   const mm = String(m).padStart(2, '0');
   const ap = h >= 12 ? 'PM' : 'AM';
 
-  let pOr = 'ଦିବା';
-  let pHi = 'दोपहर';
-  if (h >= 4 && h < 8) {
-    pOr = 'ପ୍ରାତଃ';
-    pHi = 'प्रातः';
-  } else if (h >= 8 && h < 12) {
-    pOr = 'ପୂର୍ବାହ୍ନ';
-    pHi = 'पूर्वाह्न';
-  } else if (h >= 12 && h < 16) {
-    pOr = 'ଦିବା';
-    pHi = 'दोपहर';
-  } else if (h >= 16 && h < 19) {
-    pOr = 'ସନ୍ଧ୍ୟା';
-    pHi = 'सायं';
-  } else if (h >= 19 && h < 24) {
-    pOr = 'ରାତ୍ର';
-    pHi = 'रात्रि';
-  } else {
-    pOr = 'ନିଶୀଥ';
-    pHi = 'मध्यरात्रि';
-  }
-
   return {
-    or: `${pOr} ${toOrNum(hh)}:${toOrNum(mm)}${other ? ` (${toOrNum(day)} ${MONTHS_OR[month]})` : ''}`,
-    hi: `${pHi} ${toHiNum(hh)}:${toHiNum(mm)}${other ? ` (${toHiNum(day)} ${MONTHS_HI[month]})` : ''}`,
+    or: `${toOrNum(hh)}:${toOrNum(mm)} ${dayPart(h, 'or')}${other ? ` (${toOrNum(day)} ${MONTHS_OR[month]})` : ''}`,
+    hi: `${toHiNum(hh)}:${toHiNum(mm)} ${dayPart(h, 'hi')}${other ? ` (${toHiNum(day)} ${MONTHS_HI[month]})` : ''}`,
     en: `${hh}:${mm} ${ap} IST${other ? ` (${day} ${MONTHS_EN[month]})` : ''}`,
   };
 }
