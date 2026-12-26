@@ -161,7 +161,7 @@ export type Rnd = () => number;
 
 // ── Instruments ─────────────────────────────────────────────────────────────
 
-function bansuri(n: ScoreNote, o: Out, rnd: Rnd) {
+export function bansuri(n: ScoreNote, o: Out, rnd: Rnd) {
   const f0 = mtof(n.midi);
   const s0 = Math.round(n.time * SR);
   const onN = Math.round(n.dur * SR);
@@ -248,7 +248,7 @@ function shehnai(n: ScoreNote, o: Out) {
   }
 }
 
-function santoorStrike(o: Out, s0: number, f: number, vel: number, taus = 7) {
+export function santoorStrike(o: Out, s0: number, f: number, vel: number, taus = 7) {
   const a = 0.3 * vel;
   modal(o, s0, f, a * 0.7, 0.42, 0.004, taus);
   modal(o, s0, f * 1.0016, a * 0.5, 0.38, 0.004, taus);
@@ -257,7 +257,7 @@ function santoorStrike(o: Out, s0: number, f: number, vel: number, taus = 7) {
   modal(o, s0, f * 4.2, a * 0.06, 0.05, 0.002, taus);
 }
 
-function santoor(n: ScoreNote, o: Out) {
+export function santoor(n: ScoreNote, o: Out) {
   const f = mtof(n.midi);
   if (n.dur < 0.8) {
     santoorStrike(o, Math.round(n.time * SR), f, n.vel);
@@ -274,7 +274,7 @@ function santoor(n: ScoreNote, o: Out) {
   }
 }
 
-function bell(n: ScoreNote, o: Out) {
+export function bell(n: ScoreNote, o: Out) {
   const f = mtof(n.midi);
   const s0 = Math.round(n.time * SR);
   const v = n.vel;
@@ -289,7 +289,7 @@ function bell(n: ScoreNote, o: Out) {
   for (const [r, a, tau] of parts) modal(o, s0, f * r, a * v, tau, 0.002);
 }
 
-function bowl(n: ScoreNote, o: Out) {
+export function bowl(n: ScoreNote, o: Out) {
   const f = mtof(n.midi);
   const s0 = Math.round(n.time * SR);
   const v = n.vel;
@@ -306,7 +306,7 @@ function bowl(n: ScoreNote, o: Out) {
 }
 
 /** Karplus-Strong string with a fractional-delay tuner and a buzzy bridge. */
-function ksString(o: Out, s0: number, f: number, amp: number, lenSec: number, t60: number, rnd: Rnd) {
+export function ksString(o: Out, s0: number, f: number, amp: number, lenSec: number, t60: number, rnd: Rnd) {
   const bright = 0.3;
   const period = SR / f;
   const L = Math.max(2, Math.floor(period - bright - 0.1));
@@ -343,7 +343,7 @@ function ksString(o: Out, s0: number, f: number, amp: number, lenSec: number, t6
   }
 }
 
-function tanpura(n: ScoreNote, o: Out, rnd: Rnd) {
+export function tanpura(n: ScoreNote, o: Out, rnd: Rnd) {
   const f = mtof(n.midi);
   const s0 = Math.round(n.time * SR);
   const len = n.dur + 0.6;
@@ -351,7 +351,7 @@ function tanpura(n: ScoreNote, o: Out, rnd: Rnd) {
   ksString(o, s0, f * 1.0018, 0.22 * n.vel, len, 5, rnd);
 }
 
-function pad(n: ScoreNote, o: Out) {
+export function pad(n: ScoreNote, o: Out) {
   const f = mtof(n.midi);
   const s0 = Math.round(n.time * SR);
   const onN = Math.round(n.dur * SR);
@@ -387,7 +387,7 @@ function pad(n: ScoreNote, o: Out) {
   }
 }
 
-function bass(n: ScoreNote, o: Out) {
+export function bass(n: ScoreNote, o: Out) {
   const f = mtof(n.midi);
   const s0 = Math.round(n.time * SR);
   const onN = Math.round(n.dur * SR);
@@ -409,7 +409,7 @@ function bass(n: ScoreNote, o: Out) {
   }
 }
 
-function dha(n: ScoreNote, o: Out, rnd: Rnd) {
+export function dha(n: ScoreNote, o: Out, rnd: Rnd) {
   const s0 = Math.round(n.time * SR);
   const total = Math.min(Math.round(0.9 * SR), o.L.length - s0);
   const kDec = k(0.17);
@@ -431,7 +431,7 @@ function dha(n: ScoreNote, o: Out, rnd: Rnd) {
   }
 }
 
-function na(n: ScoreNote, o: Out, rnd: Rnd) {
+export function na(n: ScoreNote, o: Out, rnd: Rnd) {
   let f = mtof(n.midi);
   while (f < 260) f *= 2;
   while (f > 520) f /= 2;
@@ -478,11 +478,11 @@ function clap(n: ScoreNote, o: Out, rnd: Rnd) {
   }
 }
 
-function shaker(n: ScoreNote, o: Out, rnd: Rnd) {
+export function shaker(n: ScoreNote, o: Out, rnd: Rnd) {
   noiseHit(o, Math.round(n.time * SR), new Biquad('highpass', 5500, 0.7), 0.12 * n.vel, 0.022, 0.2, rnd, 0.008);
 }
 
-function manjira(n: ScoreNote, o: Out, rnd: Rnd) {
+export function manjira(n: ScoreNote, o: Out, rnd: Rnd) {
   const s0 = Math.round(n.time * SR);
   const v = n.vel;
   const parts: [number, number, number][] = [
@@ -496,7 +496,7 @@ function manjira(n: ScoreNote, o: Out, rnd: Rnd) {
 }
 
 /** Concert harp: a soft finger pluck, upper partials gone before the note is. */
-function harp(n: ScoreNote, o: Out) {
+export function harp(n: ScoreNote, o: Out) {
   const f = mtof(n.midi);
   const s0 = Math.round(n.time * SR);
   const ring = 1.5 * Math.pow(262 / f, 0.35);

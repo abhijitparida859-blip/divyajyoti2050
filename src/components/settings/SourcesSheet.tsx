@@ -45,6 +45,7 @@ const GROUPS: { id: string; title: Tri; rows: { name: string; what: Tri; licence
     rows: [
       { name: 'Google Noto Fonts', what: { or: 'ଅକ୍ଷର', hi: 'अक्षर', en: 'Letters' }, licence: 'SIL OFL 1.1' },
       { name: 'React, Three.js, Tailwind CSS, jsPDF, html2canvas, mp4-muxer', what: { or: 'ଆପର ଅଂଶ', hi: 'ऐप के हिस्से', en: 'Parts of the app' }, licence: 'MIT' },
+      { name: 'Vagdhenu Sanskrit voice (prathoshap/vagdhenu, Hugging Face); sample lines: vagdhenu-data', what: { or: 'ଜପ ମାଳାର ମନ୍ତ୍ର ସ୍ୱର (କମ୍ପ୍ୟୁଟରରେ ତିଆରି)', hi: 'जप माला में मंत्रों की आवाज़ (कंप्यूटर से बनी)', en: 'The voice of the mantras in Jap Mala (made by a computer)' }, licence: 'Apache-2.0; CC BY 4.0' },
       { name: 'Lucide', what: { or: 'ଛୋଟ ଚିହ୍ନ', hi: 'छोटे चिह्न', en: 'Small icons' }, licence: 'ISC' },
     ],
   },
