@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
+import { getPlanBySku } from '../../core/commerce/plans';
 import { saveAll } from '../../core/storage/bigStore';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { sendNativeAlarms } from '../../core/todo/nativeAlarms';
 import { syncDailyReminders } from '../../core/daily/dailyReminders';
-import { getPlanBySku } from '../../core/commerce/plans';
 
 /** Removes everything, then the planned alarms and reminders of the phone, and opens the app afresh. */
 export function deleteEverything(language: Language): void {
