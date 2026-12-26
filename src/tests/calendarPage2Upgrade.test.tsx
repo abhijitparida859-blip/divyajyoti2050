@@ -79,9 +79,9 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
       for (const niti of SRIMANDIR_DAILY_NITI) {
         const loc = localizeSrimandirNiti(niti, lang);
         expect(loc.timeApprox.length).toBeGreaterThan(2);
-        expect(loc.sevaka.length).toBeGreaterThan(2);
         expect(ODIA_SCRIPT_REGEX.test(loc.timeApprox)).toBe(false);
-        expect(ODIA_SCRIPT_REGEX.test(loc.sevaka)).toBe(false);
+        // Owner, 26 Dec 2026: no list of temple servitors, because nothing in the app keeps it up to date
+        expect(Object.keys(loc)).toEqual(['timeApprox']);
       }
 
       for (const bhoga of CHHAPANA_BHOGA_LIST) {
