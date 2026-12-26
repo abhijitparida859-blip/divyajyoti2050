@@ -69,8 +69,10 @@ export interface PalmReading {
   known: PalmItemKey[];
   /** Items the user picked or changed; these win over the photo. */
   mine: PalmItemKey[];
-  /** Figures of Brihat Samhita the user says they see on their own hand (never searched in the photo). */
+  /** Figures of the old books (palmBook.ts) the user says they see on their own hand (never searched in the photo). */
   figures?: string[];
+  /** Looks of a line or the hand the reader ticked (ids of LINE_SIGNS / HAND_SIGNS in palmBook.ts). */
+  signs?: string[];
   /** The hand the photo looked like, while it is another one than the user picked. */
   seenHand?: PalmHand;
 }
@@ -175,6 +177,11 @@ export function toggleFigure(r: PalmReading, id: string): PalmReading {
   return { ...r, figures: f.includes(id) ? f.filter(x => x !== id) : [...f, id] };
 }
 
+export function toggleSign(r: PalmReading, id: string): PalmReading {
+  const f = r.signs ?? [];
+  return { ...r, signs: f.includes(id) ? f.filter(x => x !== id) : [...f, id] };
+}
+
 /** One part of a line, or null while nobody has picked it. */
 export function lineField<F extends 'visible' | 'length' | 'depth'>(r: PalmReading, k: RekhaKey, f: F): RekhaObs[F] | null {
   return itemOrigin(r, `line:${k}`) === 'none' || r.rekha[k].open?.includes(f) ? null : r.rekha[k][f];
@@ -192,7 +199,7 @@ export function mountLevel(r: PalmReading, k: ParvatKey): ParvatObs['level'] | n
 
 /** Nothing measured and nothing picked: no card, no report, nothing to keep. */
 export function isEmptyReading(r: PalmReading): boolean {
-  return r.mine.length === 0 && r.known.length === 0 && !r.figures?.length;
+  return r.mine.length === 0 && r.known.length === 0 && !r.figures?.length && !r.signs?.length;
 }
 
 /** Readings saved by older versions of the page had another shape; only v2 is reopened. */

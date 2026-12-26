@@ -70,7 +70,7 @@ describe('Palm cloud check (CLOUD_KAAM task 3)', () => {
     expect(itemOrigin(setShape(r, 'flex', 'stiff'), 'shape:flex')).toBe('mine');
     const src = read('components/palm/AdvancePalmReader.tsx');
     expect(src).toContain("const shapeVal = (k: 'hasta' | 'flex' | 'tip' | 'knots') => (itemOrigin(reading, `shape:${k}`) === 'none' ? T(ORIGIN_LABEL.none) : s[k]);");
-    for (const k of ['hasta', 'flex', 'tip', 'knots']) expect(src).toContain(`seen: shapeVal('${k}')`);
+    expect(src).toContain('seen: shapeVal(it.key)');
     expect(src).not.toMatch(/seen: s\.(flex|tip|knots|hasta),/);
   });
 
@@ -87,8 +87,7 @@ describe('Palm cloud check (CLOUD_KAAM task 3)', () => {
   });
 
   it('every meaning names its book and place in all three languages', () => {
-    // The page gives no meaning for the centre of the palm (ketuRahu), so no source either.
-    const all = [...Object.values(LINE_TRADITION), ...Object.entries(MOUNT_TRADITION).filter(([k]) => k !== 'ketuRahu').map(([, t]) => t)];
+    const all = [...Object.values(LINE_TRADITION), ...Object.values(MOUNT_TRADITION)];
     for (const t of all) {
       expect(t.refs.length).toBeGreaterThan(0);
       for (const k of LANGS) {

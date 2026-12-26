@@ -1,6 +1,7 @@
-// Palm report as a book and an A4 PDF. Three pages: (1) the person and the hand as an old
-// engraving with what was picked written beside it, (2) the lines, (3) mounts, hand shape, marks, the books
-// every meaning comes from and the notice. What was not picked is only named, in one line.
+// Palm report as a book and an A4 PDF: (1) the person and the hand as an old engraving with what was picked
+// written beside it, then what the books say about it: the lines, and from a new page the mounts, the shape of the
+// hand, more signs and figures; last the books and the notice. As many pages as the reading needs (`layPages`).
+// What was not picked is only named, in one line.
 // It holds only what the reading holds; each item says whether the photo or the user gave it.
 import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
@@ -35,10 +36,25 @@ export interface PalmPdfItem {
   known: boolean;
   seen: string;
   origin: string;
-  meaning?: string;
-  refs?: string[];
-  leftOut?: string;
+  /** What the books say, each with book and place. */
+  says: { text: string; ref: string }[];
 }
+
+/** Puts blocks of a guessed height on pages of `room` pixels; `fresh` starts a new page. */
+export function layPages<T extends { h: number; fresh?: boolean }>(blocks: T[], room = 866): T[][] {
+  const pages: T[][] = [];
+  let left = 0;
+  for (const b of blocks) {
+    if (!pages.length || b.fresh || b.h > left) {
+      pages.push([]);
+      left = room;
+    }
+    pages[pages.length - 1].push(b);
+    left -= b.h;
+  }
+  return pages;
+}
+const rowsOf = (text: string, perRow: number) => Math.max(1, Math.ceil(text.length / perRow));
 
 interface Props {
   reading: PalmReading;
@@ -51,6 +67,7 @@ interface Props {
   lines: PalmPdfItem[];
   mounts: PalmPdfItem[];
   shape: PalmPdfItem[];
+  signs: PalmPdfItem[];
   marks: string[];
   books: string[];
   notice: string[];
@@ -60,7 +77,7 @@ interface Props {
 
 const SHEET = 'relative w-[672px] min-h-[950px] bg-[#fffdf7] text-stone-900 border-4 border-double rounded-2xl p-6 space-y-3 overflow-hidden';
 
-export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, nativeName, handLabel, dateLabel, summary, lines, mounts, shape, marks, books, notice, never, palmPhotoUrl }) => {
+export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, nativeName, handLabel, dateLabel, summary, lines, mounts, shape, signs, marks, books, notice, never, palmPhotoUrl }) => {
   const { language, formatNumber } = useI18n();
   const L = (o: string, h: string, e: string) => (language === 'or' ? o : language === 'hi' ? h : e);
 
@@ -131,21 +148,26 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
 
   const onExport = (share: boolean) => guard(() => void runExport(share));
 
-  const item = (it: PalmPdfItem, pic?: string, big?: boolean) => (
-    <div key={it.key} className={`flex gap-3 rounded-lg border border-stone-200 bg-white leading-snug ${big ? 'p-3 text-[0.8125rem]' : 'p-2 text-[0.6875rem]'}`}>
-      {pic && <img src={pic} alt="" className={`shrink-0 self-start rounded-md border border-stone-300 ${big ? 'h-[95px] w-[75px]' : 'h-[57px] w-[45px]'}`} />}
-      <div className="min-w-0 flex-1 space-y-0.5">
+  const item = (it: PalmPdfItem, pic?: string) => (
+    <div key={it.key} className="flex gap-3 rounded-lg border border-stone-200 bg-white p-2.5 text-[0.8125rem] leading-snug">
+      {pic && <img src={pic} alt="" className="h-[72px] w-[57px] shrink-0 self-start rounded-md border border-stone-300" />}
+      <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-baseline justify-between gap-2">
-          <span className={`font-black ${ink.ink}`}>{it.title}</span>
+          <span className="min-w-0">
+            <span className={`font-black ${ink.ink}`}>{it.title}</span>
+            {it.seen && <span className="font-semibold text-stone-600"> · {it.seen}</span>}
+          </span>
           <span className="shrink-0 text-[0.6875rem] text-stone-500">{it.origin}</span>
         </div>
-        <div className="font-bold text-stone-900">{it.seen}</div>
-        {it.meaning && <div className="text-stone-700">{it.meaning}</div>}
-        {it.leftOut && <div className="text-stone-500">{it.leftOut}</div>}
-        {it.refs && it.refs.length > 0 && <div className="text-[0.6875rem] text-stone-500">{it.refs.join(' · ')}</div>}
+        {it.says.map((b, i) => (
+          <div key={i} className="text-stone-900">
+            {b.text} {it.says[i + 1]?.ref !== b.ref && <span className="text-[0.6875rem] text-stone-500">({b.ref})</span>}
+          </div>
+        ))}
       </div>
     </div>
   );
+  const itemHeight = (it: PalmPdfItem, pic: boolean) => Math.max(pic ? 94 : 0, 42 + it.says.reduce((n, b, i) => n + 4 + 18 * rowsOf(b.text + (it.says[i + 1]?.ref === b.ref ? '' : ` ${b.ref}`), pic ? 92 : 104), 0));
 
   /** What was not picked: only the names, in one line. */
   const rest = (list: PalmPdfItem[]) => {
@@ -175,7 +197,7 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
   const Foot: React.FC<{ n: number }> = ({ n }) => (
     <div className="absolute inset-x-6 bottom-4 flex items-center justify-between gap-2 border-t border-stone-300 pt-2 text-[0.6875rem] text-stone-600">
       <DivyaJyotiCoBrandStamp language={language} />
-      <span>{formatNumber(String(n))} / {formatNumber('3')}</span>
+      <span>{formatNumber(String(n))} / {formatNumber(String(pages.length + 1))}</span>
     </div>
   );
 
@@ -184,6 +206,52 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
       <span className="-rotate-12 text-4xl font-black uppercase tracking-widest text-stone-900">DivyaJyoti</span>
     </div>
   ) : null;
+
+  type Block = { h: number; fresh?: boolean; node: React.ReactNode };
+  const part = (title: string, list: PalmPdfItem[], pic: ((it: PalmPdfItem) => string | undefined) | null, fresh?: boolean): Block[] => {
+    const have = known(list);
+    const rows: Block[] = have.map(it => ({ h: itemHeight(it, !!pic) + 8, node: item(it, pic?.(it)) }));
+    const left = list.length - have.length;
+    if (!rows.length && !left) return [];
+    // The heading stays with the first row
+    const head = <React.Fragment key={`h-${title}`}>{heading(title)}{rows[0]?.node}{!rows.length && rest(list)}</React.Fragment>;
+    return [{ h: 34 + (rows[0]?.h ?? 30), fresh, node: head }, ...rows.slice(1), ...(rows.length && left ? [{ h: 40, node: <React.Fragment key={`r-${title}`}>{rest(list)}</React.Fragment> }] : [])];
+  };
+  const small = (list: string[], bullet = '• ') => list.reduce((n, t) => n + 4 + 15 * rowsOf(bullet + t, 46), 0);
+  const blocks: Block[] = [
+    ...part(L('ରେଖା', 'रेखाएँ', 'Lines'), lines, it => pics?.line[it.key as RekhaKey], true),
+    ...part(L('ପର୍ବତ', 'पर्वत', 'Mounts'), mounts, it => pics?.mount[it.key as ParvatKey], true),
+    ...part(L('ହାତର ଗଢ଼ଣ', 'हाथ की बनावट', 'Hand shape'), shape, null),
+    ...part(L('ଆଉ ଲକ୍ଷଣ ଓ ଆକୃତି', 'और लक्षण व आकृतियाँ', 'More signs and figures'), signs, null),
+    ...(marks.length
+      ? [
+          {
+            h: 30 + 16 * rowsOf(marks.join(' · '), 100),
+            node: (
+              <div key="marks" className="rounded-lg border border-stone-200 bg-white p-2.5 text-[0.6875rem] text-stone-800">
+                <strong className={ink.ink}>{L('ଚିହ୍ନ', 'निशान', 'Marks')}:</strong> {marks.join(' · ')}
+              </div>
+            ),
+          },
+        ]
+      : []),
+    {
+      h: 40 + Math.max(small(books), small([...notice, ...never])),
+      node: (
+        <div key="books" className="grid grid-cols-2 gap-2">
+          <div className="space-y-1 rounded-lg border border-stone-300 bg-stone-50 p-2.5 text-[0.6875rem] text-stone-700">
+            <div className={`font-black ${ink.ink}`}>{L('ଏହି ଅର୍ଥ କେଉଁଠୁ', 'ये अर्थ कहाँ से', 'Where these meanings come from')}</div>
+            {books.map(b => <div key={b}>• {b}</div>)}
+          </div>
+          <div className="space-y-1 rounded-lg border border-stone-300 bg-white p-2.5 text-[0.6875rem] text-stone-700" data-disclaimer="palm">
+            {notice.map(n => <div key={n}>{n}</div>)}
+            {never.map(n => <div key={n}>• {n}</div>)}
+          </div>
+        </div>
+      ),
+    },
+  ];
+  const pages = layPages(blocks);
 
   const themes = (Object.keys(CERT_THEMES) as CertThemeKey[]).map(id => ({ id, dot: CERT_THEMES[id].dot, label: CERT_THEMES[id].label[language] }));
 
@@ -248,40 +316,13 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
               <Foot n={1} />
             </div>
 
-            <div data-book-sheet="" data-testid="palm-pdf-page-2" className={`${SHEET} ${ink.border} pb-14`}>
-              {watermark}
-              {heading(L('ରେଖା', 'रेखाएँ', 'Lines'))}
-              <div className="space-y-2">{known(lines).map(it => item(it, pics?.line[it.key as RekhaKey], true))}</div>
-              {rest(lines)}
-              <Foot n={2} />
-            </div>
-
-            <div data-book-sheet="" data-testid="palm-pdf-page-3" className={`${SHEET} ${ink.border} pb-14`}>
-              {watermark}
-              {heading(L('ପର୍ବତ', 'पर्वत', 'Mounts'))}
-              {known(mounts).length > 0 && <div className="grid grid-cols-2 gap-2">{known(mounts).map(it => item(it, pics?.mount[it.key as ParvatKey]))}</div>}
-              {rest(mounts)}
-              {heading(L('ହାତର ଗଢ଼ଣ', 'हाथ की बनावट', 'Hand shape'))}
-              {known(shape).length > 0 && <div className="grid grid-cols-2 gap-2">{known(shape).map(it => item(it))}</div>}
-              {rest(shape)}
-              {marks.length > 0 && (
-                <div className="rounded-lg border border-stone-200 bg-white p-2.5 text-[0.6875rem] text-stone-800">
-                  <strong className={ink.ink}>{L('ଚିହ୍ନ', 'निशान', 'Marks')}:</strong> {marks.join(' · ')}
-                </div>
-              )}
-              {/* side by side: a page with every mount picked stays near A4, so the print keeps its letters large */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-lg border border-stone-300 bg-stone-50 p-2.5 text-[0.6875rem] text-stone-700 space-y-1">
-                  <div className={`font-black ${ink.ink}`}>{L('ଏହି ଅର୍ଥ କେଉଁଠୁ', 'ये अर्थ कहाँ से', 'Where these meanings come from')}</div>
-                  {books.map(b => <div key={b}>• {b}</div>)}
-                </div>
-                <div className="rounded-lg border border-stone-300 bg-white p-2.5 text-[0.6875rem] text-stone-700 space-y-1" data-disclaimer="palm">
-                  {notice.map(n => <div key={n}>{n}</div>)}
-                  {never.map(n => <div key={n}>• {n}</div>)}
-                </div>
+            {pages.map((list, i) => (
+              <div key={i} data-book-sheet="" data-testid={`palm-pdf-page-${i + 2}`} className={`${SHEET} ${ink.border} !space-y-2 pb-14`}>
+                {watermark}
+                {list.map((b, n) => <div key={n} className="space-y-2">{b.node}</div>)}
+                <Foot n={i + 2} />
               </div>
-              <Foot n={3} />
-            </div>
+            ))}
           </div>
         }
       />
