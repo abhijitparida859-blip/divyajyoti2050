@@ -328,6 +328,15 @@ export const AccountVaultModal: React.FC<Props> = ({ onNavigateJataka, onLeave }
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
           {L('Google Play କ୍ରୟ ଫେରାନ୍ତୁ', 'Google Play की ख़रीद वापस लाएँ', 'Restore Google Play purchases')}
         </button>
+        {(!allFree || state.orders.length > 0) && (
+          <p className="mt-2 text-sm leading-snug text-dj-muted" data-testid="account-restore-note">
+            {L(
+              'ଆପ୍ ହଟାଇ ପୁଣି ଲଗାଇଲେ ଚାଲୁ ଥିବା ପାସ୍ ଫେରିଆସେ। ଯାହାର ଶେଷ ତାରିଖ ନାହିଁ (ବହି, ପ୍ରିଣ୍ଟ ପ୍ୟାକ୍), ତାହା ଫେରେ ନାହିଁ।',
+              'ऐप हटाकर फिर लगाने पर चालू पास वापस आ जाता है। जिसकी आख़िरी तारीख़ नहीं है (किताब, प्रिंट पैक), वह वापस नहीं आता।',
+              'After the app is removed and installed again, a running pass comes back. A thing without an end date (a book, a print pack) does not.',
+            )}
+          </p>
+        )}
       </div>
       <div className={card}>
         <p className="flex items-center gap-2 text-base font-semibold"><Gift className="h-5 w-5 text-dj-accent" aria-hidden="true" />{L('ବନ୍ଧୁମାନଙ୍କୁ ଜଣାନ୍ତୁ', 'दोस्तों को बताएँ', 'Tell your friends')}</p>

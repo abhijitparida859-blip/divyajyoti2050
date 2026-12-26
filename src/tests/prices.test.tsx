@@ -277,6 +277,11 @@ describe('Google Play', () => {
     expect(src).not.toMatch(/onClick=\{onClose\}/);
   });
 
+  it('the purchases page says what does not come back after a new install', () => {
+    const src = readFileSync('src/components/commerce/AccountVaultModal.tsx', 'utf8');
+    expect(src).toMatch(/\(!allFree \|\| state\.orders\.length > 0\) && \(\s*<p[^>]*data-testid="account-restore-note"/);
+  });
+
   it('what a pass does not hold is said without a tick', () => {
     const no = getAllBillingPlans().flatMap((p) => p.features.filter((f) => f.no).map(() => p.sku));
     expect(no).toEqual(['milan_pass_1m_51']);
