@@ -9,11 +9,11 @@ is lost when the limit ends; after a break go on where the branch stands. The ow
 |---|---|---|---|---|
 | 1 | Kundali page, its locks and book prices | high | `feature/audit-kundali` | done by the local session, see "Baaki" in `docs/cloud/audit-kundali.md`; that rest goes with part 9 |
 | 2 | Kundali Milan, wedding card and video | high | `cloud/audit-milan` | final (owner, 26 Dec 2026); its locks are in `main` |
-| 3 | Panchang page and its data, all 36 states | high | `cloud/audit-panchang` | open |
-| 4 | Calendar page and print studio | high | `cloud/audit-calendar` | open |
+| 3 | Panchang page and its data, all 36 states | high | `cloud/audit-panchang` | in `main`, report `docs/cloud/audit-panchang.md` |
+| 4 | Calendar page and print studio | high | `cloud/audit-calendar` | in `main` (PR 61), report `docs/cloud/audit-calendar.md` |
 | 5 | Planner, alarms, reminders, widget (web side) | high | `cloud/audit-planner` | open |
 | 6 | Jap Mala and Dhyan | medium | `cloud/audit-mala-dhyan` | open |
-| 7 | Palm, Services, search, Compass, Journey, Family Tithi | medium | `cloud/audit-palm-services` | begun 26 Dec 2026: moonrise of Services, Odia name of the match, one Hindi spelling of Kundali in menus, state written twice in Settings are mended; the audit itself is still open |
+| 7 | Palm, Services, search, Compass, Journey, Family Tithi | medium | `cloud/audit-palm` | ready, report `docs/cloud/audit-palm-services.md`; open there: the verse and chapter numbers of the two palm books could not be read again |
 | 8 | Greetings, sounds, first launch, Settings, location, backup | high | `cloud/audit-settings` | open |
 | 9 | Whole app: speed, memory, old phones, offline, safety, left-over code | high | `cloud/audit-whole-app` | open, last |
 | 10 | All prices, ads and the Google Play purchase path | high | `feature/prices` | **in `main` since 26 Dec 2026 (PR 62)**; asleep while the app is free. Open: a real purchase, real ads, the items in Play Console |

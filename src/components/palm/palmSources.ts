@@ -263,9 +263,9 @@ export const MOUNT_TRADITION: Record<ParvatKey, { meaning: Tri; refs: PalmRef[] 
   },
   ketuRahu: {
     meaning: {
-      or: 'ଏହି ଅଂଶ ପାଇଁ ପୁସ୍ତକରେ ଅଲଗା ଫଳ ନାହିଁ। ଆମେ କେବଳ ଆପଣ ଯାହା ବାଛିଲେ ତାହା ଲେଖୁ।',
-      hi: 'इस हिस्से का अलग फल किताबों में नहीं मिलता। हम सिर्फ़ वही लिखते हैं जो आपने चुना।',
-      en: 'The books give this part no meaning of its own. We only note what you picked.',
+      or: 'ଏହି ଅଂଶର ଫଳ ଆମେ ଏଠାରେ ଦେଉନାହୁଁ। କେବଳ ଆପଣ ଯାହା ବାଛିଲେ ତାହା ଲେଖୁ।',
+      hi: 'इस हिस्से का फल हम यहाँ नहीं देते। सिर्फ़ वही लिखते हैं जो आपने चुना।',
+      en: 'We give no meaning for this part here. We only note what you picked.',
     },
     refs: [],
   },

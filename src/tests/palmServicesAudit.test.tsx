@@ -51,3 +51,11 @@ describe('journey', () => {
     expect(m.name.hi).toBe('१० घंटे ध्यान');
   });
 });
+
+describe('3D hand', () => {
+  it('makes its own canvas for every run, because releaseGl takes the canvas away', () => {
+    const hero = read('src/components/palm/PalmHero3D.tsx');
+    expect(hero).toContain('releaseGl(renderer)');
+    expect(hero).not.toMatch(/<canvas/);
+  });
+});
