@@ -110,6 +110,9 @@ export function buildMonth(place: CalendarPlace, index: number): MonthData {
   return finishMonth(place, index, days, vrats);
 }
 
+/** The months of the last place, kept while another page is open: coming back works nothing out again. */
+let kept: { key: string; map: Map<number, MonthData> } | null = null;
+
 /**
  * Month data by index. The month on screen at the start is ready at once; every other month is
  * worked out a few days at a time (so turning pages never freezes a small phone), the one on
@@ -120,7 +123,9 @@ export function useCalendarMonths(place: CalendarPlace, current: number): (index
   const store = useRef<{ key: string; map: Map<number, MonthData> } | null>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   if (!store.current || store.current.key !== key) {
-    store.current = { key, map: new Map([[current, buildMonth(place, current)]]) };
+    const map = kept?.key === key ? kept.map : new Map<number, MonthData>();
+    if (!map.has(current)) map.set(current, buildMonth(place, current));
+    store.current = kept = { key, map };
   }
   const map = store.current.map;
 

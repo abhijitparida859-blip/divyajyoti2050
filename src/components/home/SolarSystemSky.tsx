@@ -10,7 +10,7 @@ import { ChevronRight, Orbit } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import { solarSystemAt, SKY_PLANETS, type SkyPlanetId } from '../../core/astronomy/solarSystemNow';
 import { getSafePixelRatio, isDecorMotionCalm, useAppearance } from '../../core/ui/appearance';
-import { observeCanvasVisibility } from '../../core/perf/useFrameThrottle';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
 
 const LOOK: Record<SkyPlanetId, { orbit: number; r: number; colors: [string, string, string]; label: { or: string; hi: string; en: string } }> = {
   mercury: { orbit: 0.25, r: 0.03, colors: ['#e7ddd0', '#a59686', '#4a4038'], label: { or: 'ବୁଧ', hi: 'बुध', en: 'Mercury' } },
@@ -50,9 +50,6 @@ export const SolarSystemSky: React.FC<Props> = ({ language, date, isToday, onOpe
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     let W = 0;
     let H = 0;
-    let raf = 0;
-    let active = true;
-    let lastDraw = 0;
     let stars: { x: number; y: number; r: number; p: number }[] = [];
 
     const ball = (x: number, y: number, r: number, colors: readonly string[], sx: number, sy: number) => {
@@ -193,19 +190,6 @@ export const SolarSystemSky: React.FC<Props> = ({ language, date, isToday, onOpe
       }
     };
 
-    const loop = (t: number) => {
-      raf = 0;
-      if (!active || still) return;
-      if (t - lastDraw >= 32) {
-        lastDraw = t;
-        draw(t);
-      }
-      raf = window.requestAnimationFrame(loop);
-    };
-    const kick = () => {
-      if (!raf && active && !still) raf = window.requestAnimationFrame(loop);
-    };
-
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       if (rect.width < 10 || rect.height < 10) return;
@@ -223,16 +207,10 @@ export const SolarSystemSky: React.FC<Props> = ({ language, date, isToday, onOpe
     resize();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     ro?.observe(canvas);
-    const stopWatch = observeCanvasVisibility(canvas, (on) => {
-      active = on;
-      kick();
-    });
-    kick();
+    const end = still ? undefined : loopWhileSeen(canvas, draw, 1000 / 30);
     return () => {
-      active = false;
-      window.cancelAnimationFrame(raf);
       ro?.disconnect();
-      stopWatch();
+      end?.();
     };
   }, [snapshot, language, appearance.threeD, appearance.textSize]);
 
