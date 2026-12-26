@@ -58,6 +58,7 @@ import { YatraDishaCard } from './YatraDishaCard';
 import { istDaysBetween, limbUntilLabel } from '../home/LimbProgressTile';
 import { findSignChange } from '../../core/astronomy/grahaGochar';
 import { DISHAS, dishashoolDirection } from '../../core/panjika/yatraDisha';
+import { TITHI_FOOD_SOURCE } from '../../core/panjika/bookTexts';
 import { timeRange } from '../../core/ui/timeRange';
 import { ODIA_TRADITION, ODIA_TRADITION_NOTE } from '../../core/panjika/odiaTradition';
 import { toClockLabel } from '../home/divineTime';
@@ -1264,7 +1265,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     });
   }
   if (foodRestrictionLocalized) {
-    dayRules.push({ key: 'ahara', label: L('ଖାଇବା ନିୟମ (ତିଥି ଅନୁସାରେ)', 'खान-पान (तिथि के अनुसार)', 'Food rule (by Tithi)'), value: foodRestrictionLocalized });
+    dayRules.push({ key: 'ahara', label: L('ଖାଇବା ନିୟମ (ତିଥି ଅନୁସାରେ)', 'खान-पान (तिथि के अनुसार)', 'Food rule (by Tithi)'), value: foodRestrictionLocalized, note: TITHI_FOOD_SOURCE[language] });
   }
   const rulesCard = <PanjikaRulesCard language={language} rules={dayRules} />;
   const bookCard = (

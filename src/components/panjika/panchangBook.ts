@@ -9,6 +9,7 @@
 import type { Language } from '../../localization/i18n';
 import { timeRange } from '../../core/ui/timeRange';
 import { DISHAS, dishashoolDirection } from '../../core/panjika/yatraDisha';
+import { TITHI_FOOD_SOURCE } from '../../core/panjika/bookTexts';
 import {
   getTarabalaChandrabalaI18n,
   getTithiFoodRestrictionI18n,
@@ -306,7 +307,7 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
       note: language === 'or' ? dg.remedyOr : language === 'hi' ? dg.remedyHi : dg.remedyEn,
       tone: 'bad',
     },
-    { label: L('ଆହାର ନିୟମ', 'आहार नियम', 'Food rule'), value: pick(language, getTithiFoodRestrictionI18n(p.tithi.number)) },
+    { label: L('ଆହାର ନିୟମ', 'आहार नियम', 'Food rule'), value: pick(language, getTithiFoodRestrictionI18n(p.tithi.number)), note: pick(language, TITHI_FOOD_SOURCE) },
     { label: t('chandrabala_label'), value: pick(language, tc.chandrabala) },
     { label: t('tarabala_label'), value: pick(language, tc.tarabala) },
   ];

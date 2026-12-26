@@ -1,3 +1,4 @@
+import { HORA_WORKS, dishaRemedy, lagnaWords } from './bookTexts';
 import { joinWords, sankalpaSanskrit, sanskritToLatin, sanskritToOdia, type SankalpaPurpose } from './sankalpaText';
 import { isStarFestivalDay, type StarFestivalId } from './starFestivals';
 import { calculatePlanetaryPositions, calculateSunMoonSidereal, normalizeDegrees, toRadians, toDegrees } from '../astronomy/ephemeris';
@@ -793,7 +794,7 @@ const TITHI_FOOD_RESTRICTIONS: Record<number, { or: string; en: string }> = {
   9: { or: 'ଲାଉ ଭକ୍ଷଣ ନିଷେଧ', en: 'Bottle Gourd forbidden' },
   10: { or: 'କଳମୀ ଶାଗ ଭକ୍ଷଣ ନିଷେଧ', en: 'Water Spinach (Kalmi) forbidden' },
   11: { or: 'ଅନ୍ନ ଓ ଶିମ୍ବ ଭକ୍ଷଣ ନିଷେଧ (ଏକାଦଶୀ)', en: 'Grains and Beans forbidden (Ekadashi)' },
-  12: { or: 'ପୋଇ ଶାଗ ଓ ମସୁର ଡାଲି ଭକ୍ଷଣ ନିଷେଧ', en: 'Malabar Spinach and Red Lentils forbidden' },
+  12: { or: 'ପୋଇ ଶାଗ ଭକ୍ଷଣ ନିଷେଧ (ପରମ୍ପରାରେ ମସୁର ଡାଲି ମଧ୍ୟ)', en: 'Malabar Spinach forbidden (by custom Red Lentils too)' },
   13: { or: 'ବାଇଗଣ ଭକ୍ଷଣ ନିଷେଧ', en: 'Brinjal / Eggplant forbidden' },
   14: { or: 'ବିରି ଭକ୍ଷଣ ନିଷେଧ', en: 'Black Gram (Urad Dal) forbidden' },
   15: { or: 'ଆମିଷ ଭକ୍ଷଣ ନିଷେଧ (ପୂର୍ଣ୍ଣିମା)', en: 'Non-veg forbidden (Purnima)' },
@@ -891,62 +892,54 @@ export const RASHI_OR_MAP: Record<number, { or: string; hi: string; en: string }
   11: { or: 'ମୀନ', hi: 'मीन', en: 'Pisces (Meena)' },
 };
 
+/** Dishashool: the direction by weekday and what is eaten before leaving are in Muhurta Chintamani. */
+const foodBeforeLeaving = (weekday: number) => {
+  const r = dishaRemedy(weekday);
+  return { remedyOr: r.or, remedyHi: r.hi, remedyEn: r.en };
+};
+
 export const DIGASHULA_DATA: Record<number, { directionOr: string; directionHi: string; directionEn: string; remedyOr: string; remedyHi: string; remedyEn: string }> = {
   0: { // Sunday
     directionOr: 'ପଶ୍ଚିମ ଦିଗ ଶୂଳ (ଯାତ୍ରା ବାରଣ)',
     directionHi: 'पश्चिम दिशा शूल (यात्रा वर्जित)',
     directionEn: 'West Direction Shula (Travel avoided)',
-    remedyOr: 'ଘୃତ (ଘିଅ) ଭକ୍ଷଣ କରି ଯାତ୍ରା ବିହିତ',
-    remedyHi: 'शुद्ध घी खाकर प्रस्थान करें',
-    remedyEn: 'Consume pure Ghee before departure'
+    ...foodBeforeLeaving(0)
   },
   1: { // Monday
     directionOr: 'ପୂର୍ବ ଦିଗ ଶୂଳ (ଯାତ୍ରା ବାରଣ)',
     directionHi: 'पूर्व दिशा शूल (यात्रा वर्जित)',
     directionEn: 'East Direction Shula (Travel avoided)',
-    remedyOr: 'କ୍ଷୀର (ଦୁଗ୍ଧ) ବା ଦଧି ଭକ୍ଷଣ କରି ଯାତ୍ରା ବିହିତ',
-    remedyHi: 'दूध या दही का सेवन कर प्रस्थान करें',
-    remedyEn: 'Consume milk or curd before travel'
+    ...foodBeforeLeaving(1)
   },
   2: { // Tuesday
     directionOr: 'ଉତ୍ତର ଦିଗ ଶୂଳ (ଯାତ୍ରା ବାରଣ)',
     directionHi: 'उत्तर दिशा शूल (यात्रा वर्जित)',
     directionEn: 'North Direction Shula (Travel avoided)',
-    remedyOr: 'ଗୁଡ଼ ଭକ୍ଷଣ କରି ଯାତ୍ରା ବିହିତ',
-    remedyHi: 'गुड़ खाकर प्रस्थान करें',
-    remedyEn: 'Consume Jaggery before departure'
+    ...foodBeforeLeaving(2)
   },
   3: { // Wednesday
     directionOr: 'ଉତ୍ତର ଦିଗ ଶୂଳ (ଯାତ୍ରା ବାରଣ)',
     directionHi: 'उत्तर दिशा शूल (यात्रा वर्जित)',
     directionEn: 'North Direction Shula (Travel avoided)',
-    remedyOr: 'ଦୂର୍ବା ଘାସ ସ୍ପର୍ଶ କରି ଯାତ୍ରା ବିହିତ',
-    remedyHi: 'दूर्वा घास स्पर्श कर प्रस्थान करें',
-    remedyEn: 'Touch Durva grass before travel'
+    ...foodBeforeLeaving(3)
   },
   4: { // Thursday
     directionOr: 'ଦକ୍ଷିଣ ଦିଗ ଶୂଳ (ଯାତ୍ରା ବାରଣ)',
     directionHi: 'दक्षिण दिशा शूल (यात्रा वर्जित)',
     directionEn: 'South Direction Shula (Travel avoided)',
-    remedyOr: 'ଦଧି (ଦହି) ଭକ୍ଷଣ କରି ଯାତ୍ରା ବିହିତ',
-    remedyHi: 'दही खाकर प्रस्थान करें',
-    remedyEn: 'Consume fresh curd before departure'
+    ...foodBeforeLeaving(4)
   },
   5: { // Friday
     directionOr: 'ପଶ୍ଚିମ ଦିଗ ଶୂଳ (ଯାତ୍ରା ବାରଣ)',
     directionHi: 'पश्चिम दिशा शूल (यात्रा वर्जित)',
     directionEn: 'West Direction Shula (Travel avoided)',
-    remedyOr: 'ଯବାନୀ (ଜୁଆଣି) ଭକ୍ଷଣ କରି ଯାତ୍ରା ବିହିତ',
-    remedyHi: 'अजवाइन खाकर प्रस्थान करें',
-    remedyEn: 'Consume Carom seeds before journey'
+    ...foodBeforeLeaving(5)
   },
   6: { // Saturday
     directionOr: 'ପୂର୍ବ ଦିଗ ଶୂଳ (ଯାତ୍ରା ବାରଣ)',
     directionHi: 'पूर्व दिशा शूल (यात्रा वर्जित)',
     directionEn: 'East Direction Shula (Travel avoided)',
-    remedyOr: 'ଆର୍ଦ୍ରକ (ଅଦା) ବା ସୋରିଷ ଭକ୍ଷଣ କରି ଯାତ୍ରା ବିହିତ',
-    remedyHi: 'अदरक या सरसों खाकर प्रस्थान करें',
-    remedyEn: 'Consume ginger or mustard before travel'
+    ...foodBeforeLeaving(6)
   }
 };
 
@@ -3425,7 +3418,7 @@ export function calculateOdiaCalendarDay(
   // Therefore favorable natal rashis J_r satisfy J_r = (M_r - off + 12) % 12
   const auspiciousRashiOffsets = [0, 2, 5, 6, 9, 10];
   const auspiciousRashis = auspiciousRashiOffsets.map(off => RASHI_OR_MAP[(moonRashiIdx - off + 12) % 12].or);
-  const chandrabalaSummaryOr = `${auspiciousRashis.join(', ')} ରାଶିଙ୍କ ପାଇଁ ଚନ୍ଦ୍ରବଳ ଅନୁକୂଳ ଓ ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧିଦାୟକ।`;
+  const chandrabalaSummaryOr = `${auspiciousRashis.join(', ')} ରାଶିଙ୍କ ପାଇଁ ଚନ୍ଦ୍ରବଳ ଅନୁକୂଳ।`;
 
   // 14. Panjika Comparative Variation Notes
   let panjikaNotes: DynamicOdiaDayInfo['panjikaNotes'] = undefined;
@@ -4652,7 +4645,7 @@ const PLANETARY_HORA_DEFS: Record<string, {
     nameEn: 'Sun',
     nature: 'sam',
     natureOr: 'ସାଧାରଣ / ପ୍ରଶାସନିକ',
-    recommendationOr: 'ସରକାରୀ କାର୍ଯ୍ୟ, ଉଚ୍ଚାଧିକାରୀ ସାକ୍ଷାତ, ଔଷଧ ସେବନ ଓ ମାଣିକ୍ୟ ଧାରଣ ପାଇଁ ପ୍ରଶସ୍ତ।'
+    recommendationOr: HORA_WORKS.sun.or
   },
   venus: {
     nameOr: 'ଶୁକ୍ର',
@@ -4660,7 +4653,7 @@ const PLANETARY_HORA_DEFS: Record<string, {
     nameEn: 'Venus',
     nature: 'shubh',
     natureOr: 'ଅତ୍ୟନ୍ତ ଶୁଭ',
-    recommendationOr: 'ନୂତନ ବସ୍ତ୍ର, ଅଳଙ୍କାର, ସୁଗନ୍ଧି, ପ୍ରସାଧନ, କଳା, ସଙ୍ଗୀତ ଓ ବିବାହ ଚର୍ଚ୍ଚା।'
+    recommendationOr: HORA_WORKS.venus.or
   },
   mercury: {
     nameOr: 'ବୁଧ',
@@ -4668,7 +4661,7 @@ const PLANETARY_HORA_DEFS: Record<string, {
     nameEn: 'Mercury',
     nature: 'shubh',
     natureOr: 'ଶୁଭ / ବ୍ୟାପାରିକ',
-    recommendationOr: 'ବାଣିଜ୍ୟ, ନୂତନ ଚୁକ୍ତିପତ୍ର ସ୍ୱାକ୍ଷର, ହିସାବ କିତାବ, ଶିକ୍ଷା ଓ ଲେଖନ କାର୍ଯ୍ୟ।'
+    recommendationOr: HORA_WORKS.mercury.or
   },
   moon: {
     nameOr: 'ଚନ୍ଦ୍ର',
@@ -4676,7 +4669,7 @@ const PLANETARY_HORA_DEFS: Record<string, {
     nameEn: 'Moon',
     nature: 'shubh',
     natureOr: 'ଶୁଭ / ମାଙ୍ଗଳିକ',
-    recommendationOr: 'ଜଳଜାତ କାର୍ଯ୍ୟ, ଦୂର ଯାତ୍ରା, ଗୃହ ପ୍ରବେଶ, କ୍ଷୀର/ଭୋଜନ ବ୍ୟବସାୟ ଓ ସ୍ତ୍ରୀ ସମ୍ପର୍କ।'
+    recommendationOr: HORA_WORKS.moon.or
   },
   saturn: {
     nameOr: 'ଶନି',
@@ -4684,7 +4677,7 @@ const PLANETARY_HORA_DEFS: Record<string, {
     nameEn: 'Saturn',
     nature: 'ashubh',
     natureOr: 'ମନ୍ଦ / ବର୍ଜନୀୟ',
-    recommendationOr: 'କୌଣସି ନୂତନ ଶୁଭ କାର୍ଯ୍ୟ ନିଷେଧ। ଲୌହ, ତୈଳ, ଯନ୍ତ୍ରପାତି ଓ ବୃକ୍ଷ ରୋପଣ ପାଇଁ ଠିକ୍।'
+    recommendationOr: HORA_WORKS.saturn.or
   },
   jupiter: {
     nameOr: 'ବୃହସ୍ପତି (ଗୁରୁ)',
@@ -4692,7 +4685,7 @@ const PLANETARY_HORA_DEFS: Record<string, {
     nameEn: 'Jupiter',
     nature: 'shubh',
     natureOr: 'ସର୍ବଶ୍ରେଷ୍ଠ ଶୁଭ',
-    recommendationOr: 'ସମସ୍ତ ଶୁଭ କର୍ମ, ପୂଜା, ଯଜ୍ଞ, ବିଦ୍ୟାରମ୍ଭ, ସ୍ୱର୍ଣ୍ଣ କ୍ରୟ ଓ ଧାର୍ମିକ ଅନୁଷ୍ଠାନ।'
+    recommendationOr: HORA_WORKS.jupiter.or
   },
   mars: {
     nameOr: 'ମଙ୍ଗଳ',
@@ -4700,7 +4693,7 @@ const PLANETARY_HORA_DEFS: Record<string, {
     nameEn: 'Mars',
     nature: 'ashubh',
     natureOr: 'କଠୋର / ସଂଘର୍ଷ',
-    recommendationOr: 'ଭୂମି କ୍ରୟ, ଅସ୍ତ୍ରଶସ୍ତ୍ର, ଅଗ୍ନି କାର୍ଯ୍ୟ, ଋଣ ଶୋଧ ଓ ସାହସିକ ପଦକ୍ଷେପ।'
+    recommendationOr: HORA_WORKS.mars.or
   }
 };
 
@@ -4833,20 +4826,20 @@ export function calculateGhataChakra(
     const isGhataNakshatra = nakshatraIdx === rashi.ghataNakIdx;
 
     let overallStatus: 'shubh' | 'madhyam' | 'ashubh' = 'shubh';
-    let overallStatusOr = 'ଶୁଭ ଓ ଅନୁକୂଳ (ସମସ୍ତ କାର୍ଯ୍ୟ ସିଦ୍ଧିଦାୟକ)';
+    let overallStatusOr = 'ଏହି ରାଶି ପାଇଁ ଘାତ ନାହିଁ';
     let remedyOr = 'ଆଜି କୌଣସି ବିଶେଷ ପ୍ରତିକାର ଆବଶ୍ୟକ ନାହିଁ। ଶୁଦ୍ଧ ଚିତ୍ତରେ କାର୍ଯ୍ୟ ଆରମ୍ଭ କରନ୍ତୁ।';
 
     if (isChandrashtama && isGhataVara) {
       overallStatus = 'ashubh';
-      overallStatusOr = 'ଅତ୍ୟନ୍ତ ସାବଧାନ! (ଚନ୍ଦ୍ରାଷ୍ଟମ ଓ ଘାତବାର ସଂଯୋଗ)';
+      overallStatusOr = 'ସାବଧାନ ରୁହନ୍ତୁ (ଚନ୍ଦ୍ରାଷ୍ଟମ ଓ ଘାତ ବାର)';
       remedyOr = 'ଆଜି କୌଣସି ନୂତନ ଚୁକ୍ତି, ଯାତ୍ରା କିମ୍ବା ବଡ଼ ଆର୍ଥିକ ବିନିଯୋଗରୁ ସମ୍ପୂର୍ଣ୍ଣ ବିରତ ରୁହନ୍ତୁ। ଶ୍ରୀମହାମୃତ୍ୟୁଞ୍ଜୟ ମନ୍ତ୍ର ଓ ହନୁମାନ ଚାଳିଶା ପାଠ କରନ୍ତୁ।';
     } else if (isChandrashtama) {
       overallStatus = 'ashubh';
-      overallStatusOr = 'ଚନ୍ଦ୍ରାଷ୍ଟମ ଚାଲୁଅଛି (ମାନସିକ ଚିନ୍ତା ଓ ବାଧା)';
-      remedyOr = 'ଚନ୍ଦ୍ରାଷ୍ଟମ ପ୍ରଭାବ କମାଇବା ପାଇଁ ଶିବଲିଙ୍ଗରେ କଞ୍ଚା କ୍ଷୀର ଓ ଜଳ ଅର୍ପଣ କରନ୍ତୁ ଏବଂ "ଓଁ ସୋମାୟ ନମଃ" ଜପ କରନ୍ତୁ।';
+      overallStatusOr = 'ଚନ୍ଦ୍ରାଷ୍ଟମ (ଚନ୍ଦ୍ର ଅଷ୍ଟମ ସ୍ଥାନରେ)';
+      remedyOr = 'ପରମ୍ପରାରେ ଶିବଲିଙ୍ଗରେ ଜଳ ଓ କ୍ଷୀର ଅର୍ପଣ କରି "ଓଁ ସୋମାୟ ନମଃ" ଜପ କରନ୍ତି।';
     } else if (isGhataVara) {
       overallStatus = 'ashubh';
-      overallStatusOr = 'ଘାତ ବାର ଅଟେ (କାର୍ଯ୍ୟରେ ବିଳମ୍ବ ଓ ବିବାଦ)';
+      overallStatusOr = 'ଘାତ ବାର (ଯାତ୍ରା ଓ ବଡ଼ ନୂଆ କାମ ଟାଳନ୍ତି)';
       remedyOr = 'ଘାତ ବାର ଦୋଷ ଶାନ୍ତି ପାଇଁ ଇଷ୍ଟଦେବଙ୍କୁ ଧୂପ-ଦୀପ ଅର୍ପଣ କରି ପ୍ରସାଦ ସେବନ ପରେ କାର୍ଯ୍ୟାରମ୍ଭ କରନ୍ତୁ।';
     } else if (isGhataTithi || isGhataNakshatra) {
       overallStatus = 'madhyam';
@@ -4951,7 +4944,7 @@ const TITHI_FOOD_RESTRICTIONS_HI: Record<number, string> = {
   9: 'लौकी सेवन निषेध',
   10: 'कलमी साग सेवन निषेध',
   11: 'अन्न व सेम सेवन निषेध (एकादशी)',
-  12: 'पोई साग व मसूर दाल सेवन निषेध',
+  12: 'पोई साग सेवन निषेध (परंपरा में मसूर दाल भी)',
   13: 'बैंगन सेवन निषेध',
   14: 'उड़द सेवन निषेध',
   15: 'मांसाहार सेवन निषेध (पूर्णिमा)',
@@ -5028,8 +5021,8 @@ export function getTarabalaChandrabalaI18n(
       en: `Auspicious Tarabala ${dayWordEn} for 15 birth stars: ${nakEn.join(', ')}.`
     },
     chandrabala: {
-      or: `${rashiOr.join(', ')} ରାଶିଙ୍କ ପାଇଁ ${dayWordOr}ଚନ୍ଦ୍ରବଳ ଅନୁକୂଳ ଓ ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧିଦାୟକ।`,
-      hi: `${rashiHi.join(', ')} राशि वालों के लिए ${dayWordHi}चंद्रबल अनुकूल एवं कार्यसिद्धिदायक है।`,
+      or: `${rashiOr.join(', ')} ରାଶିଙ୍କ ପାଇଁ ${dayWordOr}ଚନ୍ଦ୍ରବଳ ଅନୁକୂଳ।`,
+      hi: `${rashiHi.join(', ')} राशि वालों के लिए ${dayWordHi}चंद्रबल अनुकूल है।`,
       en: `Favorable Chandrabala ${dayWordEn} for Moon signs: ${rashiEn.join(', ')}.`
     }
   };
@@ -5051,8 +5044,8 @@ export function getGhataItemI18n(
   const varaNamesEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const nakIdx = ghataMeta.ghataNakIdx;
 
-  let statusHi = 'शुभ व अनुकूल (सभी कार्य सिद्धिदायक)';
-  let statusEn = 'Favorable & Auspicious for all activities';
+  let statusHi = 'इस राशि के लिए घात नहीं है';
+  let statusEn = 'No Ghata for this sign';
   let remedyHi = isViewingToday
     ? 'आज किसी विशेष उपाय की आवश्यकता नहीं। शुद्ध मन से कार्य आरंभ करें।'
     : 'इस दिन किसी विशेष उपाय की आवश्यकता नहीं। शुद्ध मन से कार्य आरंभ करें।';
@@ -5061,8 +5054,8 @@ export function getGhataItemI18n(
     : 'No special remedy needed on this date; proceed with confidence and positive intent.';
 
   if (info.isChandrashtama && info.isGhataVara) {
-    statusHi = 'अत्यंत सावधान! (चंद्राष्टम एवं घातवार योग)';
-    statusEn = 'High Caution (Chandrashtama + Ghata Vaara)';
+    statusHi = 'संभलकर रहें (चंद्राष्टम और घात वार)';
+    statusEn = 'Take care (Chandrashtama and Ghata Vaara)';
     remedyHi = isViewingToday
       ? 'आज नए अनुबंध, लंबी यात्रा या बड़े निवेश से बचें। महामृत्युंजय मंत्र व हनुमान चालीसा का पाठ करें।'
       : 'इस दिन नए अनुबंध, लंबी यात्रा या बड़े निवेश से बचें। महामृत्युंजय मंत्र व हनुमान चालीसा का पाठ करें।';
@@ -5070,13 +5063,13 @@ export function getGhataItemI18n(
       ? 'Avoid major new contracts, long travel or big investments today; chant Mahamrityunjaya mantra.'
       : 'Avoid major new contracts, long travel or big investments on this date; chant Mahamrityunjaya mantra.';
   } else if (info.isChandrashtama) {
-    statusHi = 'चंद्राष्टम चल रहा है (मानसिक तनाव एवं बाधा)';
-    statusEn = 'Chandrashtama Active (Moon in 8th House — Caution)';
-    remedyHi = 'चंद्राष्टम शांति हेतु शिवलिंग पर कच्चा दूध व जल अर्पित करें तथा "ॐ सोमाय नमः" का जप करें।';
-    remedyEn = 'Offer water and raw milk to Shiva Linga and chant "Om Somaya Namah" to pacify lunar stress.';
+    statusHi = 'चंद्राष्टम (चंद्रमा आठवें स्थान में)';
+    statusEn = 'Chandrashtama (the Moon in the 8th place)';
+    remedyHi = 'परंपरा में शिवलिंग पर जल व दूध चढ़ाकर "ॐ सोमाय नमः" जपते हैं।';
+    remedyEn = 'By custom water and milk are offered to the Shiva Linga with the mantra "Om Somaya Namah".';
   } else if (info.isGhataVara) {
-    statusHi = 'घात वार है (कार्य में विलंब व विवाद संभव)';
-    statusEn = 'Ghata Vaara (Weekday Caution — Avoid Risk)';
+    statusHi = 'घात वार (यात्रा और बड़े नए काम टालते हैं)';
+    statusEn = 'Ghata Vaara (journeys and big new work are put off)';
     remedyHi = 'घात वार दोष शांति हेतु इष्टदेव को धूप-दीप अर्पित कर प्रसाद ग्रहण के बाद कार्य आरंभ करें।';
     remedyEn = 'Offer incense and lamp to your Ishta Devata and partake sacred Prasad before starting work.';
   } else if (info.isGhataTithi || info.isGhataNakshatra) {
@@ -5550,18 +5543,18 @@ export function generateVedicSankalpa(
 // ==========================================
 
 export const LAGNA_RASHI_DEFS = [
-  { idx: 0, nameOr: 'ମେଷ', nameHi: 'मेष', nameEn: 'Aries', lordOr: 'ମଙ୍ଗଳ', lordHi: 'मंगल', lordEn: 'Mars', elementOr: 'ଅଗ୍ନି', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: 'ଚର ଲଗ୍ନ - ଯାତ୍ରା, ବାହନ କ୍ରୟ ଓ ଉଦ୍ୟୋଗ ପାଇଁ ଉତ୍ତମ।' },
-  { idx: 1, nameOr: 'ବୃଷ', nameHi: 'वृषभ', nameEn: 'Taurus', lordOr: 'ଶୁକ୍ର', lordHi: 'शुक्र', lordEn: 'Venus', elementOr: 'ପୃଥିବୀ', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: 'ସ୍ଥିର ଲଗ୍ନ - ବିବାହ, ଗୃହପ୍ରବେଶ, ମନ୍ଦିର ପ୍ରତିଷ୍ଠା ଓ ସ୍ଥାୟୀ ସମ୍ପତ୍ତି କ୍ରୟ ପାଇଁ ଶ୍ରେଷ୍ଠ।' },
-  { idx: 2, nameOr: 'ମିଥୁନ', nameHi: 'मिथुन', nameEn: 'Gemini', lordOr: 'ବୁଧ', lordHi: 'बुध', lordEn: 'Mercury', elementOr: 'ବାୟୁ', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: 'ଦ୍ୱିସ୍ୱଭାବ ଲଗ୍ନ - ବିଦ୍ୟାରମ୍ଭ, ବ୍ରତୋପନୟନ, ଧାର୍ମିକ ପୂଜା ଓ ଶିକ୍ଷା ପାଇଁ ଶୁଭ।' },
-  { idx: 3, nameOr: 'କର୍କଟ', nameHi: 'कर्क', nameEn: 'Cancer', lordOr: 'ଚନ୍ଦ୍ର', lordHi: 'चंद्र', lordEn: 'Moon', elementOr: 'ଜଳ', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: 'ଚର ଲଗ୍ନ - ଜଳଯାତ୍ରା, ସ୍ଥାନାନ୍ତର ଓ ସୃଜନଶୀଳ କାର୍ଯ୍ୟ ପାଇଁ ଅନୁକୂଳ।' },
-  { idx: 4, nameOr: 'ସିଂହ', nameHi: 'सिंह', nameEn: 'Leo', lordOr: 'ସୂର୍ଯ୍ୟ', lordHi: 'सूर्य', lordEn: 'Sun', elementOr: 'ଅଗ୍ନି', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: 'ସ୍ଥିର ଲଗ୍ନ - ରାଜକୀୟ କାର୍ଯ୍ୟ, ଚାକିରି ଯୋଗଦାନ, ପ୍ରତିଷ୍ଠା ଓ ଗୃହପ୍ରବେଶ ପାଇଁ ଶ୍ରେଷ୍ଠ।' },
-  { idx: 5, nameOr: 'କନ୍ୟା', nameHi: 'कन्या', nameEn: 'Virgo', lordOr: 'ବୁଧ', lordHi: 'बुध', lordEn: 'Mercury', elementOr: 'ପୃଥିବୀ', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: 'ଦ୍ୱିସ୍ୱଭାବ ଲଗ୍ନ - ବ୍ୟାଙ୍କିଙ୍ଗ୍, ହିସାବ, ବ୍ୟବସାୟ ଚୁକ୍ତି ଓ ବ୍ରତଘର ପାଇଁ ଶୁଭ।' },
-  { idx: 6, nameOr: 'ତୁଳା', nameHi: 'तुला', nameEn: 'Libra', lordOr: 'ଶୁକ୍ର', lordHi: 'शुक्र', lordEn: 'Venus', elementOr: 'ବାୟୁ', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: 'ଚର ଲଗ୍ନ - ବାଣିଜ୍ୟ, ବିବାହ କଥାବାର୍ତ୍ତା, କଳା ଓ ସଙ୍ଗୀତ ପାଇଁ ଅନୁକୂଳ।' },
-  { idx: 7, nameOr: 'ବିଛା', nameHi: 'वृश्चिक', nameEn: 'Scorpio', lordOr: 'ମଙ୍ଗଳ', lordHi: 'मंगल', lordEn: 'Mars', elementOr: 'ଜଳ', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: 'ସ୍ଥିର ଲଗ୍ନ - ଗୁପ୍ତ ସାଧନା, ଯନ୍ତ୍ର ସ୍ଥାପନା ଓ ଗୃହ ପ୍ରତିଷ୍ଠା ପାଇଁ ଶ୍ରେଷ୍ଠ।' },
-  { idx: 8, nameOr: 'ଧନୁ', nameHi: 'धनु', nameEn: 'Sagittarius', lordOr: 'ବୃହସ୍ପତି', lordHi: 'बृहस्पति', lordEn: 'Jupiter', elementOr: 'ଅଗ୍ନି', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: 'ଦ୍ୱିସ୍ୱଭାବ ଲଗ୍ନ - ଗୁରୁ ଦୀକ୍ଷା, ଯଜ୍ଞ, ଦେବପୂଜା ଓ ତୀର୍ଥଯାତ୍ରା ପାଇଁ ଅତୀବ ପ୍ରଶସ୍ତ।' },
-  { idx: 9, nameOr: 'ମକର', nameHi: 'मकर', nameEn: 'Capricorn', lordOr: 'ଶନି', lordHi: 'शनि', lordEn: 'Saturn', elementOr: 'ପୃଥିବୀ', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: 'ଚର ଲଗ୍ନ - କୃଷି କର୍ମ, ନିର୍ମାଣ କାର୍ଯ୍ୟ ଓ ବାହନ ପରିଚାଳନା ପାଇଁ ଶୁଭ।' },
-  { idx: 10, nameOr: 'କୁମ୍ଭ', nameHi: 'कुंभ', nameEn: 'Aquarius', lordOr: 'ଶନି', lordHi: 'शनि', lordEn: 'Saturn', elementOr: 'ବାୟୁ', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: 'ସ୍ଥିର ଲଗ୍ନ - ଗୃହ ନିର୍ମାଣ, ଚିରସ୍ଥାୟୀ ସଙ୍ଗଠନ ଓ ସମାଜ କଲ୍ୟାଣ କାର୍ଯ୍ୟ ପାଇଁ ଶ୍ରେଷ୍ଠ।' },
-  { idx: 11, nameOr: 'ମୀନ', nameHi: 'मीन', nameEn: 'Pisces', lordOr: 'ବୃହସ୍ପତି', lordHi: 'बृहस्पति', lordEn: 'Jupiter', elementOr: 'ଜଳ', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: 'ଦ୍ୱିସ୍ୱଭାବ ଲଗ୍ନ - ମୋକ୍ଷ ସାଧନା, ଦାନ-ଧର୍ମ, ବିବାହ ଓ ବ୍ରତୋପନୟନ ପାଇଁ ଉତ୍ତମ।' }
+  { idx: 0, nameOr: 'ମେଷ', nameHi: 'मेष', nameEn: 'Aries', lordOr: 'ମଙ୍ଗଳ', lordHi: 'मंगल', lordEn: 'Mars', elementOr: 'ଅଗ୍ନି', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: lagnaWords(0).or },
+  { idx: 1, nameOr: 'ବୃଷ', nameHi: 'वृषभ', nameEn: 'Taurus', lordOr: 'ଶୁକ୍ର', lordHi: 'शुक्र', lordEn: 'Venus', elementOr: 'ପୃଥିବୀ', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: lagnaWords(1).or },
+  { idx: 2, nameOr: 'ମିଥୁନ', nameHi: 'मिथुन', nameEn: 'Gemini', lordOr: 'ବୁଧ', lordHi: 'बुध', lordEn: 'Mercury', elementOr: 'ବାୟୁ', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: lagnaWords(2).or },
+  { idx: 3, nameOr: 'କର୍କଟ', nameHi: 'कर्क', nameEn: 'Cancer', lordOr: 'ଚନ୍ଦ୍ର', lordHi: 'चंद्र', lordEn: 'Moon', elementOr: 'ଜଳ', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: lagnaWords(3).or },
+  { idx: 4, nameOr: 'ସିଂହ', nameHi: 'सिंह', nameEn: 'Leo', lordOr: 'ସୂର୍ଯ୍ୟ', lordHi: 'सूर्य', lordEn: 'Sun', elementOr: 'ଅଗ୍ନି', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: lagnaWords(4).or },
+  { idx: 5, nameOr: 'କନ୍ୟା', nameHi: 'कन्या', nameEn: 'Virgo', lordOr: 'ବୁଧ', lordHi: 'बुध', lordEn: 'Mercury', elementOr: 'ପୃଥିବୀ', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: lagnaWords(5).or },
+  { idx: 6, nameOr: 'ତୁଳା', nameHi: 'तुला', nameEn: 'Libra', lordOr: 'ଶୁକ୍ର', lordHi: 'शुक्र', lordEn: 'Venus', elementOr: 'ବାୟୁ', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: lagnaWords(6).or },
+  { idx: 7, nameOr: 'ବିଛା', nameHi: 'वृश्चिक', nameEn: 'Scorpio', lordOr: 'ମଙ୍ଗଳ', lordHi: 'मंगल', lordEn: 'Mars', elementOr: 'ଜଳ', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: lagnaWords(7).or },
+  { idx: 8, nameOr: 'ଧନୁ', nameHi: 'धनु', nameEn: 'Sagittarius', lordOr: 'ବୃହସ୍ପତି', lordHi: 'बृहस्पति', lordEn: 'Jupiter', elementOr: 'ଅଗ୍ନି', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: lagnaWords(8).or },
+  { idx: 9, nameOr: 'ମକର', nameHi: 'मकर', nameEn: 'Capricorn', lordOr: 'ଶନି', lordHi: 'शनि', lordEn: 'Saturn', elementOr: 'ପୃଥିବୀ', nature: 'chara' as const, natureOr: 'ଚର', suitabilityOr: lagnaWords(9).or },
+  { idx: 10, nameOr: 'କୁମ୍ଭ', nameHi: 'कुंभ', nameEn: 'Aquarius', lordOr: 'ଶନି', lordHi: 'शनि', lordEn: 'Saturn', elementOr: 'ବାୟୁ', nature: 'sthira' as const, natureOr: 'ସ୍ଥିର', suitabilityOr: lagnaWords(10).or },
+  { idx: 11, nameOr: 'ମୀନ', nameHi: 'मीन', nameEn: 'Pisces', lordOr: 'ବୃହସ୍ପତି', lordHi: 'बृहस्पति', lordEn: 'Jupiter', elementOr: 'ଜଳ', nature: 'dwiswabhava' as const, natureOr: 'ଦ୍ୱିସ୍ୱଭାବ', suitabilityOr: lagnaWords(11).or }
 ];
 
 /**
