@@ -124,6 +124,8 @@ export const FlatHand: React.FC<FlatHandProps> = ({ language, ink, reading, hand
     return { k, o, parts: lineParts(o) };
   });
   const etch = ink === 'etch';
+  // Labels stand 0.23 of a hand unit apart: two rows of letters never grow taller than that
+  const letter = `min(0.8125rem, ${((0.225 * K * s) / 2.2).toFixed(1)}px)`;
   const margin = labels && reading ? marginLabels(reading, language) : [];
   const picked = (k: RekhaKey) => focus.type === 'line' && focus.k === k;
   return (
@@ -182,11 +184,11 @@ export const FlatHand: React.FC<FlatHandProps> = ({ language, ink, reading, hand
             type="button"
             data-testid={`palm-tag-${m.key}`}
             onClick={() => onTap?.(m.focus)}
-            className={`absolute flex min-h-[2.75rem] flex-col justify-center text-[0.8125rem] leading-[1.15] cursor-pointer ${m.side === 'l' ? 'items-end text-right' : 'items-start text-left'}`}
-            style={{ top: y, transform: 'translateY(-50%)', width: Math.max(40, room), ...(m.side === 'l' ? { right: size.w - x + 4 } : { left: x + 4 }) }}
+            className={`absolute flex min-h-[2.75rem] flex-col justify-center leading-[1.15] cursor-pointer ${m.side === 'l' ? 'items-end text-right' : 'items-start text-left'}`}
+            style={{ fontSize: letter, top: y, transform: 'translateY(-50%)', width: Math.max(40, room), ...(m.side === 'l' ? { right: size.w - x + 4 } : { left: x + 4 }) }}
           >
             <b className="font-bold text-dj-text">{m.name}</b>
-            <span className="text-xs font-semibold text-dj-accent">{m.says}</span>
+            <span className="text-[0.92em] font-semibold text-dj-accent">{m.says}</span>
           </button>
         );
       })}

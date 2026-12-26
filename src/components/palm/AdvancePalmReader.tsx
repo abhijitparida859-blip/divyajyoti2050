@@ -19,6 +19,7 @@ import { analyzePalmImage, type AutoPalm } from './palmAutoScan';
 import { Palm3D } from './PalmHero3D';
 import { PalmScanScreen, type ScanAnalyzeResult } from './PalmScanScreen';
 import { ViralPalmCardModal } from './ViralPalmCardModal';
+import { isUnnamed } from '../settings/ProfileFace';
 import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { PalmPatrikaPdfModal, type PalmPdfItem } from './PalmPatrikaPdfModal';
 import type { ParvatKey, RekhaKey } from './palmShastra1';
@@ -288,7 +289,8 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
     return formatNumber(`${dd}-${m}-${y}`);
   };
 
-  const name = (commerce.vault?.[0]?.nativeName || '').trim() || T({ or: 'ମୋ ହାତ', hi: 'मेरी हथेली', en: 'My palm' });
+  // The user's own name from the profile, never the name of a saved Kundali: that may be somebody else
+  const name = (isUnnamed(commerce.account) ? '' : commerce.account.displayName.trim()) || T({ or: 'ମୋ ହାତ', hi: 'मेरी हथेली', en: 'My palm' });
 
   // Only lines and mounts the photo measured or the user picked are drawn on the 3D hand.
   const hero3D = (r: PalmReading | null, tall?: boolean) => {
@@ -695,7 +697,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           onClose={() => setPdfOpen(false)}
           nativeName={name}
           handLabel={T(HAND_LABEL[reading.hand])}
-          dateLabel={reading.date}
+          dateLabel={fmtDate(reading.date)}
           summary={readingSummary(lang, reading)}
           palmPhotoUrl={reading.photo}
           {...pdfData}
@@ -711,8 +713,8 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           shapeLabel={itemOrigin(reading, 'shape:hasta') === 'none' ? '' : reading.shape.hasta === 'akasha' ? T({ or: 'ସାମୁଦ୍ରିକ ପରମ୍ପରା', hi: 'सामुद्रिक परंपरा', en: 'Samudrika tradition' }) : T(HASTA_SHAPE[reading.shape.hasta].name)}
           summary={readingSummary(lang, reading)}
           lines={cardLines}
-          sourcesLine={T({ or: 'ଅର୍ଥର ଗ୍ରନ୍ଥ: ବୃହତ୍ ସଂହିତା · କାଇରୋ (୧୯୧୬)', hi: 'अर्थ के ग्रंथ: बृहत् संहिता · कीरो (1916)', en: 'Meanings from: Brihat Samhita · Cheiro (1916)' })}
-          dateLabel={reading.date}
+          sourcesLine={T({ or: 'ଅର୍ଥର ଗ୍ରନ୍ଥ: ବୃହତ୍ ସଂହିତା · କାଇରୋ (୧୯୧୬)', hi: 'अर्थ के ग्रंथ: बृहत् संहिता · कीरो (१९१६)', en: 'Meanings from: Brihat Samhita · Cheiro (1916)' })}
+          dateLabel={fmtDate(reading.date)}
           palmPhotoUrl={reading.photo}
         />
       )}

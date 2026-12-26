@@ -1,11 +1,11 @@
 // "Family Tithi dates" (परिवार की तिथि याद): birthdays, wedding days and yearly Shraddha of the
 // family, kept by their Hindu Tithi. The date of each year comes only from the app's own
-// engine (calculateVedicTithiAnniversary: Tithi of the Nija lunar month, Udaya rule for a birthday
+// engine (vedicTithiAnniversaries: Tithi of the Nija lunar month, Udaya rule for a birthday
 // or wedding, Aparahna rule for Shraddha) at the user's saved place and tradition.
 //
 // Kept on the phone only (localStorage). The first time, the names already entered in the
 // Calendar's family list are copied in, so nobody types them twice.
-import { calculateVedicTithiAnniversary, type TithiOccasionMode } from '../panjika/tithiAnniversaryEngine';
+import { vedicTithiAnniversaries, type TithiOccasionMode } from '../panjika/tithiAnniversaryEngine';
 import {
   type DailyPlace,
   type Lang,
@@ -126,8 +126,10 @@ export function newTithiYaadId(): string {
   return `ty-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-type Cache = Record<string, TithiYaadDate | null>;
-const cacheId = (e: TithiYaadEntry, year: number, place: DailyPlace) => `${modeOf(e.kind)}|${e.sourceDateStr}|${year}|${placeKey(place)}`;
+type Cache = Record<string, TithiYaadDate[]>;
+/** Goes up when the rule for the day changes, so that dates saved by an older version are worked out anew. */
+const RULE = 2;
+const cacheId = (e: TithiYaadEntry, year: number, place: DailyPlace) => `${modeOf(e.kind)}|${e.sourceDateStr}|${year}|${placeKey(place)}|${RULE}`;
 
 /** Results already worked out (the engine reads a whole year, so each is kept). */
 function readCache(): Cache {
@@ -135,12 +137,11 @@ function readCache(): Cache {
   return c && typeof c === 'object' ? c : {};
 }
 
-/** The day to keep in `year`, or null when the engine finds none. Saved after the first time. */
-export function tithiYaadIn(e: TithiYaadEntry, year: number, place: DailyPlace, cache: Cache = readCache()): TithiYaadDate | null {
-  if (year < 1900 || year > 2150) return null;
+/** The days to keep in `year`: one as a rule; for a Tithi of December or January also two or none. */
+export function tithiYaadDays(e: TithiYaadEntry, year: number, place: DailyPlace, cache: Cache = readCache()): TithiYaadDate[] {
+  if (year < 1900 || year > 2150) return [];
   const id = cacheId(e, year, place);
-  if (id in cache) return cache[id];
-  const r = calculateVedicTithiAnniversary({
+  return (cache[id] ??= vedicTithiAnniversaries({
     mode: modeOf(e.kind),
     sourceDateStr: e.sourceDateStr,
     targetYear: year,
@@ -148,20 +149,23 @@ export function tithiYaadIn(e: TithiYaadEntry, year: number, place: DailyPlace, 
     lon: place.lon,
     editionId: place.editionId,
     stateEn: place.stateEn,
-  });
-  const v: TithiYaadDate | null = r ? { date: r.matchedDateStr, tithi: r.tithiLabel, month: r.lunarMonthLabel } : null;
-  cache[id] = v;
-  return v;
+  }).map((r) => ({ date: r.matchedDateStr, tithi: r.tithiLabel, month: r.lunarMonthLabel })));
 }
 
-/** True when the date of this year (or the next) is already saved, so showing it costs nothing. */
+/** The years to look in for the next day: when this year's day is over, next year can have none. */
+const yearsAhead = (today: string) => [0, 1, 2].map((n) => +today.slice(0, 4) + n);
+/** The day of the first year comes after the event itself. */
+const nextIn = (days: TithiYaadDate[], e: TithiYaadEntry, today: string) => days.find((v) => v.date >= today && v.date > e.sourceDateStr);
+
+/** True when the next date is already saved, so showing it costs nothing. */
 export function isTithiYaadKnown(e: TithiYaadEntry, today: string, place: DailyPlace): boolean {
   const c = readCache();
-  const y = +today.slice(0, 4);
-  const a = cacheId(e, y, place);
-  if (!(a in c)) return false;
-  const v = c[a];
-  return (!!v && v.date >= today && v.date > e.sourceDateStr) || cacheId(e, y + 1, place) in c;
+  for (const year of yearsAhead(today)) {
+    const days = c[cacheId(e, year, place)];
+    if (!days) return false;
+    if (nextIn(days, e, today)) return true;
+  }
+  return true;
 }
 
 export interface NextTithiYaad extends TithiYaadDate {
@@ -177,8 +181,7 @@ export function tithiYaadForYear(list: TithiYaadEntry[], year: number, place: Da
   const before = Object.keys(cache).length;
   const out: { entry: TithiYaadEntry; day: TithiYaadDate }[] = [];
   for (const e of list) {
-    const v = tithiYaadIn(e, year, place, cache);
-    if (v && v.date > e.sourceDateStr) out.push({ entry: e, day: v });
+    for (const day of tithiYaadDays(e, year, place, cache)) if (day.date > e.sourceDateStr) out.push({ entry: e, day });
   }
   if (Object.keys(cache).length !== before) writeJson(TITHI_YAAD_CACHE_KEY, cache);
   return out;
@@ -188,15 +191,10 @@ export function tithiYaadForYear(list: TithiYaadEntry[], year: number, place: Da
 export function nextTithiYaad(e: TithiYaadEntry, today: string, place: DailyPlace): NextTithiYaad | null {
   const cache = readCache();
   const before = Object.keys(cache).length;
-  const y = +today.slice(0, 4);
-  let hit: TithiYaadDate | null = null;
-  // The day of the first year comes after the event itself.
-  for (const year of [y, y + 1]) {
-    const v = tithiYaadIn(e, year, place, cache);
-    if (v && v.date >= today && v.date > e.sourceDateStr) {
-      hit = v;
-      break;
-    }
+  let hit: TithiYaadDate | undefined;
+  for (const year of yearsAhead(today)) {
+    hit = nextIn(tithiYaadDays(e, year, place, cache), e, today);
+    if (hit) break;
   }
   if (Object.keys(cache).length !== before) writeJson(TITHI_YAAD_CACHE_KEY, trimCache(cache, today));
   return hit ? { ...hit, daysLeft: daysBetween(today, hit.date) } : null;

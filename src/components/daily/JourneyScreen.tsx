@@ -7,6 +7,7 @@ import { useI18n } from '../../localization/i18n';
 import { DetailScreen } from '../ui/DetailScreen';
 import { buildJourney, loadVratKept, toggleVratKept, upcomingVrats, type UpcomingVratDay, type VratKept } from '../../core/daily/sadhanaJourney';
 import { DAILY_DATA_CHANGED_EVENT, addDays, dailyPlace, dateKey, fromKey, localDigits, longDate } from '../../core/daily/dailyCommon';
+import { useToday } from './useToday';
 import { FULL_MONTHS_I18N } from '../../core/perf/useFrameThrottle';
 
 const DAYS = 371; // 53 full weeks
@@ -79,7 +80,7 @@ export const JourneyScreen: React.FC<{ onClose: () => void }> = ({ onClose }) =>
   const { language } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const n = (v: number) => localDigits(language, v.toLocaleString('en-IN'));
-  const today = useMemo(() => dateKey(new Date()), []);
+  const today = useToday();
   const [kept, setKept] = useState<VratKept>(() => loadVratKept());
   const [rev, setRev] = useState(0);
   const journey = useMemo(() => buildJourney(today, DAYS), [today, kept, rev]);

@@ -26,6 +26,11 @@ describe('search in the app', () => {
     expect(searchTools('ବିବାହ ମିଳନ').map((h) => h.id)).toContain('milan');
   });
 
+  it('finds Hindi and Odia names however the nasal and the dot below are typed', () => {
+    for (const [q, id] of [['सफर', 'journey'], ['सफ़र', 'journey'], ['पंचाङ्ग', 'book'], ['गण्डमूल', 'dosha'], ['ହସ୍ତରେଖା', 'palm']] as const) expect(ids(q), q).toContain(id);
+    expect(normalizeQuery('ପଢ଼ା')).toBe(normalizeQuery('ପଢା'));
+  });
+
   it('understands everyday spellings', () => {
     expect(ids('kundli')).toContain('kundali');
     expect(ids('Rahu Kaal')).toContain('muhurat');

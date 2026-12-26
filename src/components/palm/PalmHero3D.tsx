@@ -230,7 +230,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
   onRequestUnlock3D,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const holderRef = useRef<HTMLDivElement>(null);
   const [visualMode, setVisualMode] = useState<VisualMode>('skin');
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [showLabels, setShowLabels] = useState(false);
@@ -275,9 +275,13 @@ export const Palm3D: React.FC<Palm3DProps> = ({
   const tx = (or: string, hi: string, en: string) => (lang === 'or' ? or : lang === 'hi' ? hi : en);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
+    const holder = holderRef.current;
     const container = containerRef.current;
-    if (!canvas || !container) return;
+    if (!holder || !container) return;
+    // A canvas of its own for every run: releaseGl takes the canvas and its context away with it
+    const canvas = document.createElement('canvas');
+    canvas.className = 'block h-full w-full touch-none';
+    holder.appendChild(canvas);
 
     const width = container.clientWidth || 520;
     const height = container.clientHeight || 420;
@@ -1075,10 +1079,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
         </div>
       )}
 
-      <canvas
-        ref={canvasRef}
-        className="w-full h-full cursor-grab active:cursor-grabbing block touch-none"
-      />
+      <div ref={holderRef} className="h-full w-full cursor-grab touch-none active:cursor-grabbing" />
 
       {/* Clean Floating Localized Callout Pill */}
       {activeCallout && (
