@@ -44,7 +44,7 @@ export const ALL_INDIA_MANTRA_VERSES: Record<string, MantraVerseBundle> = {
         label: { or: 'ଶ୍ରୀ ନବାର୍ଣ୍ଣ ମୂଳ ମନ୍ତ୍ର', hi: 'श्री नवार्ण मूल मंत्र', en: 'Navarna Mula Mantra' },
         sanskrit: 'ॐ ऐं ह्रीं क्लीं चामुण्डायै विच्चे॥',
         translit: 'Om Aim Hreem Kleem Chamundayai Vichche',
-        meaningOr: 'ମହାସରସ୍ୱତୀ (ଐଁ), ମହାଲକ୍ଷ୍ମୀ (ହ୍ରୀଁ) ଓ ମହାକାଳୀ (କ୍ଳୀଁ) ତ୍ରିଶକ୍ତି ସ୍ୱରୂପା ମା’ ଚାମୁଣ୍ଡା ଦୁର୍ଗାଙ୍କୁ ନମସ୍କାର।',
+        meaningOr: 'ମହାସରସ୍ୱତୀ (ଐଂ), ମହାଲକ୍ଷ୍ମୀ (ହ୍ରୀଂ) ଓ ମହାକାଳୀ (କ୍ଲୀଂ) ତ୍ରିଶକ୍ତି ସ୍ୱରୂପା ମା’ ଚାମୁଣ୍ଡା ଦୁର୍ଗାଙ୍କୁ ନମସ୍କାର।',
         meaningHi: 'महासरस्वती (ऐं), महालक्ष्मी (ह्रीं) और महाकाली (क्लीं) त्रिशक्ति स्वरूपा माँ चामुंडा दुर्गा को नमन।',
         meaningEn: 'Salutations to Mother Durga Chamunda, uniting Wisdom (Aim), Grace (Hreem), and Transformative Power (Kleem).',
       },

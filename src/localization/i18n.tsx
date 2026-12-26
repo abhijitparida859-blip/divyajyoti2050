@@ -3,7 +3,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import en from './en.json';
 import hi from './hi.json';
 import or from './or.json';
-import { devanagariToOdia } from './odiaTranslit';
+import { sanskritToOdia } from './odiaTranslit';
 
 export type Language = 'en' | 'hi' | 'or';
 
@@ -21,7 +21,7 @@ const translations: Record<Language, Record<string, string>> = {
  */
 export function ensureOdiaScript(lang: Language, text: string): string {
   if (lang !== 'or' || !text) return text;
-  return devanagariToOdia(text);
+  return sanskritToOdia(text);
 }
 
 export function localize(
@@ -251,7 +251,7 @@ const OdiaScriptGuard: React.FC<{ language: Language }> = ({ language }) => {
       // Skip nodes inside inputs/scripts/styles/language-selector.
       if (isSkippable(node.parentElement)) return;
       const orig = node.nodeValue;
-      const converted = devanagariToOdia(orig);
+      const converted = sanskritToOdia(orig);
       if (converted !== orig) {
         if (!mutatedNodes.has(node)) {
           mutatedNodes.set(node, orig);
@@ -301,7 +301,7 @@ const OdiaScriptGuard: React.FC<{ language: Language }> = ({ language }) => {
     return () => {
       observer.disconnect();
       mutatedNodes.forEach((orig, n) => {
-        if (n.nodeValue === devanagariToOdia(orig)) {
+        if (n.nodeValue === sanskritToOdia(orig)) {
           n.nodeValue = orig;
         }
       });

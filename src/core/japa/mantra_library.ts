@@ -36,7 +36,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
   {
     id: 'beej-aim',
     category: 'beej',
-    name: { or: 'ଐଁ (ସରସ୍ୱତୀ ବାଗ୍‌ବୀଜ)', hi: 'ऐं (सरस्वती वाग्बीज)', en: 'Aim (Saraswati Vag-Beej)' },
+    name: { or: 'ଐଂ (ସରସ୍ୱତୀ ବାଗ୍‌ବୀଜ)', hi: 'ऐं (सरस्वती वाग्बीज)', en: 'Aim (Saraswati Vag-Beej)' },
     devata: { or: 'ବାଗ୍‌ଦେବୀ ମା’ ସରସ୍ୱତୀ', hi: 'वाग्देवी माँ सरस्वती', en: 'Goddess Saraswati' },
     shastraSource: { or: 'ତନ୍ତ୍ର ପରମ୍ପରା (ବାଗ୍‌ବୀଜ)', hi: 'तंत्र परंपरा (वाग्बीज)', en: 'Tantric tradition (Vag-Beej)' },
     rudrakshaMukhi: { or: '୪ ବା ୬ ମୁଖୀ ରୁଦ୍ରାକ୍ଷ', hi: '4 या 6 मुखी रुद्राक्ष', en: '4 or 6 Mukhi Rudraksha' },
@@ -55,7 +55,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
   {
     id: 'beej-hreem',
     category: 'beej',
-    name: { or: 'ହ୍ରୀଁ (ଭୁବନେଶ୍ୱରୀ ମାୟା ବୀଜ)', hi: 'ह्रीं (भुवनेश्वरी माया बीज)', en: 'Hreem (Bhuvaneshwari Maya Beej)' },
+    name: { or: 'ହ୍ରୀଂ (ଭୁବନେଶ୍ୱରୀ ମାୟା ବୀଜ)', hi: 'ह्रीं (भुवनेश्वरी माया बीज)', en: 'Hreem (Bhuvaneshwari Maya Beej)' },
     devata: { or: 'ମା’ ଭୁବନେଶ୍ୱରୀ (ମହାଶକ୍ତି)', hi: 'माँ भुवनेश्वरी (महाशक्ति)', en: 'Goddess Bhuvaneshwari' },
     rishi: { or: 'ଶକ୍ତି ଋଷି', hi: 'शक्ति ऋषि', en: 'Shakti Rishi' },
     chhanda: { or: 'ଗାୟତ୍ରୀ ଛନ୍ଦ', hi: 'गायत्री छन्द', en: 'Gayatri Chhanda' },
@@ -76,7 +76,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
   {
     id: 'beej-shreem',
     category: 'beej',
-    name: { or: 'ଶ୍ରୀଁ (ମହାଲକ୍ଷ୍ମୀ ବୀଜ)', hi: 'श्रीं (महालक्ष्मी बीज)', en: 'Shreem (Mahalakshmi Beej)' },
+    name: { or: 'ଶ୍ରୀଂ (ମହାଲକ୍ଷ୍ମୀ ବୀଜ)', hi: 'श्रीं (महालक्ष्मी बीज)', en: 'Shreem (Mahalakshmi Beej)' },
     devata: { or: 'ମା’ ମହାଲକ୍ଷ୍ମୀ', hi: 'माँ महालक्ष्मी', en: 'Goddess Mahalakshmi' },
     rishi: { or: 'ଭୃଗୁ ଋଷି', hi: 'भृगु ऋषि', en: 'Maharshi Bhrigu' },
     chhanda: { or: 'ନିଚୃତ୍ ଗାୟତ୍ରୀ ଛନ୍ଦ', hi: 'निचृत् गायत्री छन्द', en: 'Nichrit Gayatri Chhanda' },
@@ -97,7 +97,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
   {
     id: 'beej-kreem',
     category: 'beej',
-    name: { or: 'କ୍ରୀଁ (ଦକ୍ଷିଣା କାଳୀ ବୀଜ)', hi: 'क्रीं (दक्षिणा काली बीज)', en: 'Kreem (Dakshina Kali Beej)' },
+    name: { or: 'କ୍ରୀଂ (ଦକ୍ଷିଣା କାଳୀ ବୀଜ)', hi: 'क्रीं (दक्षिणा काली बीज)', en: 'Kreem (Dakshina Kali Beej)' },
     devata: { or: 'ମା’ ଦକ୍ଷିଣା କାଳୀ', hi: 'माँ दक्षिणा काली', en: 'Goddess Dakshina Kali' },
     rishi: { or: 'ଭୈରବ ଋଷି', hi: 'भैरव ऋषि', en: 'Bhairava Rishi' },
     chhanda: { or: 'ଉଷ୍ଣିକ୍ ଛନ୍ଦ', hi: 'उष्णिक् छन्द', en: 'Ushnik Chhanda' },
@@ -118,7 +118,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
   {
     id: 'beej-hum',
     category: 'beej',
-    name: { or: 'ହୁଁ (କବଚ ଓ ରକ୍ଷା ବୀଜ)', hi: 'हुं (कवच एवं रक्षा बीज)', en: 'Hum (Kavacha Raksha Beej)' },
+    name: { or: 'ହୁଂ (କବଚ ଓ ରକ୍ଷା ବୀଜ)', hi: 'हुं (कवच एवं रक्षा बीज)', en: 'Hum (Kavacha Raksha Beej)' },
     devata: { or: 'ଭୈରବ ଓ ଚଣ୍ଡୀ ରକ୍ଷା ଶକ୍ତି', hi: 'भैरव एवं चंडी रक्षा शक्ति', en: 'Bhairava & Chandi Raksha Shakti' },
     shastraSource: { or: 'ତନ୍ତ୍ର ପରମ୍ପରା (କବଚ ବୀଜ)', hi: 'तंत्र परंपरा (कवच बीज)', en: 'Tantric tradition (Kavacha Beej)' },
     rudrakshaMukhi: { or: '୮ ବା ୯ ମୁଖୀ ରୁଦ୍ରାକ୍ଷ', hi: '8 या 9 मुखी रुद्राक्ष', en: '8 or 9 Mukhi Rudraksha' },
@@ -308,7 +308,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
   {
     id: 'deity-saraswati',
     category: 'deity',
-    name: { or: 'ଓଁ ଐଁ ସରସ୍ୱତ୍ୟୈ ନମଃ', hi: 'ॐ ऐं सरस्वत्यै नमः', en: 'Om Aim Saraswatyai Namah' },
+    name: { or: 'ଓଁ ଐଂ ସରସ୍ୱତ୍ୟୈ ନମଃ', hi: 'ॐ ऐं सरस्वत्यै नमः', en: 'Om Aim Saraswatyai Namah' },
     devata: { or: 'ମା’ ସରସ୍ୱତୀ', hi: 'माँ सरस्वती', en: 'Goddess Saraswati' },
     shastraSource: { or: 'ପାରମ୍ପରିକ ତାନ୍ତ୍ରିକ ନାମ ମନ୍ତ୍ର', hi: 'पारंपरिक तांत्रिक नाम मंत्र', en: 'Traditional Tantric name mantra' },
     rudrakshaMukhi: { or: '୪ ବା ୬ ମୁଖୀ ରୁଦ୍ରାକ୍ଷ', hi: '4 या 6 मुखी रुद्राक्ष', en: '4 or 6 Mukhi Rudraksha' },
@@ -327,7 +327,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
   {
     id: 'deity-lakshmi',
     category: 'deity',
-    name: { or: 'ଓଁ ଶ୍ରୀଁ ମହାଲକ୍ଷ୍ମ୍ୟୈ ନମଃ', hi: 'ॐ श्रीं महालक्ष्म्यै नमः', en: 'Om Shreem Mahalakshmyai Namah' },
+    name: { or: 'ଓଁ ଶ୍ରୀଂ ମହାଲକ୍ଷ୍ମ୍ୟୈ ନମଃ', hi: 'ॐ श्रीं महालक्ष्म्यै नमः', en: 'Om Shreem Mahalakshmyai Namah' },
     devata: { or: 'ମା’ ମହାଲକ୍ଷ୍ମୀ', hi: 'माँ महालक्ष्मी', en: 'Goddess Mahalakshmi' },
     shastraSource: { or: 'ପାରମ୍ପରିକ ତାନ୍ତ୍ରିକ ନାମ ମନ୍ତ୍ର', hi: 'पारंपरिक तांत्रिक नाम मंत्र', en: 'Traditional Tantric name mantra' },
     rudrakshaMukhi: { or: '୭ ମୁଖୀ ରୁଦ୍ରାକ୍ଷ', hi: '7 मुखी रुद्राक्ष', en: '7 Mukhi Rudraksha' },
@@ -656,7 +656,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
   {
     id: 'deity-durga-navarna',
     category: 'deity',
-    name: { or: 'ଓଁ ଐଁ ହ୍ରୀଁ କ୍ଳୀଁ ଚାମୁଣ୍ଡାୟୈ ବିଚ୍ଚେ (ନବାର୍ଣ୍ଣ)', hi: 'ॐ ऐं ह्रीं क्लीं चामुण्डायै विच्चे (नवार्ण)', en: 'Durga Navarna Maha Mantra' },
+    name: { or: 'ଓଁ ଐଂ ହ୍ରୀଂ କ୍ଲୀଂ ଚାମୁଣ୍ଡାୟୈ ବିଚ୍ଚେ (ନବାର୍ଣ୍ଣ)', hi: 'ॐ ऐं ह्रीं क्लीं चामुण्डायै विच्चे (नवार्ण)', en: 'Durga Navarna Maha Mantra' },
     devata: { or: 'ମହାକାଳୀ, ମହାଲକ୍ଷ୍ମୀ ଓ ମହାସରସ୍ୱତୀ', hi: 'महाकाली, महालक्ष्मी एवं महासरस्वती', en: 'Mahakali, Mahalakshmi & Mahasaraswati' },
     rishi: { or: 'ବ୍ରହ୍ମା, ବିଷ୍ଣୁ ଓ ରୁଦ୍ର', hi: 'ब्रह्मा, विष्णु एवं रुद्र', en: 'Brahma, Vishnu & Rudra' },
     chhanda: { or: 'ଗାୟତ୍ରୀ, ଉଷ୍ଣିକ୍ ଓ ଅନୁଷ୍ଟୁପ୍ ଛନ୍ଦ', hi: 'गायत्री, उष्णिक् एवं अनुष्टुप् छन्द', en: 'Gayatri, Ushnik & Anushtup' },

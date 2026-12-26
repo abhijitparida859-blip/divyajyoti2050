@@ -2,6 +2,7 @@ import './core/perf/oldPhones';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import './fonts.css';
 import './index.css';
 import { installDesktopRowScrolling } from './core/ui/desktopScroll';
 import { finishWelcomeSplash } from './core/ui/welcomeSplash';
