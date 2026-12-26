@@ -1,7 +1,12 @@
 const fs = require('fs');
 const path = require('path');
 
-const base = path.join(__dirname, 'android');
+// `--out <folder>` writes the same files somewhere else, without the web app: the tests read them there
+// (src/tests/fixtures/androidProject.ts), because the copy in android/ is only as new as the last build.
+const outAt = process.argv.indexOf('--out');
+const outDir = outAt > 0 ? process.argv[outAt + 1] : '';
+if (outAt > 0 && !outDir) throw new Error('--out needs a folder');
+const base = outDir ? path.resolve(outDir) : path.join(__dirname, 'android');
 // Crash reports (Firebase Crashlytics) are on only when the owner's Firebase file is in
 // native/android/google-services.json and is made for this package (native/android/firebaseConfig.cjs).
 const { readFirebaseConfig } = require('./native/android/firebaseConfig.cjs');
@@ -1994,7 +1999,7 @@ function copyRecursive(src, dest) {
     }
   }
 }
-copyRecursive(distDir, assetsPublicDir);
+if (!outDir) copyRecursive(distDir, assetsPublicDir);
 
 console.log(firebase.on ? 'Crash reports: ON (Firebase file found).' : 'Crash reports: off (add native/android/google-services.json to switch them on).');
 console.log('Android project setup complete (API 36 + Play Billing v9 + PrintManager + WebViewAssetLoader) and bundled with latest production dist!');

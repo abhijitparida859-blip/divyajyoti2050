@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { APP_PACKAGE_ID, APP_PLAY_STORE_URL } from '../core/appLinks';
 import { generateQrMatrix } from '../core/qr/offlineQrGenerator';
+import { androidFile } from './fixtures/androidProject';
 
 const ROOT = resolve(__dirname, '../..');
 const walk = (dir: string, out: string[] = []): string[] => {
@@ -24,15 +25,15 @@ describe('app package', () => {
     const files = [
       ...walk(join(ROOT, 'src')).filter((f) => !f.includes('/tests/') && !f.endsWith('appLinks.ts')),
       ...walk(join(ROOT, 'native')),
-      ...walk(join(ROOT, 'android/app/src/main/java')),
-      join(ROOT, 'android/app/build.gradle'),
-      join(ROOT, 'android/app/src/main/AndroidManifest.xml'),
+      ...walk(androidFile('app/src/main/java')),
+      androidFile('app/build.gradle'),
+      androidFile('app/src/main/AndroidManifest.xml'),
       join(ROOT, 'public/privacy-policy.html'),
     ];
     const hits = files.filter((f) => readFileSync(f, 'utf8').includes('kaliapanjika'));
     expect(hits).toEqual([]);
     expect(existsSync(join(ROOT, 'android/app/src/main/java/in/kaliapanjika'))).toBe(false);
-    const gradle = readFileSync(join(ROOT, 'android/app/build.gradle'), 'utf8');
+    const gradle = readFileSync(androidFile('app/build.gradle'), 'utf8');
     expect(gradle).toContain('applicationId "in.divyajyoti.panchang"');
   });
 

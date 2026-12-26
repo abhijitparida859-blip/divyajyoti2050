@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { VedicTask } from '../types/todo';
 import {
@@ -13,6 +13,7 @@ import {
 import { isTaskCompletedOnDate } from '../core/todo/todoPlanner';
 import { I18nProvider } from '../localization/i18n';
 import { SmartVedicTodo } from '../components/todo/SmartVedicTodo';
+import { JAVA_DIR, androidFile } from './fixtures/androidProject';
 
 // Planner alarms that ring with the app closed (owner, 14 Dec 2026: "Alarm shuru karo").
 
@@ -197,8 +198,8 @@ describe('Planner permission card', () => {
 });
 
 describe('Android app files', () => {
-  const root = 'android/app/src/main';
-  const java = (f: string) => readFileSync(`${root}/java/in/divyajyoti/panchang/${f}`, 'utf8');
+  const root = androidFile('app/src/main');
+  const java = (f: string) => readFileSync(androidFile(`${JAVA_DIR}/${f}`), 'utf8');
 
   it('the manifest has the alarm permissions, receivers and the lock-screen alarm screen', () => {
     const m = readFileSync(`${root}/AndroidManifest.xml`, 'utf8');
@@ -213,8 +214,8 @@ describe('Android app files', () => {
   });
 
   it('the native sources are the ones kept in native/android and MainActivity has the bridge', () => {
-    for (const f of ['AlarmStore', 'AlarmScheduler', 'AlarmReceiver', 'AlarmNotifier', 'AlarmTone', 'AlarmActivity', 'AlarmBootReceiver']) {
-      expect(java(`${f}.java`)).toBe(readFileSync(`native/android/java/${f}.java`, 'utf8'));
+    for (const f of readdirSync('native/android/java')) {
+      expect(java(f)).toBe(readFileSync(`native/android/java/${f}`, 'utf8'));
     }
     const main = java('MainActivity.java');
     expect(main).toContain('addJavascriptInterface(new AndroidAlarmBridge(), "AndroidAlarmBridge")');
@@ -226,7 +227,7 @@ describe('Android app files', () => {
     expect(java('AlarmScheduler.java')).toContain('setAlarmClock');
     expect(java('AlarmNotifier.java')).toContain('FLAG_INSISTENT');
     expect(existsSync(`${root}/res/drawable/ic_stat_alarm.xml`)).toBe(true);
-    expect(existsSync('android/settings.gradle')).toBe(true);
+    expect(existsSync(androidFile('settings.gradle'))).toBe(true);
     expect(existsSync('android/gradlew.bat')).toBe(true);
   });
 });

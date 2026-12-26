@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { executeCheckout, detectBillingChannel } from '../core/commerce/billingBridge';
 import { getPlanBySku } from '../core/commerce/plans';
 import { entitlementService } from '../core/commerce/entitlementService';
+import { JAVA_DIR, androidFile } from './fixtures/androidProject';
 
 const ROOT = path.resolve(__dirname, '../..');
 
@@ -68,14 +69,11 @@ describe('Step 7: Google Play Store Production Readiness & API 36 Compliance', (
     expect(setup).toContain('if (Build.VERSION.SDK_INT >= 36) listenForBack();');
     expect(setup).toContain('if (Build.VERSION.SDK_INT >= 35) keepClearOfSystemBars(root);');
 
-    const manifest = fs.readFileSync(path.join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+    const manifest = fs.readFileSync(androidFile('app/src/main/AndroidManifest.xml'), 'utf8');
     expect(manifest).toContain('com.android.vending.BILLING');
     expect(manifest).toContain('android:usesCleartextTraffic="false"');
 
-    const mainJava = fs.readFileSync(
-      path.join(ROOT, 'android/app/src/main/java/in/divyajyoti/panchang/MainActivity.java'),
-      'utf8'
-    );
+    const mainJava = fs.readFileSync(androidFile(`${JAVA_DIR}/MainActivity.java`), 'utf8');
     expect(mainJava).toContain('WebViewAssetLoader');
     expect(mainJava).toContain('AndroidPlayBilling');
     expect(mainJava).toContain('AndroidPrintBridge');
