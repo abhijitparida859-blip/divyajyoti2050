@@ -68,7 +68,7 @@ export const GitaVersePage: React.FC<Props> = ({ language, formatNumber, dateStr
             : L('ଗୀତା ଶ୍ଳୋକ', 'गीता श्लोक', 'Gita verse')}
           <TwinkleStars seed={3} />
         </div>
-        <p data-testid="gita-verse-text" className="mt-4 whitespace-pre-line font-serif text-[1.375rem] font-semibold leading-relaxed sm:text-2xl">
+        <p data-testid="gita-verse-text" className="mt-4 whitespace-pre-line [overflow-wrap:anywhere] font-serif text-[1.375rem] font-semibold leading-relaxed sm:text-2xl">
           {verse.sanskrit}
         </p>
         <p className="mt-3 text-sm font-semibold text-dj-accent">{verse.reference}</p>

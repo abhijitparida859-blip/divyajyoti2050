@@ -208,7 +208,7 @@ export const CalendarStotras: React.FC<{ isOdisha: boolean; onOpenMala: () => vo
           {s.verses.map((v) => (
             <li key={v.num} className="rounded-2xl bg-dj-surface-2 px-3 py-3 text-center">
               <span className="text-xs font-semibold text-dj-muted">{formatNumber(v.num)}</span>
-              <p className="whitespace-pre-line text-lg font-medium leading-relaxed">{L(v.textOr, v.textHi, v.textEn)}</p>
+              <p className="whitespace-pre-line text-lg font-medium leading-relaxed [overflow-wrap:anywhere]">{L(v.textOr, v.textHi, v.textEn)}</p>
             </li>
           ))}
         </ol>

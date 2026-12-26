@@ -79,6 +79,7 @@ No print of the katha has been read.
 - Dasharatha's hymn 2: compounds that were split are joined.
 - Hanuman mantra: roman Ham, not Hum. Gayatri Shirah was labelled Turiya Pada.
 - Gita: 16.3 Devanagari सम्पदं; Odia 2.71 କାମାନ୍, 3.8 ପ୍ରସିଦ୍ଧ୍ୟେଦ୍, 12.12 sandhi; roman 2.47, 9.29.
+- The reasons on "Today's mantra" (`mantra_recommender.ts`) promised results ("especially potent"): they say now what the tradition is.
 - Graha beej mantras: Brihat Parashara Hora gives the japa counts (84), not these mantras. The seer and
   metre that were shown had no source and are gone.
 

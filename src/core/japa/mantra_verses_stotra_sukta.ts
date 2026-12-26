@@ -929,9 +929,9 @@ export const STOTRA_SUKTA_BEEJ_VERSES: Record<string, MantraVerseBundle> = {
         label: { or: 'କବଚ ଓ ରକ୍ଷା ବୀଜ', hi: 'कवच एवं रक्षा बीज', en: 'Kavacha Raksha Beej' },
         sanskrit: 'हुं',
         translit: 'Hum',
-        meaningOr: 'ନକାରାତ୍ମକ ଶକ୍ତି, ଭୟ ଓ ଆଭ୍ୟନ୍ତରୀଣ ଶତ୍ରୁ ନାଶକାରୀ ଅଭେଦ୍ୟ କବଚ ବୀଜ।',
-        meaningHi: 'नकारात्मक ऊर्जा, भय एवं आन्तरिक शत्रु का नाश करने वाला अभेद्य कवच बीज।',
-        meaningEn: 'The Kavacha protective seed syllable burning away fear and inner negativity.',
+        meaningOr: 'କବଚ ବୀଜ: ଭୟ ଓ ଭିତରର ଦୋଷରୁ ରକ୍ଷା ପାଇଁ ପ୍ରାର୍ଥନା।',
+        meaningHi: 'कवच बीज: भय और भीतर के दोषों से रक्षा की प्रार्थना।',
+        meaningEn: 'The kavacha seed syllable: a prayer for protection from fear and inner faults.',
       },
       {
         verseNumber: 2,
