@@ -50,6 +50,20 @@ function ruleNoteFor(kind: Kind, stateEn: string): Tri | null {
       en: 'These wedding days follow the common (north Indian) rule. Printed Kerala almanacs keep other rules and give far fewer days, so ask a local astrologer.',
     };
   }
+  if (local === 'odia' && kind === 'vivaha') {
+    return {
+      or: 'ବିବାହ ଦିନ ଓଡ଼ିଆ ପାଞ୍ଜି ନିୟମରେ। ଛପା ଓଡ଼ିଆ ତାଲିକାଗୁଡ଼ିକ ନିଜେ ଅଲଗା ଅଲଗା: ୨୦୨୭ରେ କେଉଁଥିରେ ୩୮ ଦିନ, କେଉଁଥିରେ ୭୬। ତେଣୁ ଦିନ ସ୍ଥିର କରିବା ପୂର୍ବରୁ ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।',
+      hi: 'विवाह के दिन ओड़िआ पंचांग के नियम से हैं। छपी ओड़िआ सूचियाँ आपस में ही अलग हैं: २०२७ में किसी में ३८ दिन, किसी में ७६। इसलिए दिन तय करने से पहले अपने पंडित से पूछें।',
+      en: 'Wedding days follow the Odia almanac rule. Printed Odia lists differ among themselves: 38 days in one for 2027, 76 in another. So ask your priest before you fix a day.',
+    };
+  }
+  if (local === 'odia' && kind === 'gruhapravesha') {
+    return {
+      or: 'ଏହି ଦିନ ସାଧାରଣ (ଉତ୍ତର ଭାରତୀୟ) ନିୟମରେ। ଛପା ଓଡ଼ିଆ ପାଞ୍ଜିର ଗୃହପ୍ରତିଷ୍ଠା ଦିନ ଏଥିରୁ ଅଧିକାଂଶ ଅଲଗା, ତେଣୁ ନିଜ ପାଞ୍ଜି ବା ପଣ୍ଡିତଙ୍କ ସହ ମିଳାନ୍ତୁ।',
+      hi: 'ये दिन सामान्य (उत्तर भारतीय) नियम से हैं। छपे ओड़िआ पंचांग के गृह प्रतिष्ठा के दिन इनसे ज़्यादातर अलग हैं, इसलिए अपने पंचांग या पंडित से मिला लें।',
+      en: 'These days follow the common (north Indian) rule. The Gruha Pratistha days of the printed Odia almanac are mostly different, so check with your own almanac or priest.',
+    };
+  }
   if (kind === 'vivaha' || kind === 'gruhapravesha') {
     return {
       or: 'ରାଜ୍ୟର ଛପା ପାଞ୍ଜିରେ କିଛି ଦିନ ଅଲଗା ହୋଇପାରେ, କାରଣ ନିୟମ ସବୁଠି ଏକା ନୁହେଁ।',

@@ -4,7 +4,7 @@ import { civilDate } from '../core/astronomy/istTime';
 import { ceremonyWindow, findPersonalMuhurtas } from '../core/muhurta/muhurta_finder_engine';
 import { calculateMonthMuhurtas } from '../core/panjika/odia_calendar_engine';
 import type { SamskaraKind } from '../core/panjika/samskaraMuhurta';
-import { BHOOMI_2027, TAMIL_WEDDINGS, WEDDINGS_2027 } from './fixtures/publishedStateLists';
+import { BHOOMI_2027, ODIA_WEDDINGS, ODIA_WEDDINGS_2027, TAMIL_WEDDINGS, WEDDINGS_2027 } from './fixtures/publishedStateLists';
 
 const PLACE = {
   'Tamil Nadu': [13.0827, 80.2707], Telangana: [17.385, 78.4867], 'West Bengal': [22.5726, 88.3639], Gujarat: [23.0225, 72.5714],
@@ -34,6 +34,22 @@ describe('Wedding days of the states', () => {
     }
   });
 
+  it('Odisha follows the Odia almanacs', () => {
+    for (const [year, atLeast] of [[2024, 1], [2025, 0.92], [2026, 0.95]] as const) {
+      const list = ODIA_WEDDINGS[year];
+      const ours = daysOf('vivaha', year, 'Odisha');
+      expect(common(ours, list) / list.split(' ').length, `${year}`).toBeGreaterThanOrEqual(atLeast);
+      expect(ours.filter((d) => d > '10-01' && d < '11-16'), 'none with the Sun in Tula').toEqual([]);
+    }
+    // 2027: every day on which three lists agree, and four of five of ours are in one of them
+    const lists = Object.values(ODIA_WEDDINGS_2027).map((l) => l.split(' '));
+    const ours = daysOf('vivaha', 2027, 'Odisha');
+    const agreed = lists[0].filter((d) => lists.every((l) => l.includes(d)));
+    expect(agreed.length).toBe(29);
+    expect(agreed.filter((d) => !ours.includes(d))).toEqual([]);
+    expect(ours.filter((d) => lists.some((l) => l.includes(d))).length / ours.length).toBeGreaterThan(0.8);
+  });
+
   it('after Dev Uthani weddings begin although the Sun is still in Tula', () => {
     const delhi2027 = daysOf('vivaha', 2027, 'Delhi');
     for (const d of ['11-10', '11-11', '11-15']) expect(delhi2027).toContain(d);
@@ -56,6 +72,14 @@ describe('Wedding days of the states', () => {
     const delhi = daysOf('gruhapravesha', 2027, 'Delhi').filter((d) => d > '02-13' && d < '03-15');
     expect(delhi.length).toBeGreaterThan(0);
     expect(kerala).toEqual([]);
+  });
+
+  it('Odisha and Tamil Nadu have none with the Sun in Dhanu (Margazhi)', () => {
+    const inDhanu = (d: string) => d > '12-16' || d < '01-14';
+    for (const state of ['Odisha', 'Tamil Nadu'] as const) {
+      expect([...daysOf('gruhapravesha', 2026, state), ...daysOf('gruhapravesha', 2027, state)].filter(inDhanu), state).toEqual([]);
+    }
+    expect(daysOf('gruhapravesha', 2026, 'Delhi').filter(inDhanu)).toContain('12-30');
   });
 });
 

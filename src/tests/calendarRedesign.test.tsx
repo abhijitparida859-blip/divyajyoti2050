@@ -75,7 +75,7 @@ describe('Calendar page: month first, one home per feature', () => {
   });
 
   it('a ceremony time after midnight names the next date', () => {
-    const dec = calculateMonthMuhurtas(2026, 11, 19.8135, 85.8312, 'kohinoor', undefined, 'Odisha');
+    const dec = calculateMonthMuhurtas(2026, 11, 28.6139, 77.209, 'drik_panchang', undefined, 'Delhi');
     const g = dec.find((m) => m.id === 'gruha_2026-12-18' || (m.type === 'gruhapravesha' && m.dateStr === '2026-12-18'))!;
     expect(g.timeWindowEn).toContain('(on date 19)');
     expect(g.timeWindowHi).toContain('(१९ तारीख)');

@@ -15,7 +15,9 @@
 //  almanac rules: the published lists of 2027 differ among themselves (Upanayana 9 and 22 days, 6 of our
 //  11 are in the longer one; business: 11 of our 16 are in a list of 60). Bhoomi Puja follows the rules
 //  that the 2027 lists of KundliGPT and GaneshaSpeaks share (every day of the shorter is in the longer).
-//  Tamil Nadu and Puducherry have their own wedding rule (TAMIL_VIVAHA), read from printed Tamil lists.
+//  Tamil Nadu and Puducherry have their own wedding rule (TAMIL_VIVAHA), read from printed Tamil lists, and
+//  Odisha has one (ODIA_VIVAHA), read from the Odia ones. Neither holds a housewarming with the Sun in Dhanu
+//  (Margazhi; the Odia lists of 2026 and 2027 have no Gruha Pratistha then).
 //  Guru in Simha (Simhastha): Muhurta Chintamani, Shubhashubha 51, leaves out the whole stay for
 //  weddings and Upanayana in Kalinga, except with the Sun in Mesha (Dharmasindhu). Applied to Odisha,
 //  where the local calendars keep it: a printed one has "Vivah, Brata: none" in December 2026, and the
@@ -108,6 +110,8 @@ interface Rule {
   beforeAparahna?: boolean;
   /** Star and weekday that do not go together: weekday (0 = Sunday) to nakshatras. */
   notOn?: Record<number, ReadonlySet<number>>;
+  /** Yogas that spoil the whole time, in place of BAD_YOGAS. */
+  badYogas?: ReadonlySet<number>;
   /** The day is named by its morning: the good time has to begin within this many hours of sunrise. */
   morningHours?: number;
 }
@@ -257,6 +261,20 @@ const TAMIL_VIVAHA: Rule = {
   morningHours: 1,
 };
 
+/**
+ * Weddings by the Odia almanacs: Ashwini, Chitra, Shravana and Dhanishta count too, the last three Tithis of
+ * the dark half, Purnima and Shukla Pratipada do not, and there is none with the Sun in Tula. Compared with the
+ * Odia lists of 2024 to 2027 (src/tests/samskaraStates.test.ts): of the 29 days of 2027 on which three printed
+ * lists agree it has all, the common rule had 21. The lists themselves differ (38, 63 and 76 days in 2027).
+ */
+const ODIA_VIVAHA: Rule = {
+  ...RULES.vivaha,
+  nakshatras: set(0, 3, 4, 9, 11, 12, 13, 14, 16, 18, 20, 21, 22, 25, 26),
+  tithi: (t) => ![1, 15, 28, 29, 30].includes(t),
+  badYogas: set(16, 26),
+  season: (d, a, b) => notAdhika(d) && !d.isChaturmas && a === b && [0, 1, 2, 7, 9, 10].includes(a),
+};
+
 /** Whose local rules a day follows; without one, the common rules hold. */
 export type LocalAlmanac = 'odia' | 'tamil' | 'malayalam';
 export const localAlmanacOf = (stateEn: string | null | undefined): LocalAlmanac | undefined =>
@@ -275,7 +293,7 @@ export interface SamskaraDay {
   amantaMonth: number;
   /** Pitru Paksha: the dark half of Bhadrapada (Amavasya to Amavasya month). */
   isPitruPaksha?: boolean;
-  /** `localAlmanacOf` the state: Odisha keeps the Simhastha rule, Tamil Nadu has its own wedding days. */
+  /** `localAlmanacOf` the state: Odisha keeps the Simhastha rule; Odisha and Tamil Nadu have their own wedding days. */
   almanac?: LocalAlmanac;
   /** Rising signs of the day, epoch ms. Without them the ceremonies that need a Lagna have no window. */
   lagnas?: ReadonlyArray<{ sign: number; from: number; to: number }>;
@@ -379,7 +397,7 @@ export function samskaraWindows(day: SamskaraDay): Record<SamskaraKind, Samskara
     if (rule === RULES.vivaha && day.amantaMonth === KARTIKA && s.tithi <= 11) return false;
     const dosha = rule.dosha ?? 'whole';
     if (dosha !== 'none' && s.bhadra) return false;
-    if (dosha === 'whole' && BAD_YOGAS.has(s.yoga)) return false;
+    if (dosha === 'whole' && (rule.badYogas ?? BAD_YOGAS).has(s.yoga)) return false;
     if (dosha === 'part') {
       if (s.yogaPart < (BAD_YOGA_PART[s.yoga] ?? 0)) return false;
       const v = s.nakshatraPart - VARJYAM_START[s.nakshatra];
@@ -406,11 +424,12 @@ export function samskaraWindows(day: SamskaraDay): Record<SamskaraKind, Samskara
   const find = (rule: Rule): SamskaraWindow | null => {
     if (!rule.weekdays.has(day.weekday) || (rule.guruShukra && !visible)) return null;
     if (!rule.season(day, signBefore, signAfter)) return null;
-    if (simhastha && (rule === RULES.vivaha || rule === RULES.bratopanayana)) return null;
+    if (simhastha && (rule === ODIA_VIVAHA || rule === RULES.bratopanayana)) return null;
     // The month changes during the day: the new one has not been checked.
     if (rule === RULES.gruhapravesha && stateAt(0).tithi === 30) return null;
-    // Kerala: no housewarming in Kumbham (Karkidakam and Kanni are outside the season anyway)
-    if (rule === RULES.gruhapravesha && day.almanac === 'malayalam' && signBefore === 10) return null;
+    // No housewarming in Kumbham in Kerala, nor with the Sun in Dhanu in Tamil Nadu and Odisha (their other
+    // closed months, Karka and Kanya, are outside the season anyway)
+    if (rule === RULES.gruhapravesha && day.almanac && signBefore === (day.almanac === 'malayalam' ? 10 : 8)) return null;
     const end = rule.beforeAparahna ? Math.round(daySteps * 0.6) : rule.dayOnly ? daySteps : steps;
     let best: [number, number] | null = null;
     let start = -1;
@@ -430,6 +449,6 @@ export function samskaraWindows(day: SamskaraDay): Record<SamskaraKind, Samskara
     const mid = stateAt((best[0] + best[1]) / 2 / steps);
     return { from, to, nakshatra: mid.nakshatra, tithi: mid.tithi };
   };
-  const ruleOf = (k: SamskaraKind) => (k === 'vivaha' && day.almanac === 'tamil' ? TAMIL_VIVAHA : RULES[k]);
+  const ruleOf = (k: SamskaraKind) => (k !== 'vivaha' ? RULES[k] : day.almanac === 'tamil' ? TAMIL_VIVAHA : day.almanac === 'odia' ? ODIA_VIVAHA : RULES.vivaha);
   return Object.fromEntries((Object.keys(RULES) as SamskaraKind[]).map((k) => [k, find(ruleOf(k))])) as Record<SamskaraKind, SamskaraWindow | null>;
 }
