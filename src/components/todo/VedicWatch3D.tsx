@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Palette, Share2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
+import { entitlementService } from '../../core/commerce/entitlementService';
+import { useCommerce } from '../../core/commerce/useCommerce';
 import type { DayPanchangaSummary, DayWindows, LiveAstroChronometry } from '../../core/todo/todoPlanner';
-import { VEDIC_WATCH_LOGOS, getDefaultWatchLogoForState, getWatchLogoById, renderLuxuryVedicWatch } from '../../core/todo/vedicWatchLogos';
+import { FREE_WATCH_LOGO_IDS, VEDIC_WATCH_LOGOS, getDefaultWatchLogoForState, getWatchLogoById, renderLuxuryVedicWatch } from '../../core/todo/vedicWatchLogos';
 import { VedicWatchLogoModal } from './VedicWatchLogoModal';
 import { StarfieldCanvas } from '../common/StarfieldCanvas';
 import { DayRing, type DayRingProps } from './DayRing';
@@ -71,9 +73,12 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
   const { formatNumber, language } = useI18n();
   const L = (orText: string, hiText: string, enText: string) => (language === 'or' ? orText : language === 'hi' ? hiText : enText);
 
+  useCommerce();
   // The state's own dial until the user picks one
   const [pickedLogo, setPickedLogo] = useState<string | null>(() => readKey(WATCH_LOGO_STORAGE_KEY));
-  const activeLogo = getWatchLogoById(pickedLogo || getDefaultWatchLogoForState(activeStateEn));
+  // A dial opened with an ad goes back to the free one after its 24 hours; the pick is kept for the next time
+  const mayWear = !!pickedLogo && entitlementService.canUseWatchLogo(pickedLogo, FREE_WATCH_LOGO_IDS);
+  const activeLogo = getWatchLogoById(mayWear ? pickedLogo : getDefaultWatchLogoForState(activeStateEn));
   const [facesOpen, setFacesOpen] = useState(false);
   const closeFaces = useCallback(() => setFacesOpen(false), []);
 

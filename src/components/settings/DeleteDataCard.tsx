@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
+import { getPlanBySku } from '../../core/commerce/plans';
 import { saveAll } from '../../core/storage/bigStore';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { sendNativeAlarms } from '../../core/todo/nativeAlarms';
@@ -20,6 +21,9 @@ export function deleteEverything(language: Language): void {
   });
   syncDailyReminders(language);
 }
+
+/** Something bought that Google Play cannot give back: a book, or a pack without an end date. */
+const losesPurchase = () => entitlementService.getState().orders.some((o) => getPlanBySku(o.sku)?.durationDays === null);
 
 /** Two steps: what goes, then a clear yes. The Drive backup is not touched. */
 export const DeleteDataCard: React.FC<{ language: Language; onBackup: () => void }> = ({ language, onBackup }) => {
@@ -51,6 +55,15 @@ export const DeleteDataCard: React.FC<{ language: Language; onBackup: () => void
           'Saved Kundalis, tasks and alarms, family dates, japa and meditation records, palm readings, your own audio and all settings are erased from this phone. This cannot be undone. Your Google Drive backup is not erased.'
         )}
       </p>
+      {losesPurchase() && (
+        <p data-testid="delete-loses-purchase" className="rounded-xl bg-dj-bad/10 p-3 text-sm font-semibold leading-relaxed">
+          {L(
+            'ଆପଣ କିଣିଥିବା କୁଣ୍ଡଳୀ ପୁସ୍ତକ ଓ ପ୍ୟାକ୍ ମଧ୍ୟ ହଟିଯିବ ଏବଂ ଫେରିବ ନାହିଁ। ପ୍ରଥମେ PDF ସେଭ୍ କରନ୍ତୁ। ଚାଲୁଥିବା ପାସ୍ Google Play ରୁ ଫେରିଆସେ।',
+            'आपकी ख़रीदी कुण्डली किताबें और पैक भी हट जाएँगे और वापस नहीं आएँगे। पहले PDF सेव कर लें। चालू पास Google Play से वापस आ जाते हैं।',
+            'The Kundali books and packs you bought go too and do not come back. Save the PDFs first. Running passes come back from Google Play.'
+          )}
+        </p>
+      )}
       <button type="button" onClick={onBackup} className="min-h-[2.75rem] w-full cursor-pointer rounded-xl border border-dj-line bg-dj-bg px-3 text-sm font-semibold">
         {L('ପ୍ରଥମେ ବ୍ୟାକଅପ୍ ନିଅନ୍ତୁ', 'पहले बैकअप लें', 'Back up first')}
       </button>

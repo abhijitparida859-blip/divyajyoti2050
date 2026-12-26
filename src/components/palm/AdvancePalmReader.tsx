@@ -19,6 +19,7 @@ import { analyzePalmImage, type AutoPalm } from './palmAutoScan';
 import { Palm3D } from './PalmHero3D';
 import { PalmScanScreen, type ScanAnalyzeResult } from './PalmScanScreen';
 import { ViralPalmCardModal } from './ViralPalmCardModal';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { PalmPatrikaPdfModal, type PalmPdfItem } from './PalmPatrikaPdfModal';
 import type { ParvatKey, RekhaKey } from './palmShastra1';
 import {
@@ -610,6 +611,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           on3D={() => setReal3D(true)}
         />
       )}
+      {shown && <div className="px-3"><SmartBannerAd page="palm" place="page" /></div>}
     </PalmLookPage>
   ) : (
     <div className="mx-auto w-full max-w-xl space-y-3 px-3 pb-4 pt-3">
@@ -642,6 +644,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           onSources={() => setTool('sources')}
         />
       )}
+      {shown && <SmartBannerAd page="palm" place="page" />}
     </div>
   );
 

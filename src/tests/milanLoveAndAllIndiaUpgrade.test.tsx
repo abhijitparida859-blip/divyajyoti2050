@@ -16,8 +16,7 @@ import {
   MilanPdfTheme,
   MilanPdfEdition,
 } from '../components/milan/MilanPrintSheet';
-import { COMMERCIAL_PLANS, MILAN_PRINT_PACKS, getPlanBySku } from '../core/commerce/plans';
-import { entitlementService } from '../core/commerce/entitlementService';
+import { adDocKey, entitlementService } from '../core/commerce/entitlementService';
 import {
   buildDefaultWeddingInviteSpec,
   getRegionalWeddingMusicRecommendation,
@@ -241,45 +240,21 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
     }
   });
 
-  it('enforces ₹0-cost monetization tiers: Free 1P Rewarded Ad, ₹29 2P Love Certificate, ₹79 4P Grantha & ₹99 Pandit 5-Pack', () => {
-    expect(COMMERCIAL_PLANS.length).toBe(10);
-    expect(MILAN_PRINT_PACKS.length).toBeGreaterThanOrEqual(1);
-    const lovePlan = getPlanBySku('milan_love_cert_29');
-    expect(lovePlan).toBeDefined();
-    expect(lovePlan?.priceInr).toBe(29);
-
-    const granthaPlan = getPlanBySku('pdf_milan_3p');
-    expect(granthaPlan?.title.en).toContain('4-Page');
-
+  it('the 1-page sheet opens with one ad, the longer ones with a pass, and a pandit pass prints the own name', () => {
     const pairKey = 'aarav|1997-04-18|ananya|1999-11-06';
+    const editions = ['summary_1p', 'love_2p', 'grantha_4p'] as const;
+    for (const e of editions) expect(entitlementService.getMilanPdfAccess(e, pairKey).allowed).toBe(false);
 
-    // Initially locked on free tier
-    expect(entitlementService.getMilanPdfAccess('summary_1p', pairKey).allowed).toBe(false);
-    expect(entitlementService.getMilanPdfAccess('love_2p', pairKey).allowed).toBe(false);
-    expect(entitlementService.getMilanPdfAccess('grantha_4p', pairKey).allowed).toBe(false);
-
-    // 1. Rewarded video ad pass unlocks 1P summary PDF with watermark
-    entitlementService.grantRewardedPass('milan_summary_pdf', 24);
-    const sumAccess = entitlementService.getMilanPdfAccess('summary_1p', pairKey);
-    expect(sumAccess.allowed).toBe(true);
-    expect(sumAccess.watermark).toBe(true);
+    entitlementService.grantRewardedPass(adDocKey('milan_summary_pdf', pairKey));
+    expect(entitlementService.getMilanPdfAccess('summary_1p', pairKey)).toMatchObject({ allowed: true, watermark: true });
+    expect(entitlementService.getMilanPdfAccess('summary_1p', 'ravi|1994-01-01|mira|1996-01-01').allowed).toBe(false);
     expect(entitlementService.getMilanPdfAccess('love_2p', pairKey).allowed).toBe(false);
 
-    // 2. ₹29 Love Certificate unlocks 2P Love PDF without watermark for this couple
-    entitlementService.applyVerifiedPlan('milan_love_cert_29', 'ORD-LOVE-1', 'sandbox', pairKey);
-    const loveAccess = entitlementService.getMilanPdfAccess('love_2p', pairKey);
-    expect(loveAccess.allowed).toBe(true);
-    expect(loveAccess.watermark).toBe(false);
-    expect(entitlementService.getMilanPdfAccess('grantha_4p', pairKey).allowed).toBe(false);
+    entitlementService.applyVerifiedPlan('milan_pass_1m_51', 'ORD-M51', 'sandbox');
+    for (const e of editions) expect(entitlementService.getMilanPdfAccess(e, pairKey)).toMatchObject({ allowed: true, watermark: false, via: 'pass' });
 
-    // 3. ₹99 Pandit 5-Print Pack unlocks all 4P Grantha exports and decrements cleanly
-    entitlementService.applyVerifiedPlan('kundali_pandit_print_5', 'ORD-PANDIT-1', 'sandbox');
-    const panditAccess = entitlementService.getMilanPdfAccess('grantha_4p', 'other_couple_key');
-    expect(panditAccess.allowed).toBe(true);
-    expect(panditAccess.via).toBe('pandit_pack');
-    const consumed = entitlementService.consumeKundaliPanditPrint();
-    expect(consumed.ok).toBe(true);
-    expect(consumed.remaining).toBe(4);
+    entitlementService.applyVerifiedPlan('pandit_milan_try_149', 'ORD-P149', 'sandbox');
+    expect(entitlementService.getMilanPdfAccess('grantha_4p', pairKey)).toMatchObject({ via: 'pandit_pack', brand: true });
   });
 
   it('supports 1-second HH:MM:SS precision in MilanTimePicker/MatchView and Phone Mic voice name auto-conversion into active UI script', () => {
@@ -465,25 +440,15 @@ describe('All-India Kundali Milan & Love Marriage (#milan) 1900–2150 Comprehen
     expect(buildVenueMapsUrl('Rabindra Palace', 'Jagatsinghpur')).toContain('maps.google.com');
     expect(parseWeddingDateParts('2026-02-08', 'hi').dayStr).toBe('८');
 
-    // Commercial plans integrity + Wedding VIP entitlement flow
-    expect(COMMERCIAL_PLANS.length).toBe(10);
-    const pack29 = getPlanBySku('wedding_cards_pack_29');
-    const vip99 = getPlanBySku('wedding_vip_suite_99');
-    expect(pack29?.priceInr).toBe(29);
-    expect(vip99?.priceInr).toBe(99);
-    expect(MILAN_PRINT_PACKS.some((p) => p.sku === 'wedding_vip_suite_99')).toBe(true);
-
-    const pairKey = 'rohan_das|1997-04-18|pooja_nayak|1999-11-06';
-    expect(entitlementService.getWeddingInviteAccess('card', pairKey).allowed).toBe(false);
-    expect(entitlementService.getWeddingInviteAccess('video', pairKey).allowed).toBe(false);
-
-    entitlementService.applyVerifiedPlan('wedding_cards_pack_29', 'ORD-WED-29', 'sandbox_preview', pairKey);
-    expect(entitlementService.getWeddingInviteAccess('card', pairKey).allowed).toBe(true);
-    expect(entitlementService.getWeddingInviteAccess('video', pairKey).allowed).toBe(false);
-
-    entitlementService.applyVerifiedPlan('wedding_vip_suite_99', 'ORD-WED-99', 'sandbox_preview', pairKey);
-    expect(entitlementService.getWeddingInviteAccess('video', pairKey).allowed).toBe(true);
-    expect(entitlementService.getWeddingInviteAccess('video', pairKey).via).toBe('vip_suite');
+    // Photo cards from the ₹51 pass, videos from the ₹101 pass
+    const wedding = 'rohan das|pooja nayak|2027-02-08';
+    expect(entitlementService.getWeddingInviteAccess('card', wedding).allowed).toBe(false);
+    expect(entitlementService.getWeddingInviteAccess('video', wedding).allowed).toBe(false);
+    entitlementService.applyVerifiedPlan('milan_pass_1m_51', 'ORD-WED-51', 'sandbox_preview');
+    expect(entitlementService.getWeddingInviteAccess('card', wedding).allowed).toBe(true);
+    expect(entitlementService.getWeddingInviteAccess('video', wedding).allowed).toBe(false);
+    entitlementService.applyVerifiedPlan('milan_pass_1m_101', 'ORD-WED-101', 'sandbox_preview');
+    expect(entitlementService.getWeddingInviteAccess('video', wedding).allowed).toBe(true);
 
     // MilanMatchView renders new Studio launchpad CTA cleanly in all 3 languages (once a couple is entered)
     localStorage.setItem(

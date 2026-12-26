@@ -83,7 +83,7 @@ describe('Step 6: 1900–2150 Muhurta Finder, Janmatithi/Shraddha, Puja Samagri 
     expect(html).toContain('2150');
   });
 
-  it('provides trilingual Festival Puja Samagri Kits, Rewarded Ad unlock, and +1 Trial Calendar Print Credit', () => {
+  it('provides trilingual Festival Puja Samagri Kits', () => {
     expect(FESTIVAL_PUJA_SAMAGRI_KITS.length).toBeGreaterThanOrEqual(5);
     for (const kit of FESTIVAL_PUJA_SAMAGRI_KITS) {
       expect(kit.title.or.length).toBeGreaterThan(5);
@@ -91,13 +91,6 @@ describe('Step 6: 1900–2150 Muhurta Finder, Janmatithi/Shraddha, Puja Samagri 
       expect(kit.title.en.length).toBeGreaterThan(5);
       expect(kit.items.length).toBeGreaterThanOrEqual(3);
     }
-
-    expect(entitlementService.getCalendarPrintQuota().personalRemaining).toBe(0);
-    entitlementService.grantRewardedTrialCalendarPrint();
-    expect(entitlementService.getCalendarPrintQuota().personalRemaining).toBe(1);
-    const consumed = entitlementService.consumeCalendarPrintCredit('personal');
-    expect(consumed.ok).toBe(true);
-    expect(consumed.remaining).toBe(0);
 
     const dayInfo = calculateOdiaCalendarDay(new Date(2026, 8, 14), 19.076, 72.8777, 'date_panchang', 'Maharashtra');
     const suiteHtml = renderToStaticMarkup(

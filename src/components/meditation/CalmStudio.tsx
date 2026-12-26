@@ -6,8 +6,6 @@ import type { BreathProgram, BreathPhaseKind } from '../../core/meditation/sadha
 import { MORE_BREATH, SOUND_PROGRAMS, PHASE_LABEL, totalProgramSeconds } from '../../core/meditation/sadhanaCatalog2';
 import {
   AMBIENT_LAYERS,
-  FREE_BREATH_IDS,
-  FREE_SOUND_IDS,
   GRAHA_SOUND_PRESETS,
   GUIDED_DHYANA_SCRIPTS,
   VISUALIZER_THEMES,
@@ -59,9 +57,8 @@ import { useBackToClose } from '../../core/ui/useBackToClose';
 import { useKeepsRunning, usePageUnseen } from '../../core/ui/keepRunning';
 import { loadLastKundali } from '../../core/jataka/lastKundali';
 import type { VaultKundaliProfile } from '../../core/commerce/entitlementService';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { useCommerce } from '../../core/commerce/useCommerce';
-import { entitlementService } from '../../core/commerce/entitlementService';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import {
@@ -108,8 +105,6 @@ import {
   ChevronRight,
   Minus,
   Plus,
-  Lock,
-  Crown,
   Share2,
   FileText,
   Award,
@@ -335,23 +330,6 @@ export const CalmStudio: React.FC = () => {
     return () => mq.removeEventListener?.('change', on);
   }, []);
 
-  // ── Entitlements & Rewarded Unlock Modal ──
-  const isPro = entitlementService.isProOrHigher();
-  const hasMixerUnlock = entitlementService.canUseDhyanaMixer();
-  const hasSleepUnlock = entitlementService.canUseDhyanaSleepModes();
-  const hasGrahaUnlock = entitlementService.canUseGrahaDhyana();
-
-  const [rewardModal, setRewardModal] = useState<{
-    open: boolean;
-    passKey: string;
-    title: string;
-    onUnlocked?: () => void;
-  }>({ open: false, passKey: 'dhyana_mixer_24h', title: '' });
-
-  const promptRewardUnlock = (passKey: string, title: string, onUnlocked: () => void) => {
-    setRewardModal({ open: true, passKey, title, onUnlocked });
-  };
-
   // ── Sadhana stats & 21/40-day Sankalpa goal ──
   const [stats, setStats] = useState<SadhanaStats>(loadStats);
   const sankalpaTarget = stats.sankalpaDays || 21;
@@ -546,15 +524,6 @@ export const CalmStudio: React.FC = () => {
 
   const pickProgram = (id: string) => {
     leavePlan();
-    if (id !== 'own' && !entitlementService.canUseDhyanaBreath(id, FREE_BREATH_IDS)) {
-      const pName = ALL_PROGRAMS.find(x => x.id === id)?.name[language] || id;
-      promptRewardUnlock(
-        'dhyana_sleep_24h',
-        L(`"${pName}" ୨୪ ଘଣ୍ଟା ପାଇଁ ଅନଲକ୍ କରନ୍ତୁ`, `"${pName}" २४ घंटे के लिए अनलॉक करें`, `Unlock "${pName}" Free (24h)`),
-        () => applyProgram(id)
-      );
-      return;
-    }
     applyProgram(id);
   };
 
@@ -566,18 +535,6 @@ export const CalmStudio: React.FC = () => {
   const chooseView = (v: DhyanView) => {
     setVizTheme(v);
     keepPrefs({ view: v });
-  };
-  const pickVisualizerTheme = (themeId: VisualizerThemeId, isFree: boolean) => {
-    if (!isFree && !hasSleepUnlock) {
-      const vName = VISUALIZER_THEMES.find(v => v.id === themeId)?.name[language] || themeId;
-      promptRewardUnlock(
-        'dhyana_sleep_24h',
-        L(`${vName} ୩ଡି ମଣ୍ଡଳ ୨୪ ଘଣ୍ଟା ଅନଲକ୍ କରନ୍ତୁ`, `${vName} ३डी मंडल २४ घंटे अनलॉक करें`, `Unlock ${vName} 3D Mode Free (24h)`),
-        () => chooseView(themeId)
-      );
-      return;
-    }
-    chooseView(themeId);
   };
 
   // ── Dhyana & Sleep Yoga Nidra Timer ──
@@ -691,17 +648,6 @@ export const CalmStudio: React.FC = () => {
   };
   const pickTimer = (m: number) => {
     leavePlan();
-    if (m >= 45 && !hasSleepUnlock) {
-      promptRewardUnlock(
-        'dhyana_sleep_24h',
-        L(`${formatNumber(m)} ମିନିଟ୍ ଯୋଗନିଦ୍ରା ଟାଇମର୍ ଅନଲକ୍ କରନ୍ତୁ`, `${formatNumber(m)} मिनट योगनिद्रा टाइमर अनलॉक करें`, `Unlock ${m}-Min Yoga Nidra Timer (24h)`),
-        () => {
-          setTimer(m);
-          setSleepFadeMode(true);
-        }
-      );
-      return;
-    }
     setTimer(m);
   };
   const resetTimer = () => {
@@ -735,28 +681,12 @@ export const CalmStudio: React.FC = () => {
   const toggleTone = (id: string) => {
     const sp = SOUND_PROGRAMS.find(s => s.id === id);
     if (!sp) return;
-    if (activeTone !== id && !entitlementService.canUseDhyanaSound(id, FREE_SOUND_IDS)) {
-      promptRewardUnlock(
-        'dhyana_mixer_24h',
-        L(`"${sp.name[language]}" ୨୪ ଘଣ୍ଟା ପାଇଁ ଅନଲକ୍ କରନ୍ତୁ`, `"${sp.name[language]}" २४ घंटे के लिए अनलॉक करें`, `Unlock "${sp.name[language]}" Free (24h)`),
-        () => playSoundItem(sp.id, sp.carrierHz, sp.beatHz)
-      );
-      return;
-    }
     playSoundItem(sp.id, sp.carrierHz, sp.beatHz);
   };
 
   const toggleGrahaTone = (gpId: string) => {
     const gp = GRAHA_SOUND_PRESETS.find(g => g.id === gpId);
     if (!gp) return;
-    if (activeTone !== gpId && !hasGrahaUnlock && !hasMixerUnlock) {
-      promptRewardUnlock(
-        'dhyana_graha_24h',
-        L(`${gp.name[language]} ୨୪ ଘଣ୍ଟା ଅନଲକ୍ କରନ୍ତୁ`, `${gp.name[language]} २४ घंटे अनलॉक करें`, `Unlock ${gp.name[language]} Free (24h)`),
-        () => playSoundItem(gp.id, gp.carrierHz, gp.beatHz)
-      );
-      return;
-    }
     playSoundItem(gp.id, gp.carrierHz, gp.beatHz);
   };
 
@@ -764,18 +694,6 @@ export const CalmStudio: React.FC = () => {
     if (activeAmbient === ambId) {
       audioSynth.stopAmbient();
       setActiveAmbient(null);
-      return;
-    }
-    if (!hasMixerUnlock) {
-      const amb = AMBIENT_LAYERS.find(a => a.id === ambId);
-      promptRewardUnlock(
-        'dhyana_mixer_24h',
-        L(`${amb?.name[language] || ambId} ପ୍ରକୃତି ମିକ୍ସର୍ ୨୪ ଘଣ୍ଟା ଅନଲକ୍ କରନ୍ତୁ`, `${amb?.name[language] || ambId} प्रकृति मिक्सर २४ घंटे अनलॉक करें`, `Unlock ${amb?.name[language] || ambId} Ambient Mixer (24h)`),
-        () => {
-          audioSynth.playAmbient(ambId, Math.max(0.02, ambientVol / 100));
-          setActiveAmbient(ambId);
-        }
-      );
       return;
     }
     audioSynth.playAmbient(ambId, Math.max(0.02, ambientVol / 100));
@@ -802,22 +720,6 @@ export const CalmStudio: React.FC = () => {
   const launchQuickGoal = (goalId: QuickGoalId) => {
     const script = GUIDED_DHYANA_SCRIPTS.find(g => g.id === goalId);
     if (!script) return;
-    if (goalId === 'deep_sleep' && !hasSleepUnlock) {
-      promptRewardUnlock(
-        'dhyana_sleep_24h',
-        L('ଯୋଗନିଦ୍ରା ଶୟନ ମୋଡ୍ ୨୪ ଘଣ୍ଟା ଅନଲକ୍ କରନ୍ତୁ', 'योगनिद्रा शयन मोड २४ घंटे अनलॉक करें', 'Unlock Yoga Nidra Sleep Mode Free (24h)'),
-        () => applyQuickGoal(script)
-      );
-      return;
-    }
-    if (goalId === 'graha_shanti' && !hasGrahaUnlock) {
-      promptRewardUnlock(
-        'dhyana_graha_24h',
-        L('କୁଣ୍ଡଳୀ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ ୨୪ ଘଣ୍ଟା ଅନଲକ୍ କରନ୍ତୁ', 'कुण्डली ग्रह-शांति ध्यान २४ घंटे अनलॉक करें', 'Unlock Kundali Graha-Shanti Dhyana Free (24h)'),
-        () => applyQuickGoal(script)
-      );
-      return;
-    }
     applyQuickGoal(script);
   };
 
@@ -827,12 +729,12 @@ export const CalmStudio: React.FC = () => {
     forgetSounds();
     const gp = script.id === 'graha_shanti' ? kundaliMatch.preset : null;
     const tone = gp ?? SOUND_PROGRAMS.find(s => s.id === script.soundId);
-    if (tone && (gp || entitlementService.canUseDhyanaSound(tone.id, FREE_SOUND_IDS))) {
+    if (tone) {
       audioSynth.playTone(tone.id, tone.carrierHz, tone.beatHz, Math.max(0.02, volume / 100));
       setActiveTone(tone.id);
     }
     const amb = gp ? gp.ambientId : script.ambientId;
-    if (amb && hasMixerUnlock) {
+    if (amb) {
       audioSynth.playAmbient(amb, Math.max(0.02, ambientVol / 100));
       setActiveAmbient(amb);
     }
@@ -854,7 +756,7 @@ export const CalmStudio: React.FC = () => {
     fullTimer(script.defaultMinutes);
     setSleepFadeMode(script.id === 'deep_sleep');
     // Wide screens show the plan's own 3D picture; on a phone the user's picture stays
-    if (!isPhone) setVizTheme(hasSleepUnlock || script.visualizer === 'orb' ? script.visualizer : 'orb');
+    if (!isPhone) setVizTheme(script.visualizer);
     planSounds(script);
     setTRun(true);
     setTimerStart(n => n + 1);
@@ -979,8 +881,6 @@ export const CalmStudio: React.FC = () => {
     setRunning(true);
     if (isPhone) setLive(true);
   };
-
-  const free = isAppAllFree();
   const pick3 = (x: Record<'or' | 'hi' | 'en', string>) => x[language] ?? x.en;
   const card = 'dj-gloss rounded-3xl border border-dj-line bg-dj-surface p-4 sm:p-5 text-dj-text shadow-sm';
   // A card that holds a live 3D canvas or drawing keeps its shine still: a sweeping shine repaints the
@@ -994,9 +894,6 @@ export const CalmStudio: React.FC = () => {
     'inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-2xl bg-dj-accent px-4 text-sm font-bold text-dj-on-accent shadow-sm cursor-pointer active:scale-[0.98]';
   const btnSoft =
     'inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-2xl border border-dj-line bg-dj-surface-2 px-4 text-sm font-semibold text-dj-text cursor-pointer active:scale-[0.98]';
-  const priceTag = (or: string, hi: string, en: string) =>
-    free ? null : <span className="rounded-full border border-dj-accent/40 bg-dj-accent/15 px-2 py-0.5 text-[0.6875rem] font-bold text-dj-text">{L(or, hi, en)}</span>;
-  const lockIcon = (locked: boolean) => (locked ? <Lock className="h-3.5 w-3.5 shrink-0 text-dj-accent-2" aria-hidden="true" /> : null);
   const Head = ({ icon, title, sub, tone = 'accent' }: { icon: React.ReactNode; title: string; sub?: string; tone?: string }) => (
     <div className="mb-3 flex items-start gap-3">
       <div className={`dj-3d-tile dj-tone-tile-${tone} grid h-10 w-10 shrink-0 place-items-center rounded-2xl`}>{icon}</div>
@@ -1034,7 +931,7 @@ export const CalmStudio: React.FC = () => {
       </button>
       <button type="button" onClick={() => setCertModal({ open: true, mode: 'diploma' })} className={btnSoft}>
         <Award className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-        <span>{free ? L('ପ୍ରମାଣପତ୍ର PDF', 'प्रमाणपत्र PDF', 'Certificate PDF') : L('ପ୍ରମାଣପତ୍ର PDF (₹୧୯)', 'प्रमाणपत्र PDF (₹१९)', 'Certificate PDF (₹19)')}</span>
+        <span>{L('ପ୍ରମାଣପତ୍ର PDF', 'प्रमाणपत्र PDF', 'Certificate PDF')}</span>
       </button>
     </div>
   );
@@ -1046,15 +943,6 @@ export const CalmStudio: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 text-[0.75rem] font-semibold text-dj-muted">
           <Music className="h-4 w-4 text-dj-accent" aria-hidden="true" />
           <span>{L('ଧ୍ୟାନ ଓ ପ୍ରାଣାୟାମ', 'ध्यान व प्राणायाम', 'Meditation & breathing')}</span>
-          <span className="rounded-full border border-dj-line bg-dj-surface-2 px-2 py-0.5 text-[0.6875rem] font-bold text-dj-text">
-            {free
-              ? L('ମାଗଣା', 'मुफ़्त', 'Free')
-              : isPro
-              ? 'PRO'
-              : hasMixerUnlock || hasSleepUnlock
-              ? L('ମିକ୍ସର୍ ଅନଲକ୍', 'मिक्सर अनलॉक', 'Pass active')
-              : L('₹୨୯ ନିଦ୍ରା/ମିକ୍ସର୍', '₹२९ निद्रा/मिक्सर', '₹29 Sleep & Mix')}
-          </span>
         </div>
         <h2 className="mt-1 text-xl font-bold text-dj-text sm:text-2xl">{L('ଶ୍ୱାସ, ଧ୍ୟାନ ଓ ଶାନ୍ତ ନାଦ', 'श्वास, ध्यान व शांत नाद', 'Breath, meditation and calm sounds')}</h2>
         <p className="mt-0.5 text-[0.8125rem] text-dj-muted">
@@ -1177,7 +1065,6 @@ export const CalmStudio: React.FC = () => {
       <Head icon={<Wind className="h-5 w-5" aria-hidden="true" />} title={L('ପ୍ରାଣାୟାମ ଅଭ୍ୟାସ', 'प्राणायाम अभ्यास', 'Breath practices')} sub={`${formatNumber(ALL_PROGRAMS.length)} ${L('ଅଭ୍ୟାସ; ଚିତ୍ର ଓ ଗଣନା ସହ କରନ୍ତୁ', 'अभ्यास; चित्र और गिनती के साथ करें', 'practices, each with its picture and count')}`} />
       <div className="grid grid-cols-2 gap-2">
         {PRACTICES_WITH_OWN(ownProgram).map(p => {
-          const locked = p.id !== 'own' && !entitlementService.canUseDhyanaBreath(p.id, FREE_BREATH_IDS);
           const on = selId === p.id;
           return (
             <button
@@ -1191,7 +1078,6 @@ export const CalmStudio: React.FC = () => {
               <PracticePicture id={p.id} className="h-20 w-20 rounded-full" />
               <span className="flex items-center gap-1 text-[0.875rem] font-bold leading-tight text-dj-text">
                 {shortName(p, language)}
-                {lockIcon(locked)}
               </span>
               <span className="text-[0.75rem] leading-snug text-dj-muted">{countsLine(p, language, formatNumber)}</span>
               <span className="mt-auto text-[0.75rem] font-semibold text-dj-text">{minutesOf(p)}</span>
@@ -1380,7 +1266,6 @@ export const CalmStudio: React.FC = () => {
       <Head icon={<Sparkles className="h-5 w-5" aria-hidden="true" />} title={L('ତିଆରି ଯୋଜନା', 'तैयार योजना', 'Ready plans')} sub={L('ଗୋଟିଏ ଟ୍ୟାପରେ ଶ୍ୱାସ, ସମୟ ଓ ଧ୍ୱନି ଏକାଠି ଆରମ୍ଭ ହୁଏ।', 'एक टैप में श्वास, समय और ध्वनि साथ शुरू होते हैं।', 'One tap starts the breath, the time and the sound together.')} tone="info" />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {GUIDED_DHYANA_SCRIPTS.map(goal => {
-          const locked = (goal.id === 'deep_sleep' && !hasSleepUnlock) || (goal.id === 'graha_shanti' && !hasGrahaUnlock);
           const active = activeGoalId === goal.id;
           return (
             <button
@@ -1395,7 +1280,6 @@ export const CalmStudio: React.FC = () => {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1 text-[0.9375rem] font-bold leading-tight text-dj-text">
                   {goal.title[language]}
-                  {lockIcon(locked)}
                 </span>
                 <span className="mt-0.5 block text-[0.75rem] leading-snug text-dj-muted">
                   {goal.subtitle[language]} · {formatNumber(goal.defaultMinutes)} {t('ms_min_label')}
@@ -1417,7 +1301,6 @@ export const CalmStudio: React.FC = () => {
         {TIMER_PRESETS.map(m => (
           <button key={m} type="button" data-testid={`dhyana-timer-${m}`} aria-pressed={timerMin === m} onClick={() => pickTimer(m)} className={`${chipCls(timerMin === m)} shrink-0`}>
             <span>{formatNumber(m)} {t('ms_min_label')}</span>
-            {lockIcon(m >= 45 && !hasSleepUnlock)}
           </button>
         ))}
       </div>
@@ -1457,17 +1340,12 @@ export const CalmStudio: React.FC = () => {
           data-testid="dhyana-sleep-fade"
           aria-pressed={sleepFadeMode}
           onClick={() => {
-            if (!hasSleepUnlock) {
-              promptRewardUnlock('dhyana_sleep_24h', L('ଶୟନ ଫେଡ୍-ଆଉଟ୍ ଅନଲକ୍ କରନ୍ତୁ', 'शयन फेड-आउट अनलॉक करें', 'Unlock sleep fade-out (24h)'), () => setSleepFadeMode(true));
-              return;
-            }
             setSleepFadeMode(s => !s);
           }}
           className={chipCls(sleepFadeMode)}
         >
           <Moon className="h-4 w-4" aria-hidden="true" />
           <span>{L('ଶେଷରେ ଧ୍ୱନି ଧୀରେ ବନ୍ଦ', 'अंत में ध्वनि धीरे बंद', 'Fade sounds at the end')}</span>
-          {lockIcon(!hasSleepUnlock)}
         </button>
         <button type="button" data-testid="dhyana-interval-bell" aria-pressed={intervalBellOn} onClick={() => setIntervalBellOn(b => !b)} className={chipCls(intervalBellOn)}>
           <Bell className="h-4 w-4" aria-hidden="true" />
@@ -1511,14 +1389,12 @@ export const CalmStudio: React.FC = () => {
           </button>
         )}
         {VISUALIZER_THEMES.map(vt => {
-          const locked = !vt.isFree && !hasSleepUnlock;
           const active = (isPhone ? vizTheme : theme3d) === vt.id;
           const ViewIcon = VIEW_ICON[vt.id];
           return (
-            <button key={vt.id} type="button" data-testid={`dhyana-viz-${vt.id}`} aria-pressed={active} onClick={() => pickVisualizerTheme(vt.id, vt.isFree)} className={`flex min-h-[3.5rem] items-center gap-2 rounded-2xl border px-3 text-left cursor-pointer ${active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}>
+            <button key={vt.id} type="button" data-testid={`dhyana-viz-${vt.id}`} aria-pressed={active} onClick={() => chooseView(vt.id)} className={`flex min-h-[3.5rem] items-center gap-2 rounded-2xl border px-3 text-left cursor-pointer ${active ? 'border-dj-accent bg-dj-accent/15' : 'border-dj-line bg-dj-surface-2'}`}>
               <ViewIcon className="h-6 w-6 shrink-0 text-dj-accent" aria-hidden="true" />
               <span className="min-w-0 flex-1 text-[0.8125rem] font-semibold leading-tight text-dj-text">{vt.name[language]}</span>
-              {lockIcon(locked)}
             </button>
           );
         })}
@@ -1600,24 +1476,21 @@ export const CalmStudio: React.FC = () => {
           </button>
           <button type="button" data-testid="dhyana-graha-pdf-btn" onClick={() => setCertModal({ open: true, mode: 'graha_rx' })} className={btnSoft}>
             <FileText className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-            <span>{hasGrahaUnlock || free ? L('ଗ୍ରହ ଧ୍ୟାନ PDF', 'ग्रह ध्यान PDF', 'Graha meditation PDF') : L('₹୪୯ ଗ୍ରହ PDF', '₹४९ ग्रह PDF', '₹49 Graha PDF')}</span>
+            <span>{L('ଗ୍ରହ ଧ୍ୟାନ PDF', 'ग्रह ध्यान PDF', 'Graha meditation PDF')}</span>
           </button>
         </div>
       </div>
       <div className="flex items-center justify-between gap-2">
         <b className="text-[0.8125rem] text-dj-text">{L('ନବଗ୍ରହ', 'नवग्रह', 'All nine grahas')}</b>
-        {!hasGrahaUnlock && !hasMixerUnlock && priceTag('୨୪ ଘଣ୍ଟା ମାଗଣା / ₹୪୯', '२४ घंटे मुफ़्त / ₹४९', '24h free / ₹49')}
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {GRAHA_SOUND_PRESETS.map(gp => {
           const active = activeTone === gp.id;
-          const locked = !hasGrahaUnlock && !hasMixerUnlock;
           return (
             <div key={gp.id} data-testid={`dhyana-graha-${gp.graha}`} className={`flex flex-col gap-1.5 rounded-2xl border p-3 ${active ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'}`}>
               <div className="flex items-center gap-2">
                 <img src={`/textures/graha/${gp.graha.toLowerCase()}.webp`} alt="" loading="lazy" className="h-11 w-11 shrink-0 object-contain" draggable={false} />
                 <span className="min-w-0 flex-1 truncate text-sm font-bold text-dj-text">{gp.name[language]}</span>
-                {lockIcon(locked && !active)}
               </div>
               <div className="text-[0.75rem] font-semibold text-dj-text">{gp.mantra[language]}</div>
               <p className="text-[0.75rem] leading-snug text-dj-muted">{gp.benefit[language]}</p>
@@ -1652,7 +1525,6 @@ export const CalmStudio: React.FC = () => {
     <section data-testid="dhyana-ambient" className={`${card} space-y-3`}>
       <Head icon={<Headphones className="h-5 w-5" aria-hidden="true" />} title={L('ପ୍ରକୃତି ଧ୍ୱନି', 'प्रकृति ध्वनि', 'Nature sounds')} sub={L('ଯେକୌଣସି ଅଭ୍ୟାସ ବା ସ୍ୱର ସହ ପଛରେ ବଜାନ୍ତୁ।', 'किसी भी अभ्यास या स्वर के साथ पीछे बजाएँ।', 'Play softly behind any practice or tone.')} tone="good" />
       {nowPlaying}
-      <div className="flex items-center justify-end">{!hasMixerUnlock && priceTag('୨୪ ଘଣ୍ଟା ମାଗଣା / ₹୨୯', '२४ घंटे मुफ़्त / ₹२९', '24h free / ₹29')}</div>
       <div className="grid gap-2 sm:grid-cols-2">
         {AMBIENT_LAYERS.map(amb => {
           const active = activeAmbient === amb.id;
@@ -1666,7 +1538,7 @@ export const CalmStudio: React.FC = () => {
                 <span className="block text-sm font-bold text-dj-text">{amb.name[language]}</span>
                 <span className="block text-[0.75rem] leading-snug text-dj-muted">{amb.desc[language]}</span>
               </span>
-              {active ? <Square className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" /> : lockIcon(!hasMixerUnlock)}
+              {active ? <Square className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" /> : null}
             </button>
           );
         })}
@@ -1717,7 +1589,6 @@ export const CalmStudio: React.FC = () => {
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {SOUND_PROGRAMS.filter(sp => (toneFilter === 'all' ? true : (sp.category ?? 'chakra') === toneFilter)).map(sp => {
           const active = activeTone === sp.id;
-          const locked = !entitlementService.canUseDhyanaSound(sp.id, FREE_SOUND_IDS);
           return (
             <div key={sp.id} data-testid={`dhyana-tone-${sp.id}`} className={`flex flex-col gap-1.5 rounded-2xl border p-3 ${active ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'}`}>
               <div className="flex items-center gap-2">
@@ -1725,57 +1596,19 @@ export const CalmStudio: React.FC = () => {
                   {active ? <Volume2 className="h-4 w-4" /> : null}
                 </span>
                 <span className="min-w-0 flex-1 text-sm font-bold leading-tight text-dj-text">{sp.name[language]}</span>
-                {lockIcon(locked && !active)}
               </div>
               {sp.chakra && <div className="text-[0.75rem] font-semibold text-dj-muted">{sp.chakra[language]}</div>}
               <p className="text-[0.75rem] leading-snug text-dj-text">{sp.desc[language]}</p>
               {sp.benefit && <p className="text-[0.75rem] leading-snug text-dj-muted">{sp.benefit[language]}</p>}
               <p className="text-[0.6875rem] text-dj-muted">{sp.source[language]}</p>
               <button type="button" onClick={() => toggleTone(sp.id)} className={`${active ? btnPrimary : btnSoft} mt-auto w-full`}>
-                {active ? <Square className="h-4 w-4" aria-hidden="true" /> : locked ? <Lock className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
-                {active ? t('ms_stop') : locked ? L('୨୪ ଘଣ୍ଟା ମାଗଣା / ₹୨୯', '२४ घंटे मुफ़्त / ₹२९', 'Unlock 24h / ₹29') : t('ms_play')}
+                {active ? <Square className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                {active ? t('ms_stop') : t('ms_play')}
               </button>
             </div>
           );
         })}
       </div>
-
-      {!free && (
-        <div className="grid gap-2 sm:grid-cols-3">
-          <button type="button" data-testid="dhyana-sachet-19" onClick={() => setCertModal({ open: true, mode: 'diploma' })} className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3 text-left cursor-pointer">
-            <div className="flex items-center justify-between text-[0.8125rem] font-bold text-dj-text">
-              <span>{L('ଧ୍ୟାନ ପ୍ରମାଣପତ୍ର PDF', 'ध्यान प्रमाणपत्र PDF', 'Meditation certificate PDF')}</span>
-              <span>₹{formatNumber(19)}</span>
-            </div>
-            <p className="mt-1 text-[0.75rem] text-dj-muted">{L('୨୧/୪୦ ଦିନର ସଂକଳ୍ପ ପ୍ରମାଣପତ୍ର', '२१/४० दिन के संकल्प का प्रमाणपत्र', '21/40-day sankalpa certificate')}</p>
-          </button>
-          <button type="button" data-testid="dhyana-sachet-29" onClick={() => void entitlementService.purchasePlan('dhyana_pack_29')} className="rounded-2xl border border-dj-accent/40 bg-dj-accent/10 p-3 text-left cursor-pointer">
-            <div className="flex items-center justify-between text-[0.8125rem] font-bold text-dj-text">
-              <span>{hasMixerUnlock ? L('ମିକ୍ସର୍ ଅନଲକ୍', 'मिक्सर अनलॉक', 'Mixer unlocked') : L('ନିଦ୍ରା ଓ ପ୍ରକୃତି ମିକ୍ସର୍', 'निद्रा व प्रकृति मिक्सर', 'Sleep & nature mixer')}</span>
-              <span>₹{formatNumber(29)}</span>
-            </div>
-            <p className="mt-1 text-[0.75rem] text-dj-muted">{L('ବର୍ଷା, ନଦୀ, ତାନପୁରା, ତ୍ରାଟକ ଓ ସବୁ ସ୍ୱର', 'वर्षा, नदी, तानपुरा, त्राटक व सभी स्वर', 'Rain, river, tanpura, trataka and every tone')}</p>
-          </button>
-          <button
-            type="button"
-            data-testid="dhyana-sachet-49"
-            onClick={() => (hasGrahaUnlock ? setCertModal({ open: true, mode: 'graha_rx' }) : void entitlementService.purchasePlan('graha_dhyana_49'))}
-            className="rounded-2xl border border-dj-info/40 bg-dj-info/10 p-3 text-left cursor-pointer"
-          >
-            <div className="flex items-center justify-between text-[0.8125rem] font-bold text-dj-text">
-              <span>{hasGrahaUnlock ? L('ଗ୍ରହ ଧ୍ୟାନ PDF', 'ग्रह ध्यान PDF', 'Graha meditation PDF') : L('କୁଣ୍ଡଳୀ ଗ୍ରହ ଧ୍ୟାନ', 'कुण्डली ग्रह ध्यान', 'Kundali graha meditation')}</span>
-              <span>₹{formatNumber(49)}</span>
-            </div>
-            <p className="mt-1 text-[0.75rem] text-dj-muted">{L('୯ ଗ୍ରହର ମନ୍ତ୍ର ଓ ସ୍ୱର, ନିଜ PDF', '९ ग्रहों के मंत्र व स्वर, अपना PDF', 'Mantras and tones of 9 grahas, your own PDF')}</p>
-          </button>
-        </div>
-      )}
-      {!isPro && (
-        <button type="button" onClick={() => entitlementService.openModal({ tab: 'plans', focusSku: 'pro_annual' })} className="inline-flex min-h-[2.75rem] items-center gap-1.5 text-[0.8125rem] font-semibold text-dj-accent cursor-pointer">
-          <Crown className="h-4 w-4" aria-hidden="true" />
-          <span>{L('ସବୁ ଧ୍ୟାନ, ଜପ ଓ କୁଣ୍ଡଳୀ ପାଇଁ PRO (₹୪୯୯/ବର୍ଷ)', 'सभी ध्यान, जप व कुण्डली के लिए PRO (₹४९९/वर्ष)', 'All meditation, japa and Kundali with PRO (₹499/yr)')}</span>
-        </button>
-      )}
     </section>
   );
 
@@ -1866,6 +1699,7 @@ export const CalmStudio: React.FC = () => {
     <section className={`${card} space-y-3`}>
       <Head icon={<HistoryIcon className="h-5 w-5" aria-hidden="true" />} title={L('ମୋ ଧ୍ୟାନ', 'मेरा ध्यान', 'My meditation')} sub={L('ଏହି ଫୋନରେ କରିଥିବା ଅଭ୍ୟାସର ମିନିଟ୍।', 'इस फ़ोन पर किए अभ्यास के मिनट।', 'Minutes practised on this phone.')} tone="bad" />
       <DhyanaHistoryCard language={language} formatNumber={formatNumber} history={stats.days} streakDays={streak} sessions={stats.sessions} />
+      <SmartBannerAd page="meditation" place="history" />
     </section>
   );
 
@@ -2042,18 +1876,6 @@ export const CalmStudio: React.FC = () => {
         grahaFreqLabel={grahaBreathName}
         grahaMantra={kundaliMatch.preset.mantra[language]}
         grahaAdvice={kundaliMatch.preset.benefit[language]}
-      />
-
-      <RewardedAdModal
-        open={rewardModal.open}
-        passKey={rewardModal.passKey}
-        rewardTitle={rewardModal.title}
-        onClose={() => setRewardModal(prev => ({ ...prev, open: false }))}
-        onUnlocked={() => {
-          const cb = rewardModal.onUnlocked;
-          setRewardModal(prev => ({ ...prev, open: false, onUnlocked: undefined }));
-          cb?.();
-        }}
       />
     </>
   );

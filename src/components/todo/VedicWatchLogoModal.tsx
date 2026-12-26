@@ -13,9 +13,8 @@ import {
 } from '../../core/todo/vedicWatchLogos';
 import { DayPanchangaSummary, DayWindows } from '../../core/todo/todoPlanner';
 import { useCommerce } from '../../core/commerce/useCommerce';
-import { entitlementService } from '../../core/commerce/entitlementService';
+import { adDocKey, entitlementService } from '../../core/commerce/entitlementService';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
-import { PLANNER_ALL_FREE } from '../../core/commerce/plannerFreePreview';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { DetailScreen } from '../ui/DetailScreen';
 import { plannerScreenSkin, usePlannerLook } from './plannerSkin';
@@ -105,7 +104,7 @@ export const VedicWatchLogoModal: React.FC<VedicWatchLogoModalProps> = ({
   if (!isOpen) return null;
 
   const previewLogo = getWatchLogoById(triedLogoId || activeLogoId);
-  const isLogoUnlocked = (id: string) => PLANNER_ALL_FREE || entitlementService.canUseWatchLogo(id, FREE_WATCH_LOGO_IDS);
+  const isLogoUnlocked = (id: string) => entitlementService.canUseWatchLogo(id, FREE_WATCH_LOGO_IDS);
 
   const attemptApplyLogo = (logoId: string) => {
     if (isLogoUnlocked(logoId)) {
@@ -226,12 +225,8 @@ export const VedicWatchLogoModal: React.FC<VedicWatchLogoModalProps> = ({
 
       <RewardedAdModal
         open={Boolean(pendingVipLogoId)}
-        passKey="watch_vip_faces"
-        rewardTitle={L(
-          'ସମସ୍ତ ୨୦ଟି ରାଜକୀୟ ୱାଚ୍ ଫେସ୍ ୨୪ ଘଣ୍ଟା ପାଇଁ ମାଗଣା ଅନଲକ୍ କରନ୍ତୁ',
-          'सभी २० शाही वॉच फेस २४ घंटे के लिए निःशुल्क अनलॉक करें',
-          'Unlock All 20 Luxury Vedic Watch Faces Free for 24 Hours'
-        )}
+        passKey={adDocKey('watch_dial', pendingVipLogoId ?? '')}
+        rewardTitle={pendingVipLogoId ? getLogoName(getWatchLogoById(pendingVipLogoId)) : ''}
         onClose={() => setPendingVipLogoId(null)}
         onUnlocked={() => {
           const chosen = pendingVipLogoId;

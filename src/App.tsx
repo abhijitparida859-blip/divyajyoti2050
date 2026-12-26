@@ -19,9 +19,7 @@ import { isAppTourDone, markAppTourDone, START_APP_TOUR_EVENT } from './core/ui/
 import { applyAppearanceToDocument, loadAppearance } from './core/ui/appearance';
 import { PanjikaView } from './components/panjika/PanjikaView';
 import { AccountVaultModal } from './components/commerce/AccountVaultModal';
-import { PaidAccountCaptureModal } from './components/commerce/PaidAccountCaptureModal';
 import { WelcomeOnboardingModal } from './components/commerce/WelcomeOnboardingModal';
-import { SmartBannerAd } from './components/commerce/SmartBannerAd';
 import { entitlementService } from './core/commerce/entitlementService';
 import {
   buildBriefingFromSavedProfile,
@@ -229,7 +227,7 @@ const MainAppContent: React.FC = () => {
 
   // No ad when the app opens (owner decision, Dec 2026): a full-screen ad seconds after the
   // Panchang appears interrupts reading, and Google Play discourages unexpected interstitials.
-  // Ads stay in the small bottom strip (SmartBannerAd) and in rewarded ads the user chooses.
+  // Each page places its own quiet strip (core/commerce/adPlaces.ts); other ads open only from the user's own button.
 
   const scrollPageToTop = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -427,6 +425,18 @@ const MainAppContent: React.FC = () => {
     };
   }, []);
   // Android app: keeps the reminders (family dates, morning note) planned ahead
+  // Paid while the app was closed, or before it was installed anew: Google Play knows it
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === 'visible') void entitlementService.restoreFromPlay();
+    };
+    const first = window.setTimeout(look, 4000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.clearTimeout(first);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
   useDailyReminderSync(language);
   // Android app: today's Panchang on the home screen widget
   useHomeWidgetSync(language, { tTithiFromKey, tNakshatra, formatTime, formatNumber });
@@ -495,9 +505,6 @@ const MainAppContent: React.FC = () => {
             {activeTab === 'palm' && <AdvancePalmReader onNavigate={handleTabChange} />}
           </Suspense>
         </ErrorBoundary>
-
-        {/* Polite Non-Intrusive Bottom Strip for Free Users (Zero Ads on Japa Mala, Meditation, or PRO) */}
-        <SmartBannerAd activeTab={activeTab} />
       </main>
 
       {/* Saved Kundalis, purchases, plans (when prices are on) and the way to Acharya Studio */}
@@ -601,7 +608,6 @@ const MainAppContent: React.FC = () => {
       <BackupSheet open={backupOpen} onClose={() => setBackupOpen(false)} />
 
       {/* Mandatory Account Data Gate Triggered Automatically Whenever Guest Buys Paid Plan */}
-      <PaidAccountCaptureModal />
 
       {/* Anti-Screenshot Privacy Shield Curtain (Paused until final release via ANTI_SCREENSHOT_LOCK_ENABLED) */}
       {ANTI_SCREENSHOT_LOCK_ENABLED && captureAlertVisible && (

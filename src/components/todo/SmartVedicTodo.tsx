@@ -91,6 +91,7 @@ import { PlannerNextCard, PlannerQuickAdd } from './PlannerFront';
 import { PlannerIcon } from './PlannerIcons';
 import { PlannerNewTask, type NewTaskDraft } from './PlannerNewTask';
 import { PlannerProgress } from './PlannerProgress';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { SwipeToDone } from './SwipeToDone';
 import { TodoFold } from './TodoFold';
 import { MONTH_NAMES, TodoTodayCard } from './TodoTodayCard';
@@ -1636,6 +1637,7 @@ export const SmartVedicTodo: React.FC = () => {
         onOpenChange={o => setFold('stats', o)}
       >
         <PlannerProgress tasks={tasks} now={minute} streak={streak} focusSecondsByDay={focusSecondsByDay} onStartFocus={startGhati} />
+        <SmartBannerAd page="todo" place="progress" />
       </TodoFold>
 
       <TodoFold id="new" art="add" hideTile title={L('ନୂଆ କାମ', 'नया काम', 'New task')} open={!!openFolds['new']} onOpenChange={o => setFold('new', o)}>
@@ -1948,6 +1950,7 @@ export const SmartVedicTodo: React.FC = () => {
         ))}
       </div>
           <PlannerLookSwitch look={look} onChange={changeLook} />
+          <SmartBannerAd page="todo" place="page" />
           </div>
         </div>
       </div>

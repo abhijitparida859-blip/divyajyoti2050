@@ -1,9 +1,8 @@
 // ============================================================================
 //  DIGITAL MALA 108 — SACRED VEDIC SADHANA STUDIO & TELEPROMPTER
 // ============================================================================
-//  • 34 Authentic Vedic Mantras, Chalisas, Stotras & Personal Guru Mantras
-//  • 6 Sacred SVG Mala Skins (Rudraksha & Tulasi Free; Sphatika, Kamal Gatta,
-//    Rakta-Chandan, Imperial Navaratna via Opt-In Ad / ₹29 Sadhana Pass / PRO)
+//  • 34 mantras, Chalisas, Stotras & Personal Guru Mantras
+//  • 6 mala skins, all free
 //  • Offline sounds made on the phone (bead click, bell, Om tanpura, soft hum,
 //    Mic Voice Recorder & 108× Auto-Looper)
 //  • Live Desha-Kala Sankalpa (36 States), Sunrise-Exact Hora & Kundali Sync
@@ -19,7 +18,7 @@ import {
   RotateCcw, Sparkles, ChevronLeft, ChevronRight, Flame, Clock,
   CircleDot, BookOpen, Compass, Wind, Play, Pause,
   ShieldCheck, Sparkle, Award, Layers, ScrollText, Gauge,
-  Lock, Volume2, Mic, Eye, MessageCircle, FileText, MapPin, X,
+  Volume2, Mic, Eye, MessageCircle, FileText, MapPin, X,
 } from 'lucide-react';
 import {
   MANTRA_LIBRARY,
@@ -52,7 +51,6 @@ import { JapaAudioEngine } from '../../core/japa/japa_audio_engine';
 import { getCustomAudio, type CustomAudioLoaded } from '../../core/japa/custom_audio_storage';
 import { MantraAudioCutterModal } from './MantraAudioCutterModal';
 import {
-  FREE_MALA_SKIN_IDS,
   VEDIC_MALA_SKINS,
   getMalaSkinById,
   type MalaSkinId,
@@ -75,9 +73,8 @@ import { flowersFor, isNewTap, isRestingTap, loadMalaLook, saveMalaLook, type Ma
 import { getThemeMeta, useAppearance } from '../../core/ui/appearance';
 import { addJapaToVows, loadMantraJapaToday, malasEarned, recordMantraJapaToday } from '../../core/japa/japaCount';
 import { loadUnfinishedMala, saveUnfinishedMala } from '../../core/japa/malaResume';
-import { entitlementService } from '../../core/commerce/entitlementService';
 import { useCommerce } from '../../core/commerce/useCommerce';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { AnushthanaPanel } from './AnushthanaPanel';
 import { ViralJapaCardModal } from './ViralJapaCardModal';
 import { JapaCertificateModal } from './JapaCertificateModal';
@@ -219,8 +216,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const [dailyHistory, setDailyHistory] = useState<Record<string, number>>(loadJapaDailyHistory);
 
   const [selectedSkinId, setSelectedSkinId] = useState<MalaSkinId>(() => {
-    const stored = readStr('divyajyoti_mala_skin_v1', 'rudraksha') as MalaSkinId;
-    return entitlementService.canUseMalaSkin(stored, FREE_MALA_SKIN_IDS) ? stored : 'rudraksha';
+    return getMalaSkinById(readStr('divyajyoti_mala_skin_v1', 'rudraksha') as MalaSkinId).id;
   });
 
   // --- Devotee Sankalpa Name & Gotra (Auto-sync with Kundali Vault[0]) ------
@@ -310,16 +306,10 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const [loopAudioRunning, setLoopAudioRunning] = useState<boolean>(false);
   const japaEngineRef = useRef<JapaAudioEngine | null>(null);
 
-  // --- Modals & Rewarded Ad Gates -------------------------------------------
+  // --- Windows -------------------------------------------
   const [showViralCard, setShowViralCard] = useState<boolean>(false);
   const [certModalVow, setCertModalVow] = useState<AnushthanaVow | null>(null);
   const [showCertModal, setShowCertModal] = useState<boolean>(false);
-  const [rewardModal, setRewardModal] = useState<{
-    open: boolean;
-    passKey: string;
-    title: string;
-    onUnlocked?: () => void;
-  }>({ open: false, passKey: 'mala_vip_skins', title: '' });
 
   // --- Auto-Scroll & Silent Pacer State -------------------------------------
   const [pacerRunning, setPacerRunning] = useState<boolean>(false);
@@ -832,73 +822,32 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     resetTeleprompterScroll();
   };
 
-  // --- Handlers for VIP Skins, Sacred Audio & Custom 108× Looper -----------
-  const canVipSkins = (id: MalaSkinId) => entitlementService.canUseMalaSkin(id, FREE_MALA_SKIN_IDS);
-  const canAudioStudio = entitlementService.canUseJapaAudioStudio();
-
+  // --- Mala, sounds and the own voice (all free) ---
   const handleSelectSkin = (skinId: MalaSkinId) => {
-    const apply = () => {
-      setSelectedSkinId(skinId);
-      try {
-        localStorage.setItem('divyajyoti_mala_skin_v1', skinId);
-      } catch {
-        /* ignore */
-      }
-    };
-    if (canVipSkins(skinId)) {
-      apply();
-      return;
+    setSelectedSkinId(skinId);
+    try {
+      localStorage.setItem('divyajyoti_mala_skin_v1', skinId);
+    } catch {
+      /* ignore */
     }
-    const sk = getMalaSkinById(skinId);
-    setRewardModal({
-      open: true,
-      passKey: 'mala_vip_skins',
-      title: tr(
-        `${sk.name.or} ଓ ୪ VIP ମାଳା ଅନଲକ୍ କରନ୍ତୁ`,
-        `${sk.name.hi} व ४ VIP माला अनलॉक करें`,
-        `Unlock ${sk.name.en} & All 6 Mala Skins`
-      ),
-      onUnlocked: apply,
-    });
-  };
-
-  const requireAudioStudio = (action: () => void) => {
-    if (canAudioStudio) {
-      action();
-      return;
-    }
-    setRewardModal({
-      open: true,
-      passKey: 'mala_audio_studio',
-      title: tr(
-        'ଓଁ ତାନପୁରା, ଧ୍ୟାନ ଗୁଞ୍ଜନ ଓ ନିଜ ସ୍ୱର ଲୁପ୍ ଖୋଲନ୍ତୁ',
-        'ॐ तानपुरा, ध्यान गूँज व अपना स्वर लूप खोलें',
-        'Unlock Om tanpura, soft hum and your own voice loop'
-      ),
-      onUnlocked: action,
-    });
   };
 
   const handleToggleOmDrone = () => {
-    requireAudioStudio(() => {
-      try {
-        const active = audioSynth.toggleOmDrone(0.24);
-        setOmDroneOn(active);
-      } catch {
-        setOmDroneOn(false);
-      }
-    });
+    try {
+      const active = audioSynth.toggleOmDrone(0.24);
+      setOmDroneOn(active);
+    } catch {
+      setOmDroneOn(false);
+    }
   };
 
   const handleToggleBowl432 = () => {
-    requireAudioStudio(() => {
-      try {
-        const active = audioSynth.toggleBowlHum(0.25);
-        setBowl432On(active);
-      } catch {
-        setBowl432On(false);
-      }
-    });
+    try {
+      const active = audioSynth.toggleBowlHum(0.25);
+      setBowl432On(active);
+    } catch {
+      setBowl432On(false);
+    }
   };
 
   const handleToggleLoopAudio = async () => {
@@ -908,25 +857,23 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
       return;
     }
     if (!customAudio) {
-      requireAudioStudio(() => setCutterOpen(true));
+      setCutterOpen(true);
       return;
     }
-    requireAudioStudio(async () => {
-      if (!japaEngineRef.current) {
-        japaEngineRef.current = new JapaAudioEngine({
-          onCycle: () => advanceOneBead(),
-          onComplete: () => setLoopAudioRunning(false),
-          onStop: () => setLoopAudioRunning(false),
-        });
-      }
-      const ok = await japaEngineRef.current.start(
-        activeMantra,
-        beadRef.current,
-        { url: customAudio.url, start: customAudio.start, end: customAudio.end },
-        japaTarget
-      );
-      setLoopAudioRunning(ok);
-    });
+    if (!japaEngineRef.current) {
+      japaEngineRef.current = new JapaAudioEngine({
+        onCycle: () => advanceOneBead(),
+        onComplete: () => setLoopAudioRunning(false),
+        onStop: () => setLoopAudioRunning(false),
+      });
+    }
+    const ok = await japaEngineRef.current.start(
+      activeMantra,
+      beadRef.current,
+      { url: customAudio.url, start: customAudio.start, end: customAudio.end },
+      japaTarget
+    );
+    setLoopAudioRunning(ok);
   };
 
   const formatSec = (val: number) =>
@@ -1531,7 +1478,6 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const secSkins = (
           <div data-testid="mala-skin-grid" className="grid w-full grid-cols-2 gap-2">
               {VEDIC_MALA_SKINS.map(skin => {
-                const unlocked = canVipSkins(skin.id);
                 const selected = selectedSkinId === skin.id;
                 return (
                   <button
@@ -1548,7 +1494,6 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1 text-[0.8125rem] font-bold leading-tight text-dj-text">
                         <span className="line-clamp-2 min-w-0 break-words">{skin.name[lang3]}</span>
-                        {!unlocked && <Lock className="h-3 w-3 shrink-0 text-dj-accent" aria-hidden="true" />}
                       </span>
                       <span className="line-clamp-2 text-[0.6875rem] leading-tight text-dj-muted">{skin.tradition[lang3]}</span>
                     </span>
@@ -1734,11 +1679,6 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 <Volume2 className="w-3.5 h-3.5 text-dj-accent" />
                 <span>{tr('ଧ୍ୱନି ଓ ନିଜ ସ୍ୱର', 'ध्वनि व अपना स्वर', 'Sounds & your own voice')}</span>
               </span>
-              {!canAudioStudio && (
-                <span className="text-[0.6875rem] px-1.5 py-0.5 rounded bg-dj-accent/15 text-dj-accent font-bold">
-                  {tr('VIP (୧ ବିଜ୍ଞାପନ)', 'VIP (१ विज्ञापन)', 'VIP (1 Ad)')}
-                </span>
-              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-[0.6875rem]">
@@ -1768,7 +1708,6 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                   omDroneOn ? 'border-dj-accent bg-dj-accent/30 text-dj-text' : 'border-dj-line bg-dj-surface-2 text-dj-text/85'
                 }`}
               >
-                {!canAudioStudio && <Lock className="w-2.5 h-2.5 text-dj-accent" />}
                 <span>{tr('ଓଁ ତାନପୁରା', 'ॐ तानपुरा', 'Om tanpura')}</span>
               </button>
               <button
@@ -1778,16 +1717,14 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                   bowl432On ? 'border-dj-info bg-dj-info/15 text-dj-info' : 'border-dj-line bg-dj-surface-2 text-dj-text/85'
                 }`}
               >
-                {!canAudioStudio && <Lock className="w-2.5 h-2.5 text-dj-accent" />}
                 <span>{tr('କଂସା ପାତ୍ର ଗୁଞ୍ଜନ', 'काँसे के पात्र की गूँज', 'Singing bowl hum')}</span>
               </button>
               <button
                 type="button"
                 data-testid="mala-open-looper-modal-btn"
-                onClick={() => requireAudioStudio(() => setCutterOpen(true))}
+                onClick={() => setCutterOpen(true)}
                 className="inline-flex items-center gap-1 min-h-[2.75rem] px-2.5 py-1 rounded-xl border border-dj-pink/40 bg-dj-pink/15 text-dj-pink font-bold cursor-pointer hover:bg-dj-pink/15"
               >
-                {!canAudioStudio && <Lock className="w-2.5 h-2.5 text-dj-accent" />}
                 <Mic className="w-3 h-3" />
                 <span>{customAudio ? tr('ସ୍ୱର ସେଟ୍ ✓', 'स्वर सेट ✓', 'My Track ✓') : tr('ନିଜ ସ୍ୱର 108×', 'निज स्वर 108×', 'Rec / 108× Loop')}</span>
               </button>
@@ -2151,14 +2088,17 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
         return <AnushthanaPanel {...anushthanaProps} part="vows" />;
       case 'history':
         return (
-          <JapaHistoryCard
-            language={language}
-            formatNumber={formatNumber}
-            history={dailyHistory}
-            streakDays={streakDays}
-            lifetime={totalLifetimeChants}
-            malas={completedMalas}
-          />
+          <>
+            <JapaHistoryCard
+              language={language}
+              formatNumber={formatNumber}
+              history={dailyHistory}
+              streakDays={streakDays}
+              lifetime={totalLifetimeChants}
+              malas={completedMalas}
+            />
+            <SmartBannerAd page="mala" place="history" />
+          </>
         );
       case 'skin':
         return (
@@ -2370,19 +2310,6 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
         tithiLabel={tithiDisplayLabel}
         nakshatraLabel={todaySignals.moonNakshatraName[lang3]}
         dateLabel={todayDateKey}
-      />
-
-      {/* 10. Opt-In Rewarded Ad Modal (Zero Forced Interruptions During Japa) */}
-      <RewardedAdModal
-        open={rewardModal.open}
-        passKey={rewardModal.passKey}
-        rewardTitle={rewardModal.title}
-        onClose={() => setRewardModal(prev => ({ ...prev, open: false }))}
-        onUnlocked={() => {
-          const cb = rewardModal.onUnlocked;
-          setRewardModal(prev => ({ ...prev, open: false, onUnlocked: undefined }));
-          cb?.();
-        }}
       />
     </>
   );

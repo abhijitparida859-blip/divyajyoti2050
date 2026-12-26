@@ -1,7 +1,6 @@
 import React from 'react';
 import { Crown, PlayCircle, Sparkles, Zap } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
-import { useCommerce } from '../../core/commerce/useCommerce';
 import {
   STATUS_PACK_POSTER_CREDITS,
   STATUS_PACK_VIDEO_CREDITS,
@@ -15,7 +14,7 @@ import {
 import { areAdsOff } from '../../core/commerce/freeForNow';
 import { BottomSheet } from '../ui/BottomSheet';
 
-export type StatusUnlockReason = 'premium_design' | 'video' | 'personal' | 'occasion' | 'plans';
+export type StatusUnlockReason = 'premium_design' | 'video' | 'personal' | 'occasion' | 'shop' | 'plans';
 
 interface Props {
   open: boolean;
@@ -29,6 +28,8 @@ interface Props {
   packUntil?: number | null;
   onClose: () => void;
   onWatchAd: () => void;
+  /** Takes the shop design and the number off the card. */
+  onWithoutShop: () => void;
   onBuy: (sku: PlanSku) => void;
   onOpenProPlans: () => void;
 }
@@ -47,29 +48,32 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
   packUntil = null,
   onClose,
   onWatchAd,
+  onWithoutShop,
   onBuy,
   onOpenProPlans,
 }) => {
   const { language, formatNumber } = useI18n();
-  const commerce = useCommerce();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const rupees = (sku: PlanSku) => {
     const plan = getPlanBySku(sku);
-    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
+    return plan ? formatNumber(formatPlanPrice(plan)) : '';
   };
-  // What a longer plan saves against buying the 3-month one again and again (rupees only)
+  // What a longer plan saves against buying the 3-month one again and again
   const vipSaving = (plan: CommercialPlan): number => {
     const base = STATUS_VIP_PLANS[0];
-    if (commerce.currency === 'USD' || plan.sku === base.sku) return 0;
+    if (plan.sku === base.sku) return 0;
     return Math.round((plan.durationDays ?? 0) / (base.durationDays ?? 1)) * base.priceInr - plan.priceInr;
   };
   const nPosters = formatNumber(STATUS_PACK_POSTER_CREDITS);
   const nVideos = formatNumber(STATUS_PACK_VIDEO_CREDITS);
   const isVideo = mode === 'video';
+  const shop = reason === 'shop';
   const busy = busySku !== 'none';
 
   const subtitle =
-    reason === 'premium_design'
+    shop
+      ? L('ଦୋକାନର ଡିଜାଇନ୍ ଓ ଫୋନ୍ ନମ୍ବର VIP ବା PRO ରେ ଛପେ।', 'दुकान वाला डिज़ाइन और फ़ोन नंबर VIP या PRO में छपता है।', 'The shop design and a phone number come with VIP or PRO.')
+      : reason === 'premium_design'
       ? L('ଏହା ପ୍ରିମିୟମ୍ ଡିଜାଇନ୍।', 'यह प्रीमियम डिज़ाइन है।', 'This is a premium design.')
       : reason === 'video'
       ? L('ସଙ୍ଗୀତ ସହ ଚାଲୁଥିବା ଶୁଭେଚ୍ଛା ଭିଡିଓ।', 'संगीत के साथ चलता शुभकामना वीडियो।', 'A moving greeting video with music.')
@@ -122,55 +126,63 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
           </p>
         )}
 
-        <button
-          type="button"
-          data-testid="status-unlock-ad-btn"
-          disabled={busy}
-          onClick={onWatchAd}
-          className={`${optionBase} border-dj-line bg-dj-surface hover:bg-dj-surface-2`}
-        >
-          <span className="w-11 h-11 rounded-xl bg-dj-good/15 text-dj-good flex items-center justify-center shrink-0">
-            <PlayCircle className="w-6 h-6" />
-          </span>
-          <span className="flex-1 min-w-0">
-            <span className="block text-[0.9375rem] font-semibold text-dj-text">
-              {L('୧ଟି ବିଜ୍ଞାପନ ଦେଖନ୍ତୁ', '१ विज्ञापन देखें', 'Watch 1 ad')}
-            </span>
-            <span className="block text-sm text-dj-muted">
-              {isVideo
-                ? L('୧ଟି ଭିଡିଓ ମାଗଣା', '१ वीडियो मुफ़्त', '1 video free')
-                : L('୧ଟି ଫଟୋ ମାଗଣା', '१ फ़ोटो मुफ़्त', '1 photo free')}
-            </span>
-          </span>
-          <span className="shrink-0 text-sm font-bold text-dj-good">{L('ମାଗଣା', 'मुफ़्त', 'Free')}</span>
-        </button>
+        {shop ? (
+          <button type="button" data-testid="status-unlock-no-shop" disabled={busy} onClick={onWithoutShop} className={`${optionBase} border-dj-line bg-dj-surface hover:bg-dj-surface-2`}>
+            <span className="text-[0.9375rem] font-semibold text-dj-text">{L('ନମ୍ବର ଓ ଦୋକାନ ଡିଜାଇନ୍ ବିନା ପଠାନ୍ତୁ', 'बिना नंबर और दुकान डिज़ाइन के भेजें', 'Send it without the number and shop design')}</span>
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              data-testid="status-unlock-ad-btn"
+              disabled={busy}
+              onClick={onWatchAd}
+              className={`${optionBase} border-dj-line bg-dj-surface hover:bg-dj-surface-2`}
+            >
+              <span className="w-11 h-11 rounded-xl bg-dj-good/15 text-dj-good flex items-center justify-center shrink-0">
+                <PlayCircle className="w-6 h-6" />
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[0.9375rem] font-semibold text-dj-text">
+                  {L('୧ଟି ବିଜ୍ଞାପନ ଦେଖନ୍ତୁ', '१ विज्ञापन देखें', 'Watch 1 ad')}
+                </span>
+                <span className="block text-sm text-dj-muted">
+                  {isVideo
+                    ? L('୧ଟି ଭିଡିଓ ମାଗଣା', '१ वीडियो मुफ़्त', '1 video free')
+                    : L('୧ଟି ଫଟୋ ମାଗଣା', '१ फ़ोटो मुफ़्त', '1 photo free')}
+                </span>
+              </span>
+              <span className="shrink-0 text-sm font-bold text-dj-good">{L('ମାଗଣା', 'मुफ़्त', 'Free')}</span>
+            </button>
 
-        <button
-          type="button"
-          data-testid="status-unlock-pack-btn"
-          disabled={busy}
-          onClick={() => onBuy('status_pack_21')}
-          className={`${optionBase} border-dj-line bg-dj-surface hover:bg-dj-surface-2`}
-        >
-          <span className="w-11 h-11 rounded-xl bg-dj-info/15 text-dj-info flex items-center justify-center shrink-0">
-            <Zap className="w-6 h-6" />
-          </span>
-          <span className="flex-1 min-w-0">
-            <span className="block text-[0.9375rem] font-semibold text-dj-text">
-              {L('ଶୁଭ ପ୍ୟାକ୍', 'शुभ पैक', 'Shubh Pack')}
-            </span>
-            <span className="block text-sm text-dj-muted">
-              {L(
-                `${nPosters} ଫଟୋ + ${nVideos} ଭିଡିଓ • ୩ ମାସ`,
-                `${nPosters} फ़ोटो + ${nVideos} वीडियो • ३ महीने`,
-                `${nPosters} photos + ${nVideos} videos • 3 months`
-              )}
-            </span>
-          </span>
-          <span className="shrink-0 min-w-[3.5rem] text-center px-3 py-2 rounded-xl bg-dj-surface-2 text-[0.9375rem] font-bold text-dj-text">
-            {busySku === 'status_pack_21' ? '…' : rupees('status_pack_21')}
-          </span>
-        </button>
+            <button
+              type="button"
+              data-testid="status-unlock-pack-btn"
+              disabled={busy}
+              onClick={() => onBuy('status_pack_21')}
+              className={`${optionBase} border-dj-line bg-dj-surface hover:bg-dj-surface-2`}
+            >
+              <span className="w-11 h-11 rounded-xl bg-dj-info/15 text-dj-info flex items-center justify-center shrink-0">
+                <Zap className="w-6 h-6" />
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[0.9375rem] font-semibold text-dj-text">
+                  {L('ଶୁଭ ପ୍ୟାକ୍', 'शुभ पैक', 'Shubh Pack')}
+                </span>
+                <span className="block text-sm text-dj-muted">
+                  {L(
+                    `${nPosters} ଫଟୋ + ${nVideos} ଭିଡିଓ • ୩ ମାସ`,
+                    `${nPosters} फ़ोटो + ${nVideos} वीडियो • ३ महीने`,
+                    `${nPosters} photos + ${nVideos} videos • 3 months`
+                  )}
+                </span>
+              </span>
+              <span className="shrink-0 min-w-[3.5rem] text-center px-3 py-2 rounded-xl bg-dj-surface-2 text-[0.9375rem] font-bold text-dj-text">
+                {busySku === 'status_pack_21' ? '…' : rupees('status_pack_21')}
+              </span>
+            </button>
+          </>
+        )}
 
         {/* Greetings VIP: one pass, three lengths; a tap on a length buys it */}
         <section
@@ -233,7 +245,6 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
           </p>
         )}
 
-        {/* The price of PRO is not final yet (owner, 19 Dec 2026): it is read from plans.ts, change it there */}
         <button
           type="button"
           data-testid="status-unlock-pro-btn"
@@ -243,9 +254,9 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
           <Sparkles className="w-4 h-4 text-dj-accent shrink-0" />
           <span>
             {L(
-              `ଦିବ୍ୟଜ୍ୟୋତି PRO (${rupees('pro_annual')}/ବର୍ଷ) ରେ ଏସବୁ ଆଗରୁ ଅଛି`,
-              `दिव्यज्योति PRO (${rupees('pro_annual')}/साल) में यह सब पहले से शामिल`,
-              `DivyaJyoti PRO (${rupees('pro_annual')}/year) already includes all of this`
+              `ଦିବ୍ୟଜ୍ୟୋତି PRO (${rupees('pro_12m_999')}/ବର୍ଷ) ରେ ଏସବୁ ଆଗରୁ ଅଛି`,
+              `दिव्यज्योति PRO (${rupees('pro_12m_999')}/साल) में यह सब पहले से शामिल`,
+              `DivyaJyoti PRO (${rupees('pro_12m_999')}/year) already includes all of this`
             )}
           </span>
         </button>
