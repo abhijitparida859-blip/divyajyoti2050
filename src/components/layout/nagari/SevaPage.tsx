@@ -71,7 +71,11 @@ export const NowStrip: React.FC<{ facts: NagariFacts | null; next: { name: Tri; 
       text: !facts ? '…' : !facts.good ? '—' : facts.good.now ? L(`${formatTime(facts.good.clock)} ଯାଏଁ`, `${formatTime(facts.good.clock)} तक`, `till ${formatTime(facts.good.clock)}`) : formatTime(facts.good.clock),
     },
     { id: 'festivals', ...festival },
-    { id: 'sky', head: L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise'), text: !facts ? '…' : facts.moonrise ? formatTime(facts.moonrise) : L('ଆଜି ନାହିଁ', 'आज नहीं', 'none today') },
+    {
+      id: 'sky',
+      head: facts?.moonrise?.tomorrow ? L('ଚନ୍ଦ୍ରୋଦୟ, କାଲି', 'चंद्रोदय, कल', 'Moonrise tomorrow') : L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise'),
+      text: !facts ? '…' : facts.moonrise ? formatTime(facts.moonrise.clock) : '—',
+    },
   ];
   return (
     <div data-testid="nagari-now" className="grid grid-cols-3 gap-2">

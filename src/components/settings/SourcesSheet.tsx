@@ -55,7 +55,7 @@ export const DATA_NOTE: { title: Tri; lines: Tri[] } = {
   title: { or: 'ଉତ୍ତର କେଉଁଠାରୁ ଆସେ', hi: 'जवाब कहाँ से आते हैं', en: 'Where the answers come from' },
   lines: [
     {
-      or: 'ଏହି ଆପରେ AI କୌଣସି ଉତ୍ତର ତିଆରି କରେ ନାହିଁ। ପଞ୍ଚାଙ୍ଗ, କୁଣ୍ଡଳୀ ଓ ମିଳନର ଅଙ୍କ ଆପଣଙ୍କ ଫୋନ୍ ଗଣିତର ସୂତ୍ରରୁ ବାହାର କରେ।',
+      or: 'ଏହି ଆପରେ AI କୌଣସି ଉତ୍ତର ତିଆରି କରେ ନାହିଁ। ପଞ୍ଚାଙ୍ଗ, କୁଣ୍ଡଳୀ ଓ ମେଳକର ଅଙ୍କ ଆପଣଙ୍କ ଫୋନ୍ ଗଣିତର ସୂତ୍ରରୁ ବାହାର କରେ।',
       hi: 'इस ऐप में AI कोई जवाब नहीं बनाता। पंचांग, कुण्डली और मिलान के अंक आपका फ़ोन गणित के सूत्रों से निकालता है।',
       en: 'No AI makes up answers in this app. Your phone works out the numbers of the Panchang, Kundali and matching from formulas.',
     },

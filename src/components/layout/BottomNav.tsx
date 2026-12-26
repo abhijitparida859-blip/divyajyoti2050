@@ -39,7 +39,7 @@ const PRIMARY_ITEMS: PrimaryItem[] = [
   { id: 'calendar', label: { or: 'କ୍ୟାଲେଣ୍ଡର', hi: 'कैलेंडर', en: 'Calendar' }, Icon: CalendarDays },
   // Centre: the raised round button
   { id: 'todo', label: { or: 'ପ୍ଲାନର୍', hi: 'प्लानर', en: 'Planner' }, Icon: ListChecks },
-  { id: 'jataka', label: { or: 'କୁଣ୍ଡଳୀ', hi: 'कुंडली', en: 'Kundali' }, Icon: Compass },
+  { id: 'jataka', label: { or: 'କୁଣ୍ଡଳୀ', hi: 'कुण्डली', en: 'Kundali' }, Icon: Compass },
   { id: 'more', label: { or: 'ସେବା', hi: 'सेवाएँ', en: 'Services' }, Icon: LayoutGrid },
 ];
 

@@ -11,7 +11,7 @@ import { shrineOf } from '../home/sky/shrinePicture';
 import { BellPicker, useBellSound } from './BellPicker';
 import { ProfileFace, isUnnamed, signOf } from './ProfileFace';
 import { SkyPage } from './SkyPage';
-import { greetingAt, stateLabel, useSettingsSky } from './settingsSky';
+import { greetingAt, placeLine, stateLabel, useSettingsSky } from './settingsSky';
 import { SETTINGS_PAGES, searchSettings, type SettingId, type SettingsPageId, type Tri } from './settingsIndex';
 
 type Quick = 'language' | 'theme' | 'text' | 'sound';
@@ -98,7 +98,7 @@ export const SettingsHome: React.FC<Props> = ({ account, city, languages, facts,
           <span className="mt-0.5 block text-sm leading-snug text-dj-muted">
             {sky.place ? (
               <>
-                {[city, state].filter((x, i, all) => x && all.indexOf(x) === i).join(', ')}
+                {placeLine(city, state)}
                 <span className="block">{pick({ or: 'ସୂର୍ଯ୍ୟୋଦୟ', hi: 'सूर्योदय', en: 'Sunrise' })} {formatTime(sky.sunrise)}</span>
               </>
             ) : (

@@ -410,7 +410,7 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
         >
           <HeartHandshake className="h-5 w-5 text-dj-bad" aria-hidden="true" />
           <span className="line-clamp-2 text-[0.75rem] font-semibold leading-tight text-dj-bad">
-            {t3('ବିବାହ ମିଳନ', 'विवाह मिलान', 'Marriage match')}
+            {t3('ବିବାହ ମେଳକ', 'विवाह मिलान', 'Marriage match')}
           </span>
         </button>
       )}

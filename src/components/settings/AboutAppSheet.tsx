@@ -53,7 +53,7 @@ const NOTES: { id: string; icon: React.ReactNode; title: Tri; text: Tri }[] = [
   {
     id: 'jyotish',
     icon: <Sparkles className="h-5 w-5" />,
-    title: { or: 'କୁଣ୍ଡଳୀ, ମିଳନ, ରାଶିଫଳ, ହସ୍ତରେଖା', hi: 'कुंडली, मिलान, राशिफल, हस्तरेखा', en: 'Kundali, matching, Rashifal, palm reading' },
+    title: { or: 'କୁଣ୍ଡଳୀ, ମେଳକ, ରାଶିଫଳ, ହସ୍ତରେଖା', hi: 'कुण्डली, मिलान, राशिफल, हस्तरेखा', en: 'Kundali, matching, Rashifal, palm reading' },
     text: {
       or: 'ଏହା ପରମ୍ପରା ଓ ଶ୍ରଦ୍ଧାର କଥା, ନିଶ୍ଚିତ ଭବିଷ୍ୟତ ନୁହେଁ। ସ୍ୱାସ୍ଥ୍ୟ, ଟଙ୍କା ବା ଆଇନର ନିଷ୍ପତ୍ତି ପାଇଁ ସେହି ବିଷୟର ଜାଣକାରଙ୍କୁ ପଚାରନ୍ତୁ।',
       hi: 'ये परंपरा और श्रद्धा की बातें हैं, पक्का भविष्य नहीं। सेहत, पैसे या क़ानून के फ़ैसले के लिए उस विषय के जानकार से पूछें।',
