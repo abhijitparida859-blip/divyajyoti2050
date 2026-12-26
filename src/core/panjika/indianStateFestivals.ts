@@ -544,7 +544,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         sOr = 'ପୁଥାଣ୍ଡୁ (ତାମିଲ ନବବର୍ଷ / ମେଷ ସଂକ୍ରାନ୍ତି)';
         sHi = 'पुथांडु (तमिल नववर्ष / मेष संक्रांति)';
         sEn = 'Puthandu (Tamil New Year)';
-        descOr = 'ତାମିଲନାଡ଼ୁ ଓ ପୁଦୁଚେରୀର ପାରମ୍ପରିକ ସୌର ନବବର୍ଷ (ଚିତ୍ତିରାଇ ୧) ଓ ମଙ୍ଗଳ କାନୀ ଦର୍ଶନ।';
+        descOr = 'ତାମିଲନାଡୁ ଓ ପୁଦୁଚେରୀର ପାରମ୍ପରିକ ସୌର ନବବର୍ଷ (ଚିତ୍ତିରାଇ ୧) ଓ ମଙ୍ଗଳ କାନୀ ଦର୍ଶନ।';
         descHi = 'तमिलनाडु एवं पुदुचेरी का पारंपरिक सौर नववर्ष (चित्तिरई 1) एवं कन्नी दर्शन।';
         descEn = 'Traditional Tamil Solar New Year celebrated in Tamil Nadu & Puducherry on Chithirai 1.';
         govt = stateEn === 'Tamil Nadu' || stateEn === 'Puducherry';
@@ -694,7 +694,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         sOr = 'ଥାଇ ପୋଙ୍ଗଲ (ମକର ସଂକ୍ରାନ୍ତି)';
         sHi = 'थाई पोंगल (मकर संक्रांति)';
         sEn = 'Thai Pongal (Makara Sankranti)';
-        descOr = 'ତାମିଲନାଡ଼ୁର ସୂର୍ଯ୍ୟ-କୃଷି କୃତଜ୍ଞତା ମହୋତ୍ସବ — ସକାରାଇ ପୋଙ୍ଗଲ ଓ କୋଲମ ଅଙ୍କନ।';
+        descOr = 'ତାମିଲନାଡୁର ସୂର୍ଯ୍ୟ-କୃଷି କୃତଜ୍ଞତା ମହୋତ୍ସବ — ସକାରାଇ ପୋଙ୍ଗଲ ଓ କୋଲମ ଅଙ୍କନ।';
         descHi = 'तमिलनाडु का महापर्व थाई पोंगल — सूर्य देव व नव अन्न को समर्पित धन्यवाद उत्सव।';
         descEn = 'Premier Tamil harvest festival welcoming Thai month with sweet Sakkarai Pongal & Surya worship.';
         govt = true;
@@ -816,7 +816,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
         nameHi: 'मट्टू पोंगल एवं तिरुवल्लुवर दिवस',
         nameEn: 'Mattu Pongal & Thiruvalluvar Day',
         type: 'major',
-        descriptionOr: 'ତାମିଲନାଡ଼ୁରେ ଗୋ-ମହିମା ପୂଜନ ଓ ସନ୍ଥ କବି ତିରୁବଲ୍ଲୁଭର ଦିବସ।',
+        descriptionOr: 'ତାମିଲନାଡୁରେ ଗୋ-ମହିମା ପୂଜନ ଓ ସନ୍ଥ କବି ତିରୁବଲ୍ଲୁଭର ଦିବସ।',
         descriptionHi: 'तमिलनाडु में कृषक पशुधन वंदना एवं संत कवि तिरुवल्लुवर दिवस।',
         descriptionEn: 'Tamil festival honoring cattle and celebrating saint-poet Thiruvalluvar.',
         isGovernmentHoliday: true,
@@ -901,7 +901,7 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
       nameHi: 'कार्तिगई दीपम (दक्षिण भारत दीप पर्व)',
       nameEn: 'Karthigai Deepam',
       type: 'major',
-      descriptionOr: 'ତାମିଲନାଡ଼ୁ ଓ କେରଳର ପ୍ରାଚୀନ ଦୀପ ପର୍ବ; କାର୍ତ୍ତିଗାଇ ମାସର କୃତ୍ତିକା ନକ୍ଷତ୍ର ସନ୍ଧ୍ୟାରେ ଦୀପ ଜଳାଯାଏ।',
+      descriptionOr: 'ତାମିଲନାଡୁ ଓ କେରଳର ପ୍ରାଚୀନ ଦୀପ ପର୍ବ; କାର୍ତ୍ତିଗାଇ ମାସର କୃତ୍ତିକା ନକ୍ଷତ୍ର ସନ୍ଧ୍ୟାରେ ଦୀପ ଜଳାଯାଏ।',
       descriptionHi: 'तमिलनाडु व केरल का प्राचीन दीप पर्व; कार्तिगई मास के कृत्तिका नक्षत्र की संध्या को दीप जलाए जाते हैं।',
       descriptionEn: 'Ancient Tamil & Kerala festival of lamps, lit in the evening of the Krittika star of the month Karthigai.',
       isGovernmentHoliday: false,
@@ -1459,11 +1459,11 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
     if (isKulluDussehraStart && !isVijayaDashamiDay) {
       festivals.push({
         id: 'kullu_dussehra',
-        nameOr: 'କୁଲ୍ଲୁ ଦସହରା ଆରମ୍ଭ (ରଘୁନାଥଜୀ ରଥଯାତ୍ରା)',
+        nameOr: 'କୁଲ୍ଲୁ ଦଶହରା ଆରମ୍ଭ (ରଘୁନାଥଜୀ ରଥଯାତ୍ରା)',
         nameHi: 'कुल्लू दशहरा प्रारंभ (रघुनाथ जी रथयात्रा)',
         nameEn: 'Kullu Dussehra begins (Raghunath Ji Rath Yatra)',
         type: 'jatra',
-        descriptionOr: 'ଢାଲପୁର ମଇଦାନରେ ସପ୍ତାହବ୍ୟାପୀ ଅନ୍ତର୍ଜାତୀୟ କୁଲ୍ଲୁ ଦସହରା ଆରମ୍ଭ ଓ ଭଗବାନ ରଘୁନାଥଙ୍କ ରଥଯାତ୍ରା।',
+        descriptionOr: 'ଢାଲପୁର ମଇଦାନରେ ସପ୍ତାହବ୍ୟାପୀ ଅନ୍ତର୍ଜାତୀୟ କୁଲ୍ଲୁ ଦଶହରା ଆରମ୍ଭ ଓ ଭଗବାନ ରଘୁନାଥଙ୍କ ରଥଯାତ୍ରା।',
         descriptionHi: 'ढालपुर मैदान में सप्ताह भर चलने वाला अंतर्राष्ट्रीय कुल्लू दशहरा प्रारंभ एवं भगवान रघुनाथ की रथयात्रा।',
         descriptionEn: 'The week-long International Kullu Dussehra opens at Dhalpur Maidan with Lord Raghunath’s Rath Yatra.',
         isGovernmentHoliday: false,
@@ -1477,14 +1477,14 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
       festivals.push({
         id: 'vijaya_dashami',
         nameOr: isHP
-          ? 'କୁଲ୍ଲୁ ଦସହରା ଓ ବିଜୟା ଦଶମୀ'
+          ? 'କୁଲ୍ଲୁ ଦଶହରା ଓ ବିଜୟା ଦଶମୀ'
           : isCG
-          ? 'ବସ୍ତର ଦସହରା ଓ ବିଜୟା ଦଶମୀ'
+          ? 'ବସ୍ତର ଦଶହରା ଓ ବିଜୟା ଦଶମୀ'
           : isKL
           ? 'ବିଦ୍ୟାରମ୍ଭମ୍ ଓ ବିଜୟା ଦଶମୀ'
           : isAS
           ? 'ଶ୍ରୀମନ୍ତ ଶଙ୍କରଦେବ ଜନ୍ମୋତ୍ସବ ଓ ବିଜୟା ଦଶମୀ'
-          : 'ବିଜୟା ଦଶମୀ / ଦସହରା',
+          : 'ବିଜୟା ଦଶମୀ / ଦଶହରା',
         nameHi: isHP
           ? 'कुल्लू दशहरा एवं विजयादशमी'
           : isCG
@@ -1507,9 +1507,9 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
           : 'Vijaya Dashami / Dussehra',
         type: 'major',
         descriptionOr: isHP
-          ? 'ବିଶ୍ୱପ୍ରସିଦ୍ଧ କୁଲ୍ଲୁ ଦସହରା ଆରମ୍ଭ, ରଘୁନାଥଜୀ ରଥଯାତ୍ରା ଓ ବିଜୟା ଦଶମୀ ମହୋତ୍ସବ।'
+          ? 'ବିଶ୍ୱପ୍ରସିଦ୍ଧ କୁଲ୍ଲୁ ଦଶହରା ଆରମ୍ଭ, ରଘୁନାଥଜୀ ରଥଯାତ୍ରା ଓ ବିଜୟା ଦଶମୀ ମହୋତ୍ସବ।'
           : isCG
-          ? '୭୫-ଦିନିଆ ଐତିହାସିକ ବସ୍ତର ଦସହରା, ମା’ ଦନ୍ତେଶ୍ୱରୀ ବନ୍ଦନା ଓ ବିଜୟା ଦଶମୀ।'
+          ? '୭୫-ଦିନିଆ ଐତିହାସିକ ବସ୍ତର ଦଶହରା, ମା’ ଦନ୍ତେଶ୍ୱରୀ ବନ୍ଦନା ଓ ବିଜୟା ଦଶମୀ।'
           : isKL
           ? 'କେରଳର ପବିତ୍ର ବିଦ୍ୟାରମ୍ଭମ୍ (ଏଝୁତିନିରୁତ୍ଥୁ) ଶିଶୁ ଅକ୍ଷରାରମ୍ଭ ସଂସ୍କାର ଓ ବିଜୟା ଦଶମୀ।'
           : isAS
@@ -2052,13 +2052,13 @@ export function buildNonOdishaStateFestivals(ctx: StateFestivalContext): {
       const isJKHerath = stateEn === 'Jammu and Kashmir';
       festivals.push({
         id: 'shiva_ratri',
-        nameOr: isJKHerath ? 'ହେରାଥ (ମହାଶିବରାତ୍ରୀ)' : 'ମହାଶିବରାତ୍ରୀ',
+        nameOr: isJKHerath ? 'ହେରାଥ (ମହାଶିବରାତ୍ରି)' : 'ମହାଶିବରାତ୍ରି',
         nameHi: isJKHerath ? 'हेराथ (कश्मीरी महाशिवरात्रि)' : 'महाशिवरात्रि',
         nameEn: isJKHerath ? 'Herath (Maha Shivaratri)' : 'Maha Shivaratri',
         type: 'major',
         descriptionOr: isJKHerath
-          ? 'କାଶ୍ମୀରର ପବିତ୍ର ହେରାଥ (ହର-ରାତ୍ରୀ) ମହାଶିବରାତ୍ରୀ ପୂଜନ, ବାଟୁକ ଭୈରବ ଆରାଧନା ଓ ଜାଗରଣ।'
-          : 'ଦେବାଧିଦେବ ମହାଦେବଙ୍କ ପବିତ୍ର ମହାଶିବରାତ୍ରୀ ବ୍ରତ, ରୁଦ୍ରାଭିଷେକ ଓ ନିଶୀଥ ଜାଗରଣ।',
+          ? 'କାଶ୍ମୀରର ପବିତ୍ର ହେରାଥ (ହର-ରାତ୍ରି) ମହାଶିବରାତ୍ରି ପୂଜନ, ବାଟୁକ ଭୈରବ ଆରାଧନା ଓ ଜାଗରଣ।'
+          : 'ଦେବାଧିଦେବ ମହାଦେବଙ୍କ ପବିତ୍ର ମହାଶିବରାତ୍ରି ବ୍ରତ, ରୁଦ୍ରାଭିଷେକ ଓ ନିଶୀଥ ଜାଗରଣ।',
         descriptionHi: isJKHerath
           ? 'कश्मीर का पावन हेराथ (हर-रात्रि) महाशिवरात्रि, वटुक भैरव पूजन एवं अखरोट प्रसाद परंपरा।'
           : 'देवाधिदेव महादेव की रात्रि — पावन उपवास, रुद्राभिषेक एवं चार प्रहर जागरण।',

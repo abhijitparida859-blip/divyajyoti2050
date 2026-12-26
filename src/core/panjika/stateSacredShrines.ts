@@ -91,7 +91,7 @@ export const STATE_SACRED_SHRINES: Record<string, StateSacredShrineMeta> = {
       en: 'Maa Kamakhya Shakti Peetha Temple',
     },
     sacredPlace: {
-      or: 'ନୀଳାଚଳ ପାହାଡ଼, ଗୌହାଟୀ',
+      or: 'ନୀଳାଚଳ ପାହାଡ଼, ଗୌହାଟି',
       hi: 'नीलाचल पर्वत, गुवाहाटी',
       en: 'Nilachal Hill, Guwahati',
     },
@@ -129,7 +129,7 @@ export const STATE_SACRED_SHRINES: Record<string, StateSacredShrineMeta> = {
       en: 'Sri Chandi Mandir & Mata Mansa Devi',
     },
     sacredPlace: {
-      or: 'ଶିବାଳିକ, ଚଣ୍ଡିଗଡ଼',
+      or: 'ଶିବାଳିକ, ଚଣ୍ଡୀଗଡ଼',
       hi: 'शिवालिक, चंडीगढ़',
       en: 'Shivalik Foothills, Chandigarh',
     },
@@ -585,7 +585,7 @@ export const STATE_SACRED_SHRINES: Record<string, StateSacredShrineMeta> = {
       en: 'Madurai Meenakshi Amman Temple',
     },
     sacredPlace: {
-      or: 'ମଦୁରାଇ, ତାମିଲନାଡ଼ୁ',
+      or: 'ମଦୁରାଇ, ତାମିଲନାଡୁ',
       hi: 'मदुरै, तमिलनाडु',
       en: 'Madurai, Tamil Nadu',
     },

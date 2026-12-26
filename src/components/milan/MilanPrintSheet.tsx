@@ -882,7 +882,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
           : 'Please note:'}
       </b>{' '}
       {langKey === 'or'
-        ? 'ଏହି ଯୋତକ ମେଳକ ରିପୋର୍ଟ ଲାହିରି ଅୟନାଂଶ ଓ ଅଷ୍ଟକୂଟ ଗଣନା ଉପରେ ଆଧାରିତ। ଏହା କେବଳ ଶିକ୍ଷାଗତ, ଆଧ୍ୟାତ୍ମିକ ଓ ସାଂସ୍କୃତିକ ମାର୍ଗଦର୍ଶନ ନିମନ୍ତେ ଉଦ୍ଦିଷ୍ଟ — ଚିକିତ୍ସା, ଆଇନଗତ କିମ୍ବା ବ୍ୟକ୍ତିଗତ ନିଷ୍ପତ୍ତିର ବିକଳ୍ପ ନୁହେଁ।'
+        ? 'ଏହି ଯୋଟକ ମେଳକ ରିପୋର୍ଟ ଲାହିରି ଅୟନାଂଶ ଓ ଅଷ୍ଟକୂଟ ଗଣନା ଉପରେ ଆଧାରିତ। ଏହା କେବଳ ଶିକ୍ଷାଗତ, ଆଧ୍ୟାତ୍ମିକ ଓ ସାଂସ୍କୃତିକ ମାର୍ଗଦର୍ଶନ ନିମନ୍ତେ ଉଦ୍ଦିଷ୍ଟ — ଚିକିତ୍ସା, ଆଇନଗତ କିମ୍ବା ବ୍ୟକ୍ତିଗତ ନିଷ୍ପତ୍ତିର ବିକଳ୍ପ ନୁହେଁ।'
         : langKey === 'hi'
         ? 'यह गुण-मिलान रिपोर्ट लाहिरी अयनांश व अष्टकूट गणना पर आधारित है। यह केवल शैक्षणिक, आध्यात्मिक व सांस्कृतिक मार्गदर्शन हेतु है — चिकित्सा, कानूनी या व्यक्तिगत निर्णय का विकल्प नहीं है।'
         : 'This compatibility report is worked out with the Lahiri ayanamsha and the Ashtakoota rules, for educational, spiritual, and cultural guidance only; it does not substitute medical, legal, or personal counseling.'}
@@ -1620,7 +1620,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
                       {langKey === 'or'
                         ? 'ଅଧ୍ୟାୟ ୬ — ବର ଓ କନ୍ୟାଙ୍କ ନବଗ୍ରହ ନିରୟଣ ସ୍ଫୁଟ ଓ ନବାଂଶ (D9)'
                         : langKey === 'hi'
-                        ? 'अध्याय ६ — वर व कन्या की नवग्रह निरयन स्थिति व नवांश (D9)'
+                        ? 'अध्याय ६ — वर व कन्या की नवग्रह निरयण स्थिति व नवांश (D9)'
                         : 'Chapter 6 — The nine planets of both, with Navamsha (D9)'}
                     </span>
                     <span className="milan-sec-sub-light">

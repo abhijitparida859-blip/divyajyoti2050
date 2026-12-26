@@ -41,7 +41,7 @@ export const MILAN_HUBS: MilanHub[] = [
     tone: 'accent',
     icon: Star,
     tools: [
-      { id: 'kootas', label: { or: '୮ କୁଟ', hi: '८ कूट', en: '8 Kootas' }, icon: Star },
+      { id: 'kootas', label: { or: '୮ କୂଟ', hi: '८ कूट', en: '8 Kootas' }, icon: Star },
       { id: 'extras', label: { or: 'ରଜ୍ଜୁ, ବେଧ ଓ ଗୋତ୍ର', hi: 'रज्जु, वेध व गोत्र', en: 'Rajju, Vedha & Gotra' }, icon: ScrollText },
     ],
   },

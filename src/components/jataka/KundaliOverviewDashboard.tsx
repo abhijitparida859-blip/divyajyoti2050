@@ -477,7 +477,7 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
             >
               <Hand className="w-3.5 h-3.5 text-dj-info shrink-0" />
               <span className="truncate">
-                {language === 'or' ? 'ହସ୍ତରେଖା ମିଳାନ' : language === 'hi' ? 'हस्तरेखा से जाँचें' : 'Cross-Check Palm'}
+                {language === 'or' ? 'ହସ୍ତରେଖା ମେଳକ' : language === 'hi' ? 'हस्तरेखा से जाँचें' : 'Cross-Check Palm'}
               </span>
             </button>
             <button

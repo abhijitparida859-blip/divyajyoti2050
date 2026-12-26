@@ -32,7 +32,9 @@ export default {
       },
       fontFamily: {
         sans: ['Outfit', 'Noto Sans Devanagari', 'Noto Sans Oriya', 'sans-serif'],
-        serif: ['Rozha One', 'serif']
+        // Every family names an Odia font: without one the phone's own font is used, and many of those break joined letters
+        serif: ['Rozha One', 'Noto Serif Devanagari', 'Noto Serif Oriya', 'serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'Noto Sans Devanagari', 'Noto Sans Oriya', 'monospace']
       },
       animation: {
         'spin-slow': 'spin 40s linear infinite',

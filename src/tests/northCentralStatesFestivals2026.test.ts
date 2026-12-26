@@ -38,7 +38,7 @@ const NORTH_CENTRAL_SPECS: Batch1StateSpec[] = [
   { stateEn: 'Delhi', cityEn: 'New Delhi', cityHi: 'नई दिल्ली', cityOr: 'ନୂଆଦିଲ୍ଲୀ', lat: 28.6139, lon: 77.209, expectedEdition: 'kashi_purnimanta' },
   { stateEn: 'Haryana', cityEn: 'Gurugram', cityHi: 'गुरुग्राम', cityOr: 'ଗୁରୁଗ୍ରାମ', lat: 28.4595, lon: 77.0266, expectedEdition: 'kashi_purnimanta' },
   { stateEn: 'Punjab', cityEn: 'Amritsar', cityHi: 'अमृतसर', cityOr: 'ଅମୃତସର', lat: 31.634, lon: 74.8723, expectedEdition: 'punjab_bikrami' },
-  { stateEn: 'Chandigarh', cityEn: 'Chandigarh', cityHi: 'चंडीगढ़', cityOr: 'ଚଣ୍ଡିଗଡ଼', lat: 30.7333, lon: 76.7794, expectedEdition: 'punjab_bikrami' },
+  { stateEn: 'Chandigarh', cityEn: 'Chandigarh', cityHi: 'चंडीगढ़', cityOr: 'ଚଣ୍ଡୀଗଡ଼', lat: 30.7333, lon: 76.7794, expectedEdition: 'punjab_bikrami' },
   { stateEn: 'Uttarakhand', cityEn: 'Dehradun', cityHi: 'देहरादून', cityOr: 'ଡେରାଡୁନ୍', lat: 30.3165, lon: 78.0322, expectedEdition: 'kashi_purnimanta' },
   { stateEn: 'Himachal Pradesh', cityEn: 'Shimla', cityHi: 'शिमला', cityOr: 'ଶିମଲା', lat: 31.1048, lon: 77.1734, expectedEdition: 'kashi_purnimanta' },
   { stateEn: 'Jammu and Kashmir', cityEn: 'Srinagar', cityHi: 'श्रीनगर', cityOr: 'ଶ୍ରୀନଗର', lat: 34.0837, lon: 74.7973, expectedEdition: 'kashi_purnimanta' },

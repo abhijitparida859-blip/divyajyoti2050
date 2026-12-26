@@ -353,7 +353,7 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
       const how = await savePosterImage(dataUrl, fileName);
       setNote({
         good: true,
-        text: how === 'native_android' ? L('ଛବି ଗ୍ୟାଲେରୀରେ ସେଭ୍ ହେଲା।', 'फोटो गैलरी में सेव हो गई।', 'Picture saved to your gallery.') : L('ଛବି ସେଭ୍ ହେଲା।', 'फोटो सेव हो गई।', 'Picture saved.'),
+        text: how === 'native_android' ? L('ଛବି ଗ୍ୟାଲେରିରେ ସେଭ୍ ହେଲା।', 'फोटो गैलरी में सेव हो गई।', 'Picture saved to your gallery.') : L('ଛବି ସେଭ୍ ହେଲା।', 'फोटो सेव हो गई।', 'Picture saved.'),
       });
     } catch {
       cannot();
@@ -389,7 +389,7 @@ export const ViralDhyanaCardModal: React.FC<Props> = ({
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-dj-accent" />
             <h3 className="text-sm sm:text-base font-black text-dj-text">
-              {L('ଧ୍ୟାନ ସେୟାର୍ କାର୍ଡ', 'ध्यान शेयर कार्ड', 'Meditation share card')}
+              {L('ଧ୍ୟାନ ଶେୟାର୍ କାର୍ଡ', 'ध्यान शेयर कार्ड', 'Meditation share card')}
             </h3>
           </div>
           <button

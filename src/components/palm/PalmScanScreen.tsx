@@ -168,7 +168,7 @@ export const PalmScanScreen: React.FC<PalmScanScreenProps> = ({ lang, look, hand
     if (!md?.getUserMedia) {
       setMessage(
         t({
-          or: 'ଏଠାରେ କ୍ୟାମେରା ଖୋଲିପାରିଲା ନାହିଁ। ଗ୍ୟାଲେରୀରୁ ହାତର ଫଟୋ ବାଛନ୍ତୁ।',
+          or: 'ଏଠାରେ କ୍ୟାମେରା ଖୋଲିପାରିଲା ନାହିଁ। ଗ୍ୟାଲେରିରୁ ହାତର ଫଟୋ ବାଛନ୍ତୁ।',
           hi: 'यहाँ कैमरा नहीं खुल सका। गैलरी से हाथ की फोटो चुनें।',
           en: 'The camera cannot open here. Pick a photo of your hand from the gallery.',
         })
@@ -198,12 +198,12 @@ export const PalmScanScreen: React.FC<PalmScanScreenProps> = ({ lang, look, hand
       setMessage(
         name === 'NotAllowedError' || name === 'SecurityError'
           ? t({
-              or: 'କ୍ୟାମେରା ଅନୁମତି ମିଳିଲା ନାହିଁ। ଫୋନ୍ ସେଟିଂସରେ ଅନୁମତି ଦିଅନ୍ତୁ, କିମ୍ବା ଗ୍ୟାଲେରୀରୁ ଫଟୋ ବାଛନ୍ତୁ।',
+              or: 'କ୍ୟାମେରା ଅନୁମତି ମିଳିଲା ନାହିଁ। ଫୋନ୍ ସେଟିଂସରେ ଅନୁମତି ଦିଅନ୍ତୁ, କିମ୍ବା ଗ୍ୟାଲେରିରୁ ଫଟୋ ବାଛନ୍ତୁ।',
               hi: 'कैमरे की अनुमति नहीं मिली। फोन की सेटिंग में अनुमति दें, या गैलरी से फोटो चुनें।',
               en: 'Camera permission was not given. Allow it in the phone settings, or pick a photo from the gallery.',
             })
           : t({
-              or: 'କ୍ୟାମେରା ମିଳିଲା ନାହିଁ। ଗ୍ୟାଲେରୀରୁ ଫଟୋ ବାଛନ୍ତୁ।',
+              or: 'କ୍ୟାମେରା ମିଳିଲା ନାହିଁ। ଗ୍ୟାଲେରିରୁ ଫଟୋ ବାଛନ୍ତୁ।',
               hi: 'कैमरा नहीं मिला। गैलरी से फोटो चुनें।',
               en: 'No camera was found. Pick a photo from the gallery.',
             })
@@ -537,7 +537,7 @@ export const PalmScanScreen: React.FC<PalmScanScreenProps> = ({ lang, look, hand
                 <span className={side}>
                   <ImageUp className="h-6 w-6" aria-hidden="true" />
                 </span>
-                {t({ or: 'ଗ୍ୟାଲେରୀ', hi: 'गैलरी', en: 'Gallery' })}
+                {t({ or: 'ଗ୍ୟାଲେରି', hi: 'गैलरी', en: 'Gallery' })}
               </button>
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
 

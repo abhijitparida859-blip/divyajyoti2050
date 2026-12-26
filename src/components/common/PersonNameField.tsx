@@ -232,7 +232,7 @@ export const PersonNameField: React.FC<PersonNameFieldProps> = ({ language, valu
           {more && (
             <p className="text-xs text-dj-muted">
               {L(
-                'ଠିକ୍ ବନାନ ନାହିଁ? ଫୋନ୍ ର ଓଡ଼ିଆ କୀବୋର୍ଡରେ ଲେଖନ୍ତୁ, ସେମିତି ହିଁ ରହିବ।',
+                'ଠିକ୍ ବନାନ ନାହିଁ? ଫୋନ୍ ର ଓଡ଼ିଆ କିବୋର୍ଡରେ ଲେଖନ୍ତୁ, ସେମିତି ହିଁ ରହିବ।',
                 'सही नहीं मिली? फ़ोन के हिंदी कीबोर्ड से लिखें, वैसी ही रहेगी।',
                 'Not here? Type it with the phone keyboard of your language; it stays as typed.',
               )}

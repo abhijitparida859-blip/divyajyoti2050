@@ -440,7 +440,7 @@ export const ViralMilanCardModal: React.FC<Props> = ({
       const how = await savePosterImage(dataUrl, fileName());
       setStatusMsg(
         how === 'native_android'
-          ? L('✓ କାର୍ଡ ଗ୍ୟାଲେରୀରେ ସେଭ୍ ହେଲା', '✓ कार्ड गैलरी में सेव हुआ', '✓ Card saved to the gallery')
+          ? L('✓ କାର୍ଡ ଗ୍ୟାଲେରିରେ ସେଭ୍ ହେଲା', '✓ कार्ड गैलरी में सेव हुआ', '✓ Card saved to the gallery')
           : L('✓ କାର୍ଡ ସେଭ୍ ହେଲା', '✓ कार्ड सेव हुआ', '✓ Card saved')
       );
     } catch {

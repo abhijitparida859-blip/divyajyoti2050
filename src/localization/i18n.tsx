@@ -1,3 +1,4 @@
+import { loadAppFonts } from '../core/ui/appFonts';
 import { dayPart } from '../core/ui/dayPart';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import en from './en.json';
@@ -332,6 +333,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [language]);
 
   const setLanguage = (lang: Language) => {
+    void loadAppFonts(lang);
     setLangState(lang);
     try {
       if (typeof localStorage !== 'undefined') {

@@ -298,7 +298,7 @@ export const LookWelcome: React.FC<LookWelcomeProps> = ({ language, look, hand, 
           <div className="grid grid-cols-2 gap-2">
             <button type="button" data-testid="palm-start-gallery" disabled={busy} onClick={onGallery} className={second}>
               <ImageIcon className="h-[1.125rem] w-[1.125rem] shrink-0 text-dj-accent" aria-hidden="true" />
-              {busy ? t({ or: 'ଫଟୋ ପଢ଼ାଯାଉଛି…', hi: 'फोटो पढ़ी जा रही है…', en: 'Reading…' }) : t({ or: 'ଗ୍ୟାଲେରୀ ଫଟୋ', hi: 'गैलरी से फोटो', en: 'From gallery' })}
+              {busy ? t({ or: 'ଫଟୋ ପଢ଼ାଯାଉଛି…', hi: 'फोटो पढ़ी जा रही है…', en: 'Reading…' }) : t({ or: 'ଗ୍ୟାଲେରି ଫଟୋ', hi: 'गैलरी से फोटो', en: 'From gallery' })}
             </button>
             <button type="button" data-testid="palm-start-manual" disabled={busy} onClick={onManual} className={second}>
               <PenLine className="h-[1.125rem] w-[1.125rem] shrink-0 text-dj-accent" aria-hidden="true" />

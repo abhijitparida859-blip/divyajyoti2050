@@ -787,7 +787,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         en: 'Rameswaram',
       },
       state: {
-        or: 'ତାମିଲନାଡ଼ୁ',
+        or: 'ତାମିଲନାଡୁ',
         hi: 'तमिलनाडु',
         en: 'Tamil Nadu',
       },
@@ -1767,7 +1767,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-dj-text/5 hover:bg-dj-text/10 border border-dj-text/15 text-dj-text text-xs font-bold transition-all cursor-pointer active:scale-95"
         >
           <Share2 className="w-3.5 h-3.5 text-dj-accent" />
-          <span>{language === 'or' ? 'PDF ସେୟାର' : language === 'hi' ? 'PDF शेयर' : 'Share PDF'}</span>
+          <span>{language === 'or' ? 'PDF ଶେୟାର' : language === 'hi' ? 'PDF शेयर' : 'Share PDF'}</span>
         </button>
       </div>
 
@@ -1818,7 +1818,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
           <button
             onClick={() => scrollTabs('right')}
             className="p-2 rounded-xl bg-dj-surface-2 border border-dj-line/80 text-dj-accent hover:bg-dj-surface hover:border-dj-accent active:scale-95 transition-all shrink-0 cursor-pointer shadow-md"
-            title={language === 'or' ? 'ଡ଼ାହାଣକୁ ସ୍କ୍ରୋଲ୍' : language === 'hi' ? 'दाएँ स्क्रॉल करें' : 'Scroll Right'}
+            title={language === 'or' ? 'ଡାହାଣକୁ ସ୍କ୍ରୋଲ୍' : language === 'hi' ? 'दाएँ स्क्रॉल करें' : 'Scroll Right'}
           >
             <ChevronRight className="w-4 h-4" />
           </button>
