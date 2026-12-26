@@ -9,7 +9,7 @@ const FAMILIES: Record<string, string[]> = {
   or: ['600 20px "Noto Sans Oriya"', '700 20px "Noto Serif Oriya"', '700 20px "Baloo Bhaina 2"'],
   hi: ['600 20px "Noto Sans Devanagari"', '700 20px "Noto Serif Devanagari"', '400 20px "Rozha One"', '400 20px "Yatra One"'],
 };
-const SAMPLE: Record<string, string> = { or: 'ଓଁ ଶ୍ରୀ', hi: 'ॐ श्री' };
+const SAMPLE: Record<string, string> = { or: 'ଓଁ ଶ୍ରୀ।', hi: 'ॐ श्री' };
 
 /** Never waits longer than `most`: a slow line must not hold the app back. */
 export function loadAppFonts(lang: string | null | undefined, most = 1200): Promise<void> {
