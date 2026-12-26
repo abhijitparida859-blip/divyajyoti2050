@@ -6,7 +6,7 @@
 // Coming vrats and fast days come from the app's own calendar engine at the saved place.
 import { calculateOdiaCalendarDay, type DynamicOdiaDayInfo } from '../panjika/odia_calendar_engine';
 import { isVratFestival, extraVratsOf } from '../panjika/monthlyVrats';
-import { loadJapaDailyHistory } from '../japa/anushthanaEngine';
+import { loadJapaDailyHistory } from '../japa/japaDays';
 import { longestJapaStreak } from '../japa/japaHistory';
 import { cleanDhyanaDays, dhyanaMinutes, longestDhyanaStreak } from '../meditation/dhyanaHistory';
 import { type DailyPlace, type Tri, addDays, dateKey, fromKey, readJson, writeJson, announceDailyChange } from './dailyCommon';

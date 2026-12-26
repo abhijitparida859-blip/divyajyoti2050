@@ -1659,7 +1659,7 @@ html.dj-lens-hold, html.dj-lens-hold * { -webkit-user-select: none !important; u
   border: 3px solid #f5d67b; background: #2a1509; color: #ffe9b0; font-size: 15px; font-weight: 700; line-height: 1;
 }
 .dj-lens-hint {
-  position: absolute; left: 50%; translate: -50% 0; width: max-content; max-width: 88vw; margin: 0; padding: 10px 16px; border-radius: 16px;
+  position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: 88vw; margin: 0; padding: 10px 16px; border-radius: 16px;
   background: rgb(24 12 6 / 0.94); color: #ffeec7; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; text-align: center;
 }
 /* The long glass, for reading a line */

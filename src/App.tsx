@@ -21,13 +21,7 @@ import { PanjikaView } from './components/panjika/PanjikaView';
 import { AccountVaultModal } from './components/commerce/AccountVaultModal';
 import { WelcomeOnboardingModal } from './components/commerce/WelcomeOnboardingModal';
 import { entitlementService } from './core/commerce/entitlementService';
-import {
-  buildBriefingFromSavedProfile,
-  fireDailyHoroscopeAlert,
-  loadDailyNotifPrefs,
-  loadPrimaryDailyProfile,
-  shouldFireTodayNotification,
-} from './core/jataka/daily_horoscope_service';
+import { loadDailyNotifPrefs, loadPrimaryDailyProfile, shouldFireTodayNotification } from './core/jataka/dailyProfile';
 import { hasNativeReminders } from './core/daily/dailyReminders';
 import { OPEN_COMPASS_EVENT } from './core/ui/compass';
 import { OPEN_PRINT_STUDIO_EVENT } from './core/ui/printStudio';
@@ -40,6 +34,7 @@ import { useHomeWidgetSync } from './core/widget/useHomeWidgetSync';
 import { useBackToClose } from './core/ui/useBackToClose';
 import { useVisibilitySafeInterval } from './core/perf/useFrameThrottle';
 import { whenQuiet } from './core/perf/whenQuiet';
+import { isMissingPart } from './core/perf/newVersion';
 import { SoundPageHost } from './components/layout/SoundPageHost';
 import { RunningBar } from './components/layout/RunningBar';
 import { getSavedUserLocation, LOCATION_CHANGED_EVENT } from './core/geo/mobileLocationService';
@@ -95,12 +90,25 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
         this.props.language ||
         (typeof localStorage !== 'undefined' ? (localStorage.getItem('divyajyoti_lang') as 'or' | 'hi' | 'en' | null) : null) ||
         'hi';
-      const title =
-        lang === 'or'
+      // A part of the website that did not load stays missing until the page is opened again.
+      const missing = isMissingPart(this.state.error);
+      const title = missing
+        ? lang === 'or'
+          ? 'ଏହି ଅଂଶ ଖୋଲିଲା ନାହିଁ'
+          : lang === 'hi'
+          ? 'यह हिस्सा नहीं खुला'
+          : 'This part did not open'
+        : lang === 'or'
           ? 'ପ୍ରଦର୍ଶନରେ ତ୍ରୁଟି ଦେଖାଦେଇଛି'
           : lang === 'hi'
           ? 'प्रदर्शन में त्रुटि आई है'
           : 'Display Error Encountered';
+      const why =
+        lang === 'or'
+          ? 'ଇଣ୍ଟରନେଟ୍ ଦେଖି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ। ସେଭ୍ ହୋଇଥିବା ସବୁ ଯେମିତି ଥିଲା ସେମିତି ଅଛି।'
+          : lang === 'hi'
+          ? 'इंटरनेट देखकर फिर कोशिश करें। सहेजा हुआ सब कुछ वैसा ही है।'
+          : 'Check the internet and try again. Everything you saved is still there.';
       const retryLabel =
         lang === 'or'
           ? '🔄 ପୁନର୍ବାର ଚେଷ୍ଟା କରନ୍ତୁ'
@@ -111,13 +119,17 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
         <div className="p-8 bg-cosmic-950/90 border border-rose-500/40 rounded-3xl text-center space-y-4 my-8 max-w-2xl mx-auto">
           <div className="text-4xl">⚠️</div>
           <h2 className="text-xl font-bold text-rose-300 font-serif">{title}</h2>
-          <p className="text-xs text-slate-300 font-mono bg-black/50 p-3 rounded-xl max-w-xl mx-auto overflow-x-auto text-left">
-            {this.state.error?.message || 'Unknown error occurred'}
-          </p>
+          {missing ? (
+            <p className="text-sm text-slate-200 max-w-xl mx-auto">{why}</p>
+          ) : (
+            <p className="text-xs text-slate-300 font-mono bg-black/50 p-3 rounded-xl max-w-xl mx-auto overflow-x-auto text-left">
+              {this.state.error?.message || 'Unknown error occurred'}
+            </p>
+          )}
           <button
             type="button"
-            onClick={() => this.setState({ hasError: false, error: null })}
-            className="px-5 py-2.5 bg-gradient-to-r from-cosmic-gold to-amber-500 text-cosmic-950 font-bold text-xs rounded-xl cursor-pointer hover:shadow-lg transition-all"
+            onClick={() => (missing ? window.location.reload() : this.setState({ hasError: false, error: null }))}
+            className="min-h-[2.75rem] px-5 py-2.5 bg-gradient-to-r from-cosmic-gold to-amber-500 text-cosmic-950 font-bold text-xs rounded-xl cursor-pointer hover:shadow-lg transition-all"
           >
             {retryLabel}
           </button>
@@ -268,7 +280,7 @@ const MainAppContent: React.FC = () => {
     }
   }, [startTabTransition, scrollPageToTop]);
 
-  // Deep-link support: SevaMandala cards & any hash navigation switch tabs live.
+  // Deep-link support: any hash navigation switch tabs live.
   React.useEffect(() => {
     const onHashChange = () => {
       const h = window.location.hash.replace('#', '').toLowerCase();
@@ -329,18 +341,25 @@ const MainAppContent: React.FC = () => {
   }, []);
 
   // Daily Horoscope Notification Scheduler (runs cleanly when app opens or minute passes configured alarm time)
+  // The Kundali engine is large, so it is loaded only in the minute the note is due.
+  const alarmBusyRef = React.useRef(false);
   const checkDailyHoroscopeAlarm = useCallback(() => {
-    const profile = loadPrimaryDailyProfile();
-    if (!profile) return;
-    const prefs = loadDailyNotifPrefs();
-    if (!shouldFireTodayNotification(prefs)) return;
-    try {
-      const { briefing } = buildBriefingFromSavedProfile(profile, new Date());
-      const langKey = (language === 'or' || language === 'hi' ? language : 'en') as 'or' | 'hi' | 'en';
-      // In the Android app the phone's own note has rung already (dailyReminders.ts).
-      const payload = fireDailyHoroscopeAlert(briefing, profile.nativeName, langKey, { silent: hasNativeReminders() });
-      setMorningBanner(payload);
-    } catch { /* ignore */ }
+    const due = () => (shouldFireTodayNotification(loadDailyNotifPrefs()) ? loadPrimaryDailyProfile() : null);
+    if (alarmBusyRef.current || !due()) return;
+    alarmBusyRef.current = true;
+    import('./core/jataka/daily_horoscope_service')
+      .then(({ buildBriefingFromSavedProfile, fireDailyHoroscopeAlert }) => {
+        const profile = due();
+        if (!profile) return;
+        const { briefing } = buildBriefingFromSavedProfile(profile, new Date());
+        const langKey = (language === 'or' || language === 'hi' ? language : 'en') as 'or' | 'hi' | 'en';
+        // In the Android app the phone's own note has rung already (dailyReminders.ts).
+        setMorningBanner(fireDailyHoroscopeAlert(briefing, profile.nativeName, langKey, { silent: hasNativeReminders() }));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        alarmBusyRef.current = false;
+      });
   }, [language]);
 
   useEffect(() => {

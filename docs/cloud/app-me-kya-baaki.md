@@ -2,6 +2,30 @@
 
 Har page ki jaanch apna hissa jodti hai. Kuch bhi yahan se aapki haan ke bina nahi banega.
 
+## Sabse zaroori das (26 Dec 2026)
+
+| # | Kya baaki | Kyun | Kaun | Mehnat |
+|---|---|---|---|---|
+| 1 | Asli phone par poori list | alarm, GPS, camera, WhatsApp, PDF, aawaz cloud se nahi dikhte; list `audit-whole-app.md` mein | local, aap | medium |
+| 2 | Alarm app band aur phone lock mein | chuk gaya to user ka bharosa jaata hai | local, aap | low |
+| 3 | Google Drive: asli project aur ek asli backup, phir wapas lana | abhi sirf nakli Drive par chala hai | aap, local | medium |
+| 4 | Google Play par kharid ki asli jaanch | daam aur taale kabhi asli Play se nahi mile | local, aap | medium |
+| 5 | Ads ke asli number (AdMob) | abhi Google ke test number lage hain; ads chalu karne se pehle badalna zaroori | aap, local | low |
+| 6 | Play Console ke form: alarm, poori screen, data suraksha, crash report | inke bina app ruk sakti hai | aap, local | low |
+| 7 | Firebase ki file | uske bina crash report nahi aati | aap | low |
+| 8 | App ki signing key do surakshit jagah | kho gayi to update kabhi nahi bhej payenge | aap | low |
+| 9 | Phal Granth aur Jeevan saar ke srot | har baat ke aage kitaab ka naam nahi hai | cloud | high |
+| 10 | Jap Mala ke baaki mantron ki aawaz | abhi chaar mantra bolte hain | cloud | medium |
+
+3, 6, 7 aur 8 cloud se nahi dikhte: jo aap kar chuke hain use chhod dein.
+
+## Poori app (26 Dec 2026)
+
+### Sirf idea
+
+- **Website bina internet:** jo page ek baar khul chuka woh bina internet bhi khule. Android app mein yeh pehle se hai.
+- **Akshar-font app ke andar:** bina internet bhi wahi sundar akshar; app kuch MB badhegi.
+
 ## Panchang (24 Dec 2026)
 
 ### Launch se pehle zaroori
@@ -9,7 +33,6 @@ Har page ki jaanch apna hissa jodti hai. Kuch bhi yahan se aapki haan ke bina na
 | Kya baaki | Kyun | Kya karna hai | Kaun | Mehnat |
 |---|---|---|---|---|
 | Asli phone par ek baar poora page | 360 px, 3D aur aawaz cloud se nahi dikhte | sasta aur accha, do phone par har tool kholna | local, aap | medium |
-| Website khuli ho aur beech mein naya version aa jaye | jo tool pehle nahi khola tha woh chhune par kuch nahi hota, galti ka note sheet ke peeche chhup jaata hai (test app par compass ke saath dekha; phone wale app mein nahi hoga) | naya version aane par page apne aap ek baar khul jaye | cloud, part 9 | low |
 | QR card "Google Play" kehta hai | app Play par aane se pehle bheja card kahin nahi pahunchega | launch ke din link ek baar scan karke dekhna | local, aap | low |
 
 ### Launch ke baad

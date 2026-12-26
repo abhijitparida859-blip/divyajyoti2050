@@ -16,7 +16,7 @@ import { markFirstLaunchSetupDone } from '../../core/ui/firstLaunch';
 import { clockMinutes, tithiName } from '../../core/ui/welcomeSplash';
 import { LiveSky } from '../home/LiveSky';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
-import { LANGUAGE_OPTIONS, cityLabel } from '../settings/SettingsSheet';
+import { LANGUAGE_OPTIONS, cityLabel } from '../settings/placeAndLanguage';
 import { SunriseScene } from './SunriseScene';
 import { BackupSheet } from '../settings/BackupSheet';
 import { driveBackupReady } from '../../core/backup/googleDrive';

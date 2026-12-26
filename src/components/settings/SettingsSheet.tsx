@@ -66,18 +66,8 @@ import { SOURCES_TITLE, SourcesSheet } from './SourcesSheet';
 import { TextSizer, ThemeMirrors } from './ThemeMirror';
 import { TraditionPicker } from './TraditionPicker';
 import { WidgetSettings } from './WidgetSettings';
+import { LANGUAGE_OPTIONS, cityLabel } from './placeAndLanguage';
 import { SETTINGS_PAGES, type SettingId, type SettingsPageId, type Tri } from './settingsIndex';
-
-export const LANGUAGE_OPTIONS: { id: Language; native: string }[] = [
-  { id: 'hi', native: 'हिन्दी' },
-  { id: 'or', native: 'ଓଡ଼ିଆ' },
-  { id: 'en', native: 'English' },
-];
-
-export function cityLabel(loc: OdishaCityLocation | null, language: Language): string {
-  if (!loc) return '';
-  return language === 'or' ? loc.nameOr || loc.nameEn : language === 'hi' ? loc.nameHi || loc.nameEn : loc.nameEn;
-}
 
 /** One setting on its page; `data-setting` is what search scrolls to. */
 const Section: React.FC<{ id: SettingId; icon: React.ReactNode; title: string; now?: string; focus: SettingId | null; children: React.ReactNode }> = ({

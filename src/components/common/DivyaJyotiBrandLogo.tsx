@@ -1,6 +1,8 @@
 import React from 'react';
 import brandLogoUrl from '../../assets/divyajyoti-logo.jpg';
 import jagannathCrestUrl from '../../assets/jagannath-srimandir-crest.jpg';
+import brandLogoSmallUrl from '../../assets/small/divyajyoti-logo.jpg';
+import jagannathCrestSmallUrl from '../../assets/small/jagannath-srimandir-crest.jpg';
 
 export type BrandLogoSize = 'xs' | 'sm' | 'md' | 'lg' | 'print';
 
@@ -24,7 +26,9 @@ export const DivyaJyotiBrandLogo: React.FC<Props> = ({
   className = '',
   variant = 'universal',
 }) => {
-  const src = variant === 'odisha' ? jagannathCrestUrl : brandLogoUrl;
+  // On screen it is at most 44px wide: a picture of 192px is sharp and opens at once.
+  // Cards, videos and PDFs take the full one (`brandLogoUrl`).
+  const src = variant === 'odisha' ? (size === 'print' ? jagannathCrestUrl : jagannathCrestSmallUrl) : size === 'print' ? brandLogoUrl : brandLogoSmallUrl;
   const alt =
     variant === 'odisha'
       ? 'Sri Jagannath Srimandir Crest'

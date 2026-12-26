@@ -9,7 +9,7 @@ import {
 } from '../../core/geo/mobileLocationService';
 import { ODISHA_CITIES, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
-import { cityLabel } from '../settings/SettingsSheet';
+import { cityLabel } from '../settings/placeAndLanguage';
 
 interface Props {
   /** False during first-launch setup and the app tour. */
