@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dj_w_bg">#141B38</color>
+    <color name="dj_w_text">#F3EEDF</color>
+    <color name="dj_w_muted">#A8AFCB</color>
+    <color name="dj_w_accent">#F5B942</color>
+    <color name="dj_w_warm">#FF8A3D</color>
+    <color name="dj_w_bad">#FDA4AF</color>
+</resources>

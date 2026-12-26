@@ -42,6 +42,7 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
       'divyajyoti_crash_reports_v1',
       'divyajyoti_location_is_guess_v1',
       'divyajyoti_seva_view_v1',
+      'divyajyoti_home_widget_v1',
     ],
   },
   {

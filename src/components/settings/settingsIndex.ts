@@ -15,6 +15,7 @@ export type SettingId =
   | 'lens'
   | 'pageTurn'
   | 'threeD'
+  | 'widget'
   | 'morning'
   | 'family'
   | 'planner'
@@ -56,6 +57,7 @@ export const SETTING_ENTRIES: ReadonlyArray<SettingEntry> = [
   { id: 'lens', page: 'look', label: { or: 'ଜୁମ୍ ଲେନ୍ସ', hi: 'ज़ूम लेंस', en: 'Zoom lens' }, keys: 'zoom lens magnify bada karke chashma size चश्मा बड़ा ଚଷମା ବଡ଼' },
   { id: 'pageTurn', page: 'look', label: { or: 'ବହି: ପୃଷ୍ଠା ଓଲଟା ଓ ଶବ୍ଦ', hi: 'किताब: पन्ना पलटना और आवाज़', en: 'Books: page turn and sound' }, keys: 'panna page turn curl speed book kitab pothi awaaz sound volume साउंड पोथी ପୋଥି ସାଉଣ୍ଡ' },
   { id: 'threeD', page: 'look', label: { or: '3D ଓ ଆନିମେସନ୍', hi: '3D और एनिमेशन', en: '3D and animation' }, keys: '3d quality animation lite halka hang slow atak tez fast garam battery गरम बैटरी धीमा अटक हैंग लाइट ଗରମ ବ୍ୟାଟେରୀ ଧୀର ଅଟକ garmi' },
+  { id: 'widget', page: 'look', label: { or: 'ହୋମ୍ ସ୍କ୍ରିନ୍ ୱିଜେଟ୍', hi: 'होम स्क्रीन विजेट', en: 'Home screen widget' }, keys: 'widget wijet home screen tithi rahu kaal bina app khole bahar विजेट होम स्क्रीन तिथि राहु काल बाहर ୱିଜେଟ ହୋମ ସ୍କ୍ରିନ ତିଥି ରାହୁ କାଳ ବାହାରେ' },
   { id: 'morning', page: 'notify', label: { or: 'ପ୍ରତି ସକାଳର ସୂଚନା', hi: 'हर सुबह की सूचना', en: 'A note every morning' }, keys: 'subah morning note reminder notification daily roz नोटिफिकेशन रोज़ याद रिमाइंडर ନୋଟିଫିକେସନ ସବୁଦିନ ମନେ yaad' },
   { id: 'family', page: 'notify', label: { or: 'ପରିବାର ତିଥିର ସୂଚନା', hi: 'परिवार की तिथि की सूचना', en: 'Family Tithi reminders' }, keys: 'family parivar tithi birthday shraddha reminder notification नोटिफिकेशन श्राद्ध जन्मदिन याद रिमाइंडर ନୋଟିଫିକେସନ ଶ୍ରାଦ୍ଧ ଜନ୍ମଦିନ ମନେ yaad' },
   { id: 'planner', page: 'notify', label: { or: 'କାମର ଆଲାର୍ମ', hi: 'काम का अलार्म', en: 'Alarms for tasks' }, keys: 'alarm planner kaam todo task प्लानर टाइमर ପ୍ଲାନର' },

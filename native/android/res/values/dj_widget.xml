@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen widget. Light colours = the theme Sandal Gold (index.css), dark ones in values-night = Divine Night; used until the app has sent its own, or when the user picks "like the phone". -->
+<resources>
+    <color name="dj_w_bg">#FDEBD0</color>
+    <color name="dj_w_text">#421C06</color>
+    <color name="dj_w_muted">#684022</color>
+    <color name="dj_w_accent">#9A4208</color>
+    <color name="dj_w_warm">#B8540E</color>
+    <color name="dj_w_bad">#BE123C</color>
+    <dimen name="dj_w_radius">22dp</dimen>
+    <string name="dj_widget_open_once">Open the app once to see the Tithi and Rahu Kaal</string>
+    <string name="dj_w_tithi_word">Tithi</string>
+    <string name="dj_w_until_hint">with the time it ends</string>
+    <string name="dj_w_rahu_word">Rahu Kaal</string>
+    <string name="dj_w_rahu_hint">at your place</string>
+</resources>

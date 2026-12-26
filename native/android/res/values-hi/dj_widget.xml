@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dj_widget_label">आज का पंचांग</string>
+    <string name="dj_widget_description">चलती तिथि और उसके खत्म होने का समय, और आपकी जगह का आज का राहु काल।</string>
+    <string name="dj_widget_open_once">तिथि और राहु काल देखने के लिए ऐप एक बार खोलें</string>
+    <string name="dj_w_tithi_word">तिथि</string>
+    <string name="dj_w_until_hint">खत्म होने के समय के साथ</string>
+    <string name="dj_w_rahu_word">राहु काल</string>
+    <string name="dj_w_rahu_hint">आपकी जगह का</string>
+</resources>

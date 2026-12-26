@@ -6,6 +6,7 @@ import { saveAll } from '../../core/storage/bigStore';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { getAndroidAlarmBridge, sendNativeAlarms, takeNativeAlarmActions } from '../../core/todo/nativeAlarms';
 import { syncDailyReminders } from '../../core/daily/dailyReminders';
+import { widgetBridge } from '../../core/widget/homeWidget';
 
 /** Removes everything, then the planned alarms and reminders of the phone, and opens the app afresh. */
 export function deleteEverything(language: Language): void {
@@ -27,6 +28,8 @@ export function deleteEverything(language: Language): void {
     /* an older app build */
   }
   syncDailyReminders(language);
+  // The home screen widget keeps the place and the coming days by itself
+  widgetBridge()?.clear?.();
 }
 
 /** Something bought that Google Play cannot give back: a book, or a pack without an end date. */

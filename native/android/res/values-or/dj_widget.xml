@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dj_widget_label">ଆଜିର ପାଞ୍ଜି</string>
+    <string name="dj_widget_description">ଚାଲୁଥିବା ତିଥି ଓ ତାହା ସରିବାର ସମୟ, ଏବଂ ଆପଣଙ୍କ ଜାଗାର ଆଜିର ରାହୁ କାଳ।</string>
+    <string name="dj_widget_open_once">ତିଥି ଓ ରାହୁ କାଳ ଦେଖିବା ପାଇଁ ଆପ୍ ଥରେ ଖୋଲନ୍ତୁ</string>
+    <string name="dj_w_tithi_word">ତିଥି</string>
+    <string name="dj_w_until_hint">ସରିବାର ସମୟ ସହିତ</string>
+    <string name="dj_w_rahu_word">ରାହୁ କାଳ</string>
+    <string name="dj_w_rahu_hint">ଆପଣଙ୍କ ଜାଗାର</string>
+</resources>

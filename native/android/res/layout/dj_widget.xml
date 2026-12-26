@@ -1,79 +1,192 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home screen widget (PanchangWidget.java). Night colour of the app, gold title. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Widget, 4 x 2 cells: date and place, the running Tithi with its end, Rahu Kaal (PanchangWidget.java) -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/dj_widget_root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="12dp"
-    android:background="@drawable/dj_widget_bg">
-
-    <TextView
-        android:id="@+id/dj_widget_title"
+    android:layout_height="match_parent">
+    <ImageView
+        android:id="@+id/dj_w_bg"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:textColor="#F4C46B"
-        android:textSize="12sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/dj_widget_head"
+        android:layout_height="match_parent"
+        android:src="@drawable/dj_w_fill"
+        android:scaleType="fitXY"
+        android:tint="@color/dj_w_bg"
+        android:importantForAccessibility="no" />
+    <ImageView
+        android:id="@+id/dj_w_glow"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/dj_widget_tithi"
+        android:layout_height="match_parent"
+        android:src="@drawable/dj_w_glow"
+        android:scaleType="fitXY"
+        android:tint="@color/dj_w_accent"
+        android:importantForAccessibility="no" />
+    <ImageView
+        android:id="@+id/dj_w_edge"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:textColor="#F4E7C8"
-        android:textSize="14sp" />
-
-    <TextView
-        android:id="@+id/dj_widget_fest"
+        android:layout_height="match_parent"
+        android:src="@drawable/dj_w_edge"
+        android:scaleType="fitXY"
+        android:tint="@color/dj_w_accent"
+        android:importantForAccessibility="no" />
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:textColor="#FFB07A"
-        android:textSize="13sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/dj_widget_nakshatra"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:textColor="#D9CFF0"
-        android:textSize="12sp" />
-
-    <TextView
-        android:id="@+id/dj_widget_sun"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:textColor="#D9CFF0"
-        android:textSize="12sp" />
-
-    <TextView
-        android:id="@+id/dj_widget_rahu"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:textColor="#FF9A9A"
-        android:textSize="12sp" />
-</LinearLayout>
+        android:layout_height="match_parent"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp"
+        android:orientation="vertical">
+        <LinearLayout
+            android:id="@+id/dj_w_top"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="18"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/dj_w_head"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="6"
+                android:layout_marginEnd="6dp"
+                android:gravity="center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="@string/dj_widget_label"
+                android:textColor="@color/dj_w_accent"
+                android:textSize="12sp"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="8dp"
+                android:autoSizeMaxTextSize="13sp"
+                android:autoSizeStepGranularity="0.5dp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/dj_w_place"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="5"
+                android:gravity="center_vertical|end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/dj_w_muted"
+                android:textSize="11sp"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="8dp"
+                android:autoSizeMaxTextSize="12sp"
+                android:autoSizeStepGranularity="0.5dp" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="43"
+            android:orientation="horizontal">
+            <ImageView
+                android:id="@+id/dj_w_moon"
+                android:layout_width="40dp"
+                android:layout_height="match_parent"
+                android:src="@drawable/dj_w_moon"
+                android:layout_marginEnd="10dp"
+                android:scaleType="fitCenter"
+                android:importantForAccessibility="no" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/dj_w_tithi"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="5"
+                    android:gravity="bottom"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="@string/dj_w_tithi_word"
+                    android:textColor="@color/dj_w_text"
+                    android:textSize="19sp"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="10dp"
+                    android:autoSizeMaxTextSize="26sp"
+                    android:autoSizeStepGranularity="0.5dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/dj_w_until"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="4"
+                    android:gravity="top"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="@string/dj_w_until_hint"
+                    android:textColor="@color/dj_w_muted"
+                    android:textSize="13sp"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="8dp"
+                    android:autoSizeMaxTextSize="16sp"
+                    android:autoSizeStepGranularity="0.5dp" />
+            </LinearLayout>
+        </LinearLayout>
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="27"
+            android:layout_marginTop="4dp">
+            <ImageView
+                android:id="@+id/dj_w_rahu_bg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:src="@drawable/dj_w_pill"
+                android:scaleType="fitXY"
+                android:tint="@color/dj_w_bad"
+                android:alpha="0.16"
+                android:importantForAccessibility="no" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/dj_w_rahu_label"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="2"
+                    android:layout_marginEnd="6dp"
+                    android:gravity="center_vertical"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="@string/dj_w_rahu_word"
+                    android:textColor="@color/dj_w_bad"
+                    android:textSize="13sp"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="8dp"
+                    android:autoSizeMaxTextSize="15sp"
+                    android:autoSizeStepGranularity="0.5dp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/dj_w_rahu"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="5"
+                    android:gravity="center_vertical|end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="@string/dj_w_rahu_hint"
+                    android:textColor="@color/dj_w_text"
+                    android:textSize="14sp"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="8dp"
+                    android:autoSizeMaxTextSize="16sp"
+                    android:autoSizeStepGranularity="0.5dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

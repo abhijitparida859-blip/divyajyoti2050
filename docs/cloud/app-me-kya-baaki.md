@@ -89,3 +89,11 @@ Srot mil gaye, report `docs/cloud/audit-rashifal-hora.md`. Launch se pehle yahan
 |---|---|---|---|---|
 | Vaar ka ank (1 se 9) | iska purana granth nahi mila, screen par yahi likha hai | rakhna hai ya hatana, aap batayein | aap | low |
 | Hora ka shubh-ashubh nishaan, Choghadiya | padhi hui kitaabon mein nahi mila, "parampara" likha hai | chhapi hui kitaab mile to naam likhna | cloud | low |
+
+## Home screen widget (26 Dec 2026)
+
+### Launch se pehle zaroori
+
+| Kya baaki | Kyun | Kya karna hai | Kaun | Mehnat |
+|---|---|---|---|---|
+| Asli phone par widget lagana, chhota-bada karna, agle din dekhna | har company ka home screen alag hota hai, cloud mein sirf Android ka code chala | `docs/cloud/home-widget.md` ke 8 kadam | local, aap | low |
