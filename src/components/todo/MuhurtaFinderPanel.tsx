@@ -7,7 +7,7 @@ import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
-import { entitlementService } from '../../core/commerce/entitlementService';
+import { entitlementService, MUHURTA_LONG_SCAN_AD } from '../../core/commerce/entitlementService';
 import { NAKSHATRA_NAMES_TRILINGUAL, SIGN_NAMES_TRILINGUAL } from '../../core/jataka/jataka_localization';
 import {
   MuhurtaEventType,
@@ -20,6 +20,7 @@ import { PUJA_CARD_COLOURS, PUJA_CARD_H, PUJA_CARD_W, type PujaCardColour } from
 import { renderMuhurtaSheet, type MuhurtaSheetInput } from '../../core/muhurta/muhurtaSheet';
 import { getPreviewStampText } from '../../core/social/royalWishCatalog';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { useAdPdf } from '../commerce/useAdPdf';
 import { hasSavedUserRashi, loadSavedUserRashiIndex } from '../../core/panjika/dailyRashiEngine';
 import { resolveStateFromCoordinatesSync } from '../../core/panjika/indianStateFestivals';
 import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
@@ -89,14 +90,9 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   allFree = isAppAllFree(),
 }) => {
   const { language, formatNumber, formatTime } = useI18n();
-  const commerce = useCommerce();
+  useCommerce();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
-
-  const fmtSkuPrice = (sku: 'muhurta_pack' | 'muhurta_cert_19' | 'kundali_pandit_print_5') => {
-    const plan = getPlanBySku(sku);
-    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
-  };
 
   const formatIsoDateLocalized = (isoStr: string) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoStr);
@@ -122,31 +118,19 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   useEffect(() => {
     if (typeof defaultMonth === 'number') setScanMonth(defaultMonth);
   }, [defaultMonth]);
-  const [scanDays, setScanDays] = useState<number>(allFree ? 30 : 7);
+  const [scanDays, setScanDays] = useState<number>(30);
   const [devoteeName, setDevoteeName] = useState<string>('');
   const [certificateItem, setCertificateItem] = useState<MuhurtaRecommendation | null>(null);
   const [certTheme, setCertTheme] = useState<PujaCardColour>('kesar');
   const [sheetUrl, setSheetUrl] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
   const [certError, setCertError] = useState('');
-  const [rewardModal, setRewardModal] = useState<{
-    open: boolean;
-    passKey: string;
-    title: string;
-    onUnlocked?: () => void;
-  }>({ open: false, passKey: 'muhurta_30d_pass', title: '' });
+  /** The longer range the user asked for: it opens after one ad. */
+  const [wantDays, setWantDays] = useState<number | null>(null);
 
-  const can30d = allFree || entitlementService.canScanMuhurtaDays(30);
   const canLongScan = allFree || entitlementService.canScanMuhurtaDays(90);
 
-  const effectiveDays =
-    scanDays > 30 && !canLongScan
-      ? can30d
-        ? 30
-        : 7
-      : scanDays > 7 && !can30d
-        ? 7
-        : scanDays;
+  const effectiveDays = scanDays > 30 && !canLongScan ? 30 : scanDays;
 
   const startDateObj = useMemo(() => {
     const isCurrentMonth =
@@ -201,45 +185,15 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
     [eventType, startDateObj, effectiveDays, lat, lon]
   );
 
-  const handleRangeClick = (days: number) => {
-    if (days === 30 && !can30d) {
-      setRewardModal({
-        open: true,
-        passKey: 'muhurta_30d_pass',
-        title: L(
-          '୩୦ ଦିନ ମଧ୍ୟରେ ଶୁଭ ଦିନ ଖୋଜା',
-          '३० दिन में शुभ दिन की खोज',
-          'Search good days in 30 days'
-        ),
-        onUnlocked: () => setScanDays(30),
-      });
-      return;
-    }
-
-    if (days > 30 && !canLongScan) {
-      entitlementService.openModal({
-        tab: 'plans',
-        focusSku: 'muhurta_pack',
-        reason: L(
-          `୯୦ ବା ୩୬୫ ଦିନର ବ୍ୟକ୍ତିଗତ ମୁହୂର୍ତ୍ତ ସନ୍ଧାନ ଓ ମୁହୂର୍ତ୍ତ ପତ୍ର ପାଇଁ ମୁହୂର୍ତ୍ତ ପ୍ୟାକ୍ (${fmtSkuPrice('muhurta_pack')}) ବା PRO ନିଅନ୍ତୁ।`,
-          `९० या ३६५ दिन की व्यक्तिगत मुहूर्त खोज व मुहूर्त पत्र हेतु मुहूर्त पैक (${fmtSkuPrice('muhurta_pack')}) या PRO लें।`,
-          `Unlock 90–365 day personalized Muhurta scans & clean sheets with Muhurta Pack (${fmtSkuPrice('muhurta_pack')}) or PRO.`
-        ),
-      });
-      return;
-    }
-    setScanDays(days);
-  };
+  const handleRangeClick = (days: number) => (days > 30 && !canLongScan ? setWantDays(days) : setScanDays(days));
 
   const activeBrand = entitlementService.getActiveAcharyaBranding();
   const acharyaBrand = activeBrand && printedBrand(activeBrand); // a pandit without a centre: the own name on top
   const activeEventCard = EVENT_CARDS.find((e) => e.id === eventType) || EVENT_CARDS[0];
 
   const certKey = certificateItem ? `${eventType}|${certificateItem.dateStr}|${devoteeName.trim().toLowerCase()}` : 'muhurta';
-  const certAccessFor = (key: string): ReturnType<typeof entitlementService.getMuhurtaCertificateAccess> =>
-    allFree ? { allowed: true, watermark: false, via: 'pro' } : entitlementService.getMuhurtaCertificateAccess(key);
-  const certAccess = certAccessFor(certKey);
-  const panditQuota = entitlementService.getKundaliPanditQuota();
+  const sheetTitle = L('ଶୁଭ ମୁହୂର୍ତ୍ତ ପତ୍ର (PDF)', 'शुभ मुहूर्त पत्र (PDF)', 'Muhurta sheet (PDF)');
+  const { access: certAccess, guard: guardSheet, adWindow } = useAdPdf('muhurta', certKey, sheetTitle);
   /** The good time; past midnight with the date it ends on. */
   const goodTime = (item: MuhurtaRecommendation) => {
     const [from, to] = item.auspiciousWindow.split('–').map((t) => t.trim());
@@ -264,20 +218,6 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
 
   const exportCertificatePdf = async (shareAfter = false) => {
     if (!certificateItem || !sheet || pdfBusy) return;
-    const access = certAccessFor(certKey);
-    if (!access.allowed) {
-      setRewardModal({
-        open: true,
-        passKey: 'muhurta_cert_ad',
-        title: L(
-          'ଶୁଭ ମୁହୂର୍ତ୍ତ ପତ୍ର (PDF)',
-          'शुभ मुहूर्त पत्र (PDF)',
-          'Muhurta sheet (PDF)'
-        ),
-        onUnlocked: () => { void exportCertificatePdf(shareAfter); },
-      });
-      return;
-    }
 
     setPdfBusy(true);
     setCertError('');
@@ -300,9 +240,6 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         if (res === 'cancelled') return;
       } else {
         await savePdfBlob(blob, fileName);
-      }
-      if (access.via === 'pandit_pack') {
-        entitlementService.consumeKundaliPanditPrint();
       }
     } catch {
       setCertError(
@@ -379,28 +316,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
 
   const handlePrintCertificate = () => {
     if (!certificateItem || !sheetUrl) return;
-    const access = certAccessFor(certKey);
-    if (!access.allowed) {
-      setRewardModal({
-        open: true,
-        passKey: 'muhurta_cert_ad',
-        title: L(
-          'ଶୁଭ ମୁହୂର୍ତ୍ତ ପତ୍ର ପ୍ରିଣ୍ଟ୍',
-          'शुभ मुहूर्त पत्र का प्रिंट',
-          'Print the Muhurta sheet'
-        ),
-        onUnlocked: () => { handlePrintCertificate(); },
-      });
-      return;
-    }
-    if (access.via === 'pandit_pack') {
-      entitlementService.consumeKundaliPanditPrint();
-    }
     printImageDataUrl(sheetUrl, `DivyaJyoti-Muhurta-${certificateItem.dateStr}`, () => window.print());
-  };
-
-  const buyCleanCert19 = async () => {
-    await entitlementService.purchasePlan('muhurta_cert_19', certKey);
   };
 
   const selectClass = 'mt-1 min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-2.5 text-base font-semibold text-dj-text';
@@ -466,8 +382,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         <p className="mb-1 text-sm font-semibold">{L('କେତେ ଦିନ ମଧ୍ୟରେ?', 'कितने दिनों में?', 'Within how many days?')}</p>
         <div className="grid grid-cols-4 gap-1 rounded-2xl border border-dj-line bg-dj-surface-2 p-1">
           {[7, 30, 90, 365].map((d) => {
-            const isAdTier = d === 30 && !can30d;
-            const lockedPaid = d > 30 && !canLongScan;
+            const isAdTier = d > 30 && !canLongScan;
             const active = effectiveDays === d;
             return (
               <button
@@ -479,10 +394,10 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
                 className={`flex min-h-[2.75rem] flex-col items-center justify-center rounded-xl px-1 text-sm font-semibold leading-tight cursor-pointer ${active ? 'bg-dj-accent text-dj-on-accent' : ''}`}
               >
                 <span className="inline-flex items-center gap-1">
-                  {isAdTier ? <Play className="h-3 w-3 text-dj-good" aria-hidden="true" /> : lockedPaid ? <Lock className="h-3 w-3 text-dj-accent" aria-hidden="true" /> : null}
+                  {isAdTier && <Play className="h-3 w-3 text-dj-good" aria-hidden="true" />}
                   {formatNumber(d)} {L('ଦିନ', 'दिन', 'days')}
                 </span>
-                {(isAdTier || lockedPaid) && <span className="text-[0.6875rem] font-normal text-dj-muted">{isAdTier ? L('୧ ବିଜ୍ଞାପନ', '१ विज्ञापन', '1 ad') : fmtSkuPrice('muhurta_pack')}</span>}
+                {isAdTier && <span className="text-[0.6875rem] font-normal text-dj-muted">{L('୧ ବିଜ୍ଞାପନ', '१ विज्ञापन', '1 ad')}</span>}
               </button>
             );
           })}
@@ -564,29 +479,13 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
           title: () => activeEventCard.label[language],
         }}
         notice={certError ? { good: false, text: certError } : null}
-        actions={<CertificateActions busy={pdfBusy} allowed={certAccess.allowed} onSave={() => void exportCertificatePdf(false)} onShare={() => void exportCertificatePdf(true)} onPrint={handlePrintCertificate} />}
+        actions={<CertificateActions busy={pdfBusy} allowed={certAccess.allowed} onSave={() => guardSheet(() => void exportCertificatePdf(false))} onShare={() => guardSheet(() => void exportCertificatePdf(true))} onPrint={() => guardSheet(handlePrintCertificate)} />}
         panelLabel={L('ନାମ ଓ ରଙ୍ଗ', 'नाम व रंग', 'Name & colour')}
         panel={
           <CertificatePanel
             themes={PUJA_CARD_COLOURS.map((c) => ({ id: c.id, dot: COLOUR_DOTS[c.id], label: c.label[language] }))}
             theme={certTheme}
             onTheme={(id) => setCertTheme(id as PujaCardColour)}
-            buy={
-              !certAccess.allowed || certAccess.watermark
-                ? { label: L(`ଛାପ ବିନା ${fmtSkuPrice('muhurta_cert_19')}`, `बिना छाप ${fmtSkuPrice('muhurta_cert_19')}`, `No stamp ${fmtSkuPrice('muhurta_cert_19')}`), onClick: () => void buyCleanCert19() }
-                : undefined
-            }
-            pandit={
-              allFree || panditQuota.hasUnlimited
-                ? undefined
-                : {
-                    onClick: () => void entitlementService.purchasePlan('kundali_pandit_print_5'),
-                    label:
-                      panditQuota.remaining > 0
-                        ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
-                        : L(`ପଣ୍ଡିତ ୫-ପ୍ରିଣ୍ଟ୍ ${fmtSkuPrice('kundali_pandit_print_5')}`, `पंडित ५-प्रिंट ${fmtSkuPrice('kundali_pandit_print_5')}`, `Pandit 5-Pack ${fmtSkuPrice('kundali_pandit_print_5')}`),
-                  }
-            }
           >
             <input
               value={devoteeName}
@@ -599,15 +498,15 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         }
       />
 
+      {adWindow}
       <RewardedAdModal
-        open={rewardModal.open}
-        passKey={rewardModal.passKey}
-        rewardTitle={rewardModal.title}
-        onClose={() => setRewardModal(prev => ({ ...prev, open: false }))}
+        open={wantDays !== null}
+        passKey={MUHURTA_LONG_SCAN_AD}
+        rewardTitle={L('ବର୍ଷ ଯାଏ ଶୁଭ ଦିନ ଖୋଜା', 'साल भर तक शुभ दिन की खोज', 'Search good days up to a year')}
+        onClose={() => setWantDays(null)}
         onUnlocked={() => {
-          const cb = rewardModal.onUnlocked;
-          setRewardModal(prev => ({ ...prev, open: false, onUnlocked: undefined }));
-          cb?.();
+          if (wantDays) setScanDays(wantDays);
+          setWantDays(null);
         }}
       />
     </section>

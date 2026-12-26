@@ -69,9 +69,7 @@ describe('Kundali Milan: PDF and sharing', () => {
 
   it('puts the pandit’s name on the PDF while the app is free', () => {
     setFreeForNowForTests({ allFree: true, adsOff: true });
-    const quota = entitlementService.getKundaliPanditQuota();
-    expect(quota.hasUnlimited).toBe(true);
-    expect(view).toContain('panditQuota.hasUnlimited ? entitlementService.updateAcharyaBranding(patch)');
+    expect(entitlementService.hasPanditPass('milan')).toBe(true);
     entitlementService.updateAcharyaBranding({ studioName: 'Shri Test Kendra', enabled: true });
     expect(entitlementService.getActiveAcharyaBranding()?.studioName).toBe('Shri Test Kendra');
     entitlementService.updateAcharyaBranding({ enabled: false });

@@ -77,13 +77,14 @@ describe('Family Tithi dates live in one place (audit point 1)', () => {
   });
 
   for (const lang of ['or', 'hi', 'en'] as const) {
-    it(`draws the card in ${lang}: locked shows ad and buy, free shows share and PDF`, () => {
+    it(`draws the card in ${lang}: the photo is always free, the PDF button is there with and without prices`, () => {
       localStorage.setItem('divyajyoti_lang', lang);
       const w = () => renderToStaticMarkup(<I18nProvider><FamilyTithiCard entries={ENTRIES} place={PLACE} thisYear={2027} /></I18nProvider>);
       const locked = w();
       expect(locked).toContain('data-testid="tithi-yaad-card"');
-      expect(locked).toContain('data-testid="tithi-yaad-card-ad"');
-      expect(locked).not.toContain('data-testid="tithi-yaad-card-share"');
+      expect(locked).toContain('data-testid="tithi-yaad-card-pdf"');
+      expect(locked).toContain('data-testid="tithi-yaad-card-share"');
+      expect(locked).not.toContain('₹');
       setFreeForNowForTests({ allFree: true, adsOff: true });
       const open = w();
       expect(open).toContain('data-testid="tithi-yaad-card-share"');

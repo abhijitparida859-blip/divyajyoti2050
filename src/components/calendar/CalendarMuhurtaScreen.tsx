@@ -10,6 +10,7 @@ import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/
 import { ruleNoteFor } from '../../core/panjika/ruleNote';
 import type { ShubhaMuhurta } from '../../core/panjika/odia_calendar_engine';
 import { MuhurtaFinderPanel } from '../todo/MuhurtaFinderPanel';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { Chips, rowButtonClass, Segments, Stepper } from './calendarUi';
 import { addToCalendar, buildMonth, clampMonthIndex, MAX_MONTH_INDEX, MIN_MONTH_INDEX, MONTH_NAMES, monthIndex, monthOf, pickTri, WEEKDAY_SHORT, type CalendarPlace, type MonthData, type Tri } from './calendarShared';
 
@@ -265,6 +266,7 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
               'This is a general list. Ask your own priest before a wedding, Upanayana, housewarming or a child ceremony.'
             )}
           </p>
+          {data && <SmartBannerAd page="calendar" place="good-days" />}
         </>
       )}
     </div>

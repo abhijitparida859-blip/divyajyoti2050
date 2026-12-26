@@ -50,6 +50,10 @@ import {
 import { stopLiveMusicPreview } from '../../core/social/royalMusicStudio';
 import { PageCanvas, VivahStage, VivahViewer, type VivahView } from './VivahPreview';
 import { VivahDesignStep } from './VivahDesignStep';
+import { VivahLockSheet, type VivahLocked } from './VivahLockSheet';
+import { adDocKey, entitlementService } from '../../core/commerce/entitlementService';
+import { useCommerce } from '../../core/commerce/useCommerce';
+import { weddingKey } from '../../core/commerce/passes';
 
 type Step = 1 | 2 | 3 | 4;
 const STEPS: Step[] = [1, 2, 3, 4];
@@ -161,6 +165,22 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
     setNextDays(await nextVivahDays(addDays(from, 1), place.lat, place.lon, 4));
   };
 
+  // ── What an ad or a pass opens (docs/plans-list.md): making and looking is free ──
+  useCommerce();
+  const wedding = weddingKey(inv.groom, inv.bride, inv.date);
+  const [locked, setLocked] = useState<VivahLocked | null>(null);
+  const cardAdKey = (guest: string) => adDocKey('wedding_card', `${wedding}|${guest}`);
+  /** True when it may go out now; otherwise the ways to open it are shown. */
+  const mayGive = (what: VivahLocked['what'], guest: string, again: () => void): boolean => {
+    const by = what === 'photo' || what === 'all' ? 'card' : what === 'pdf' ? 'pdf' : 'video';
+    if (entitlementService.getWeddingInviteAccess(by, wedding).allowed) return true;
+    // A card opened with an ad may be sent again for a day; so may the clip that was already counted
+    if (what === 'photo' && entitlementService.hasRewardedPass(cardAdKey(guest))) return true;
+    setLocked({ what, passKey: cardAdKey(guest), again });
+    return false;
+  };
+  const cardGiven = () => entitlementService.takeFromPasses({ of: 'card', wedding });
+
   // ── Saving and sharing ──
   const run = async (label: string, job: () => Promise<unknown>) => {
     setNote('');
@@ -175,18 +195,23 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
   };
   const markSent = (guest: string) => guest && setInv((v) => (v.sent.includes(guest) ? v : { ...v, sent: [...v.sent, guest] }));
   /** Photo card or PDF: made at once, then handed to the phone's apps (or kept on the phone). */
-  const giveStill = (guest: string, kind: 'photo' | 'pdf') =>
-    run(kind === 'photo' ? L('କାର୍ଡ ତିଆରି ହେଉଛି…', 'कार्ड बन रहा है…', 'Making the card…') : L('୪ ପୃଷ୍ଠାର କାର୍ଡ ତିଆରି ହେଉଛି…', '4 पन्नों का कार्ड बन रहा है…', 'Making the 4-page card…'), async () => {
+  const giveStill = (guest: string, kind: 'photo' | 'pdf') => {
+    if (!mayGive(kind, guest, () => giveStill(guest, kind))) return;
+    void run(kind === 'photo' ? L('କାର୍ଡ ତିଆରି ହେଉଛି…', 'कार्ड बन रहा है…', 'Making the card…') : L('୪ ପୃଷ୍ଠାର କାର୍ଡ ତିଆରି ହେଉଛି…', '4 पन्नों का कार्ड बन रहा है…', 'Making the 4-page card…'), async () => {
       const done = await (kind === 'photo' ? sharePageImage(inv, 'cover', guest, photo, sendMode) : shareVivahPdf(inv, guest, photo, sendMode));
+      if (done) cardGiven();
       if (done && sendMode === 'share') markSent(guest);
     });
+  };
   /** The clip made last, so sending it to a second app does not make it again. */
-  const lastClip = useRef<{ key: string; clip: VivahClip } | null>(null);
+  const lastClip = useRef<{ key: string; clip: VivahClip; counted?: boolean } | null>(null);
   const giveClip = async (guest: string, kind: 'moving' | 'video') => {
     if (!canRecordVideo()) {
       setNote(L('ଏହି ଫୋନ୍‌ରେ ଭିଡିଓ ତିଆରି ହୋଇପାରିବ ନାହିଁ। ଫଟୋ କାର୍ଡ ବା PDF ପଠାନ୍ତୁ।', 'इस फ़ोन पर वीडियो नहीं बन सकता। फ़ोटो कार्ड या PDF भेजें।', 'This phone cannot make the video. Send the photo card or PDF.'));
       return;
     }
+    const key = JSON.stringify([kind, guest, photoUrl.length, { ...inv, guests: 0, sent: 0 }]);
+    if (!(lastClip.current?.key === key && lastClip.current.counted) && !mayGive(kind, guest, () => void giveClip(guest, kind))) return;
     stopLiveMusicPreview();
     setView('cover');
     cancelRef.current = { cancelled: false };
@@ -194,7 +219,6 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
     const label = L(`ତିଆରି ହେଉଛି (ପ୍ରାୟ ${digits(sec, 'or')} ସେକେଣ୍ଡ)। ଆପ୍ ଖୋଲା ରଖନ୍ତୁ।`, `बन रहा है (लगभग ${digits(sec, 'hi')} सेकंड)। ऐप खुला रखें।`, `Being made (about ${sec} seconds). Keep the app open.`);
     const failed = L('ଭିଡିଓ ତିଆରି ହେଲା ନାହିଁ।', 'वीडियो नहीं बन पाया।', 'The video could not be made.');
     setNote('');
-    const key = JSON.stringify([kind, guest, photoUrl.length, { ...inv, guests: 0, sent: 0 }]);
     try {
       let clip = lastClip.current?.key === key ? lastClip.current.clip : null;
       if (!clip) {
@@ -206,22 +230,31 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
       }
       if (!clip) {
         if (!cancelRef.current.cancelled) setNote(failed);
-      } else if ((await shareVivahVideo(inv, guest, clip, sendMode)) && sendMode === 'share') markSent(guest);
+      } else if (await shareVivahVideo(inv, guest, clip, sendMode)) {
+        if (lastClip.current && !lastClip.current.counted) {
+          entitlementService.takeFromPasses({ of: 'video', wedding });
+          lastClip.current.counted = true;
+        }
+        if (sendMode === 'share') markSent(guest);
+      }
     } catch {
       setNote(failed);
     } finally {
       setBusy(null);
     }
   };
-  const saveAll = () =>
-    run(L('ସବୁ କାର୍ଡ ସେଭ୍ ହେଉଛି…', 'सभी कार्ड सेव हो रहे हैं…', 'Saving all cards…'), async () => {
+  const saveAll = () => {
+    if (!mayGive('all', '', saveAll)) return;
+    void run(L('ସବୁ କାର୍ଡ ସେଭ୍ ହେଉଛି…', 'सभी कार्ड सेव हो रहे हैं…', 'Saving all cards…'), async () => {
       cancelRef.current = { cancelled: false };
       const list = inv.guests;
       for (let i = 0; i < list.length && !cancelRef.current.cancelled; i++) {
         setBusy({ label: L('ସବୁ କାର୍ଡ ସେଭ୍ ହେଉଛି…', 'सभी कार्ड सेव हो रहे हैं…', 'Saving all cards…'), pct: Math.round((i / list.length) * 100) });
         await sharePageImage(inv, 'cover', list[i], photo, 'save');
       }
+      cardGiven();
     });
+  };
 
   const addGuest = () => {
     const names = guestDraft
@@ -729,6 +762,7 @@ export const VivahInviteStudio: React.FC<{ onClose: () => void }> = ({ onClose }
         </p>
       )}
       <VivahViewer {...stage} open={viewer} onClose={() => setViewer(false)} />
+      <VivahLockSheet language={language} locked={locked} onClose={() => setLocked(null)} />
         </>
       )}
       {busy && (

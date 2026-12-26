@@ -155,14 +155,15 @@ describe('Vedic Calendar (#calendar) Mobile Hub & Deep Bug Audit Regressions', (
     expect(kashiSankalpa.sanskritMantraEn!).not.toMatch(devanagariRegex);
   });
 
-  it('6. Grants Acharya Unlimited prints on BOTH Personal and Business calendar tiers and preserves share/print helpers', () => {
-    entitlementService.applyVerifiedPlan('acharya_annual', 'TEST-ACH-CAL', 'sandbox_preview');
+  it('6. The two print packs give 5 calendars each, and the share / print helpers are there', () => {
+    entitlementService.applyVerifiedPlan('calendar_print_personal_5', 'TEST-CAL-P', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('calendar_print_business_5', 'TEST-CAL-B', 'sandbox_preview');
     const personalCredit = entitlementService.consumeCalendarPrintCredit('personal');
     const businessCredit = entitlementService.consumeCalendarPrintCredit('business');
     expect(personalCredit.ok).toBe(true);
-    expect(personalCredit.unlimited).toBe(true);
+    expect(personalCredit.remaining).toBe(4);
     expect(businessCredit.ok).toBe(true);
-    expect(businessCredit.unlimited).toBe(true);
+    expect(businessCredit.remaining).toBe(4);
 
     expect(typeof shareOrDownloadStatusCard).toBe('function');
     expect(typeof printImageDataUrl).toBe('function');

@@ -12,7 +12,7 @@ import { pujaKitFor } from '../../core/daily/festivalToday';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 import { getPreviewStampText, type WishOccasionId } from '../../core/social/royalWishCatalog';
 import { printImageDataUrl } from '../../core/share/mobilePosterShare';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { useAdPdf } from '../commerce/useAdPdf';
 import { StatusStudio, type StudioFormat } from '../studio/StatusStudio';
 import { BookScreen, bookActionClass } from '../book/BookScreen';
 import { MONTH_NAMES } from './calendarShared';
@@ -71,10 +71,10 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateEn, la
   const [preview, setPreview] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [rewardOpen, setRewardOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
-  const unlocked = entitlementService.isAdFree() || entitlementService.hasRewardedPass('puja_samagri_kit');
   const kit = FESTIVAL_PUJA_SAMAGRI_KITS.find((k) => k.id === kitId) || FESTIVAL_PUJA_SAMAGRI_KITS[0];
+  const { access, guard, adWindow } = useAdPdf('puja', `${kit.id}|${selectedDayInfo.dateStr}`, kit.title[language]);
+  const adTag = access.allowed ? '' : L(' (୧ ବିଜ୍ଞାପନ)', ' (१ विज्ञापन)', ' (1 ad)');
 
   const mantra = useMemo(() => {
     // A name not written yet is a line to fill in by hand on the printed card
@@ -108,10 +108,9 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateEn, la
       number: (n) => formatNumber(n),
       brand: L('ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ', 'दिव्यज्योति वैदिक पंचांग', 'DivyaJyoti Vedic Panchang'),
       brandLine: L('ପଞ୍ଚାଙ୍ଗ, କୁଣ୍ଡଳୀ ଓ ପୂଜା ବିଧି', 'पंचांग, कुंडली और पूजा विधि', 'Panchang, Kundali and puja guide'),
-      stamp: unlocked ? undefined : getPreviewStampText(language),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language, cityLabel, theme, kit, selectedDayInfo, mantra, checked, unlocked]);
+  }, [language, cityLabel, theme, kit, selectedDayInfo, mantra, checked]);
   useEffect(() => {
     let off = false;
     const t = window.setTimeout(() => {
@@ -135,7 +134,6 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateEn, la
     }
   };
   const exportCard = async (mode: 'png' | 'share' | 'pdf') => {
-    if (!unlocked) return setRewardOpen(true);
     if (busy) return;
     setBusy(true);
     setNotice('');
@@ -211,12 +209,6 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateEn, la
           )}
         </button>
         {notice && <p role="status" className="mt-2 text-center text-sm font-semibold text-dj-good">{notice}</p>}
-        {!unlocked ? (
-          <button type="button" data-testid="puja-kit-ad-unlock-btn" onClick={() => setRewardOpen(true)} className={`${primaryClass} mt-3 w-full`}>
-            <PlayCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
-            {L('ଗୋଟିଏ ବିଜ୍ଞାପନ ଦେଖି ମାଗଣାରେ ନିଅନ୍ତୁ (୨୪ ଘଣ୍ଟା)', 'एक विज्ञापन देखकर मुफ़्त पाएँ (२४ घंटे)', 'Watch one ad, free for 24 hours')}
-          </button>
-        ) : (
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" data-testid="puja-kit-share-btn" disabled={busy} onClick={() => void exportCard('share')} className={`${primaryClass} col-span-2`}>
               <Share2 className="h-5 w-5" aria-hidden="true" />{L('ପଠାନ୍ତୁ', 'भेजें', 'Send')}
@@ -224,18 +216,17 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateEn, la
             <button type="button" data-testid="puja-kit-download-png-btn" disabled={busy} onClick={() => void exportCard('png')} className={rowButtonClass}>
               <Download className="h-4 w-4" aria-hidden="true" />{L('ଫଟୋ', 'फ़ोटो', 'Picture')}
             </button>
-            <button type="button" data-testid="puja-kit-download-pdf-btn" disabled={busy} onClick={() => void exportCard('pdf')} className={rowButtonClass}>
-              <Download className="h-4 w-4" aria-hidden="true" />PDF
+            <button type="button" data-testid="puja-kit-download-pdf-btn" disabled={busy} onClick={() => guard(() => void exportCard('pdf'))} className={rowButtonClass}>
+              <Download className="h-4 w-4" aria-hidden="true" />PDF{adTag}
             </button>
             <button
               type="button"
-              onClick={printCard}
+              onClick={() => guard(printCard)}
               className={`${rowButtonClass} col-span-2`}
             >
-              <Printer className="h-4 w-4" aria-hidden="true" />{L('ପ୍ରିଣ୍ଟ୍', 'प्रिंट', 'Print')}
+              <Printer className="h-4 w-4" aria-hidden="true" />{L('ପ୍ରିଣ୍ଟ୍', 'प्रिंट', 'Print')}{adTag}
             </button>
           </div>
-        )}
       </section>
       <BookScreen
         open={bookOpen}
@@ -253,22 +244,20 @@ const PujaKit: React.FC<PlaceProps> = ({ selectedDayInfo, cityLabel, stateEn, la
         }}
         notice={notice ? { good: true, text: notice } : null}
         actions={
-          unlocked ? (
             <>
               <button type="button" disabled={busy} onClick={() => void exportCard('share')} className={bookActionClass(true)}>
                 <Share2 className="h-5 w-5" aria-hidden="true" />{L('ପଠାନ୍ତୁ', 'भेजें', 'Send')}
               </button>
-              <button type="button" disabled={busy} onClick={() => void exportCard('pdf')} className={bookActionClass()}>
-                <Download className="h-5 w-5" aria-hidden="true" />PDF
+              <button type="button" disabled={busy} onClick={() => guard(() => void exportCard('pdf'))} className={bookActionClass()}>
+                <Download className="h-5 w-5" aria-hidden="true" />PDF{adTag}
               </button>
-              <button type="button" onClick={printCard} className={bookActionClass()}>
-                <Printer className="h-5 w-5" aria-hidden="true" />{L('ପ୍ରିଣ୍ଟ୍', 'प्रिंट', 'Print')}
+              <button type="button" onClick={() => guard(printCard)} className={bookActionClass()}>
+                <Printer className="h-5 w-5" aria-hidden="true" />{L('ପ୍ରିଣ୍ଟ୍', 'प्रिंट', 'Print')}{adTag}
               </button>
             </>
-          ) : undefined
         }
       />
-      <RewardedAdModal open={rewardOpen} passKey="puja_samagri_kit" rewardTitle={kit.title[language]} onClose={() => setRewardOpen(false)} onUnlocked={() => setRewardOpen(false)} />
+      {adWindow}
     </div>
   );
 };

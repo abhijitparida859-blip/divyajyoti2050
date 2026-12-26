@@ -11,7 +11,7 @@ Gehra hisaab lock. Dosh dikhakar uska parihar kabhi lock nahi: wo dar bechna hog
 - Jis vyakti ki koi bhi kitaab li (₹99 wali bhi), uske saare tool hamesha khule.
 - PRO aur pandit pass: sab khula.
 - Namoone ki kundali aur namoone ka joda: sab khula, par uski kitaab bikti nahi.
-- Milan ke ₹51 se ₹451 wale pass code mein abhi nahi hain; wo daam wale kaam mein banenge. Tab tak Milan ka taala sirf ad se khulta hai.
+- Milan ke ₹51 se ₹451 wale pass ab code mein hain (`feature/prices`, 23 Dec 2026): Milan ka taala 1 ad se 24 ghante, ya pass se jab tak pass chalu hai, khulta hai.
 
 ## Kundali ke 22 tool
 
