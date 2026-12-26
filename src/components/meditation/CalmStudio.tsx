@@ -39,6 +39,7 @@ import { BreathOrb3D } from './BreathOrb3D';
 import { DHYAN_LOOK_LABEL, DhyanHero, DhyanJourneyPicture, DhyanLiveScreen, DhyanLookPage, countsLine, dhyanLookClass, shortName } from './DhyanLooks';
 import { PracticePicture } from './look/YogiFigure';
 import type { BreathNow } from './look/breathLoop';
+import { isUnnamed } from '../settings/ProfileFace';
 import { ViralDhyanaCardModal } from './ViralDhyanaCardModal';
 import { DhyanaCertificateModal } from './DhyanaCertificateModal';
 import { DhyanaHistoryCard } from './DhyanaHistoryCard';
@@ -542,6 +543,8 @@ export const CalmStudio: React.FC = () => {
   const [tLeft, setTLeft] = useState(10 * 60);
   const [tRun, setTRun] = useState(false);
   const [tDone, setTDone] = useState(false);
+  /** What the user had set before a plan took the switch. */
+  const ownFade = useRef(false);
   const [timerBell, setTimerBell] = useState(true);
   const [sleepFadeMode, setSleepFadeMode] = useState(false);
   const [intervalBellOn, setIntervalBellOn] = useState(false);
@@ -611,12 +614,13 @@ export const CalmStudio: React.FC = () => {
   }, []);
   useKeepAwake(running || tRun);
 
+  // By whole parts of five minutes: a phone that slows its timers may skip the very second
+  const bellMark = useRef(0);
   useEffect(() => {
-    if (!tRun || !intervalBellOn || tLeft <= 0) return;
-    const elapsedSec = timerMin * 60 - tLeft;
-    if (elapsedSec > 0 && elapsedSec % 300 === 0 && timerBell) {
-      audioSynth.playTempleChime();
-    }
+    const mark = Math.floor((timerMin * 60 - tLeft) / 300);
+    const rings = mark > bellMark.current;
+    bellMark.current = mark;
+    if (rings && tRun && intervalBellOn && timerBell && tLeft > 0) audioSynth.playTempleChime();
   }, [tRun, tLeft, timerMin, intervalBellOn, timerBell]);
 
   const loggedTimer = useRef(0);
@@ -751,6 +755,7 @@ export const CalmStudio: React.FC = () => {
       setSelId(kundaliMatch.preset.breathId);
       setSoundFilter('graha');
     } else setSelId(script.breathId);
+    if (!planRef.current) ownFade.current = sleepFadeMode;
     setActiveGoalId(script.id);
     planRef.current = true;
     fullTimer(script.defaultMinutes);
@@ -768,6 +773,7 @@ export const CalmStudio: React.FC = () => {
     if (!planRef.current) return;
     pauseTimer();
     planRef.current = false;
+    setSleepFadeMode(ownFade.current);
     setActiveGoalId(null);
     setRunning(false);
     putRun({ ...RUN_START, completed: runRef.current.completed });
@@ -826,7 +832,15 @@ export const CalmStudio: React.FC = () => {
     else freshRun();
     setLive(false);
   };
-  useBackToClose(live, 'dhyana-live', closeLive);
+  /** The practice was on the whole screen when another page was opened; it stands there again on the way back. */
+  const liveLater = useRef(false);
+  useBackToClose(live, 'dhyana-live', () => {
+    // A link or a notification opened another page: that is no "back", the plan goes on (see `unseen` below)
+    if (window.location.hash && !/^#meditation\b/.test(window.location.hash)) {
+      liveLater.current = true;
+      setLive(false);
+    } else closeLive();
+  });
 
   /** Where the breath is this very moment, for the pictures. */
   const readBreath = useCallback((): BreathNow => {
@@ -1316,12 +1330,12 @@ export const CalmStudio: React.FC = () => {
           <span className="mt-1 text-[0.75rem] text-dj-muted">{formatNumber(timerMin)} {t('ms_min_label')}</span>
         </div>
       </div>
-      <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           data-testid="dhyana-timer-start"
           onClick={toggleTimer}
-          className={btnPrimary}
+          className={`${btnPrimary} flex-1 whitespace-nowrap`}
         >
           {tRun ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
           {tRun ? t('ms_pause') : t('ms_start')}
@@ -1347,7 +1361,11 @@ export const CalmStudio: React.FC = () => {
           <Moon className="h-4 w-4" aria-hidden="true" />
           <span>{L('ଶେଷରେ ଧ୍ୱନି ଧୀରେ ବନ୍ଦ', 'अंत में ध्वनि धीरे बंद', 'Fade sounds at the end')}</span>
         </button>
-        <button type="button" data-testid="dhyana-interval-bell" aria-pressed={intervalBellOn} onClick={() => setIntervalBellOn(b => !b)} className={chipCls(intervalBellOn)}>
+        <button type="button" data-testid="dhyana-interval-bell" aria-pressed={intervalBellOn && timerBell} onClick={() => {
+            const on = !(intervalBellOn && timerBell);
+            if (on) setTimerBell(true);
+            setIntervalBellOn(on);
+          }} className={chipCls(intervalBellOn && timerBell)}>
           <Bell className="h-4 w-4" aria-hidden="true" />
           <span>{L('ପ୍ରତି ୫ ମିନିଟ୍‌ରେ ଘଣ୍ଟି', 'हर ५ मिनट पर घंटी', 'Bell every 5 min')}</span>
         </button>
@@ -1741,9 +1759,14 @@ export const CalmStudio: React.FC = () => {
   // Another page is opened: a timer and its sound go on; a breath practice waits, as when the app is left
   const unseen = usePageUnseen();
   useEffect(() => {
-    if (!unseen) return;
+    if (!unseen) {
+      if (liveLater.current && (planRef.current || runSeconds(programRef.current, runRef.current) > 0)) setLive(true);
+      liveLater.current = false;
+      return;
+    }
     leaveRef.current(false);
-    if (live) closeLive();
+    liveLater.current = live || liveLater.current;
+    setLive(false);
     setPhoneTool(null);
   }, [unseen]); // eslint-disable-line react-hooks/exhaustive-deps
   useKeepsRunning(
@@ -1862,7 +1885,8 @@ export const CalmStudio: React.FC = () => {
         open={certModal.open}
         onClose={() => setCertModal(prev => ({ ...prev, open: false }))}
         mode={certModal.mode}
-        practitionerName={kundaliMatch.nativeName || commerce.account.displayName || ''}
+        practitionerName={(certModal.mode === 'graha_rx' && kundaliMatch.nativeName) || (isUnnamed(commerce.account) ? '' : commerce.account.displayName) || ''}
+        fromKundali={kundaliMatch.source === 'vault_chart'}
         cityLabel={activeCityLabel}
         dateLabel={dayKey(new Date())}
         tithiLabel={tTithiFromKey(today.tithi.nameKey)}

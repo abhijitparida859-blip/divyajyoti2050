@@ -28,6 +28,7 @@ interface Props {
  */
 export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClose, testId, wide, footer, zClass = 'z-[10030]', skin, children }) => {
   const ref = useRef<HTMLDivElement | null>(null);
+  const body = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -36,6 +37,19 @@ export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClo
       document.body.style.overflow = prevOverflow;
     };
   }, []);
+
+  // Another tool of the same screen: it opens at its top, and its chip is in view in the row
+  const chip = useRef<Element | null>(null);
+  useEffect(() => {
+    const now = ref.current?.querySelector<HTMLElement>('.dj-hub-chip[aria-current="true"]') ?? null;
+    if (now === chip.current) return;
+    const first = chip.current === null;
+    chip.current = now;
+    const row = now?.parentElement;
+    if (!now || !row) return;
+    row.scrollLeft += now.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - now.offsetWidth) / 2;
+    if (!first && body.current) body.current.scrollTop = 0;
+  });
 
   if (typeof document === 'undefined') return null;
   return createPortal(
@@ -68,7 +82,7 @@ export const DetailScreen: React.FC<Props> = ({ language, title, subtitle, onClo
           {subtitle && <div className="truncate text-xs text-dj-muted">{subtitle}</div>}
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div ref={body} className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className={`mx-auto w-full space-y-3 ${wide ? 'max-w-6xl' : 'max-w-2xl'}`}>{children}</div>
       </div>
       {footer && (

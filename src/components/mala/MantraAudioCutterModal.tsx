@@ -2,8 +2,8 @@
  * ============================================================================
  *  MANTRA AUDIO CUTTER & 108× LOOPER MODAL
  * ============================================================================
- *  Enables devotees to attach high-clarity YouTube/temple recordings to any
- *  mantra in the 108 Japa Mala. Users select a local audio file, preview it,
+ *  The user's own voice, or an audio file of their own, for one mantra of the
+ *  108 Japa Mala. They record or pick it on the phone, listen to it,
  *  set precise start/end markers for ONE recitation cycle, test the loop, and
  *  save it directly to IndexedDB.
  * ============================================================================
@@ -17,6 +17,7 @@ import {
   Music, Scissors, Sparkles, AlertCircle, Mic, Square
 } from 'lucide-react';
 import type { Mantra } from '../../core/japa/mantra_types';
+import { addWebmDuration } from '../../core/share/webmDuration';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import {
   saveCustomAudio,
@@ -70,6 +71,51 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<BlobPart[]>([]);
+  /** Open microphone; it must be let go when the window closes, whatever the way. */
+  const streamRef = useRef<MediaStream | null>(null);
+  const recStartRef = useRef<number>(0);
+  const openRef = useRef<boolean>(isOpen);
+  openRef.current = isOpen;
+  /** Length of a file that does not say its own (a fresh recording in some browsers), in seconds. */
+  const knownLengthRef = useRef<number>(0);
+  const ownUrlRef = useRef<string | null>(null);
+
+  const letMicGo = () => {
+    const rec = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (rec) {
+      rec.onstop = null; // closed in the middle: nothing is kept
+      try {
+        if (rec.state !== 'inactive') rec.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
+    streamRef.current?.getTracks().forEach(tr => tr.stop());
+    streamRef.current = null;
+    setIsRecording(false);
+  };
+  const dropOwnUrl = () => {
+    if (ownUrlRef.current) URL.revokeObjectURL(ownUrlRef.current);
+    ownUrlRef.current = null;
+  };
+  useEffect(() => () => {
+    letMicGo();
+    dropOwnUrl();
+  }, []);
+  const showFile = (file: File, seconds = 0) => {
+    dropOwnUrl();
+    knownLengthRef.current = seconds;
+    setSelectedFile(file);
+    ownUrlRef.current = URL.createObjectURL(file);
+    setAudioUrl(ownUrlRef.current);
+    setDuration(seconds);
+    setCutStart(0);
+    setCurrentTime(0);
+    setIsPlaying(false);
+    setIsTestingCycle(false);
+    setStatusMsg(null);
+  };
 
   // Initialize or reset when modal opens
   useEffect(() => {
@@ -78,6 +124,8 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
         audioRef.current.pause();
         audioRef.current.src = '';
       }
+      letMicGo();
+      dropOwnUrl();
       setIsPlaying(false);
       setIsTestingCycle(false);
       return;
@@ -87,6 +135,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
       setAudioUrl(currentCustomAudio.url);
       setCutStart(currentCustomAudio.start);
       setCutEnd(currentCustomAudio.end);
+      knownLengthRef.current = currentCustomAudio.end;
       setSelectedFile(null);
     } else {
       setCutStart(0);
@@ -122,33 +171,47 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!openRef.current) {
+        // The window was closed while the phone asked for its leave
+        stream.getTracks().forEach(tr => tr.stop());
+        return;
+      }
+      streamRef.current = stream;
+      audioRef.current?.pause();
+      setIsPlaying(false);
+      setIsTestingCycle(false);
       recordedChunksRef.current = [];
       const rec = new MediaRecorder(stream);
       rec.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) recordedChunksRef.current.push(ev.data);
       };
       rec.onstop = () => {
+        const seconds = Math.max(0.2, (performance.now() - recStartRef.current) / 1000);
         stream.getTracks().forEach(tr => tr.stop());
-        const recBlob = new Blob(recordedChunksRef.current, { type: rec.mimeType || 'audio/webm' });
-        const recordedFile = new File([recBlob], `my_chant_${mantra.id}.webm`, { type: recBlob.type });
-        setSelectedFile(recordedFile);
-        const newUrl = URL.createObjectURL(recordedFile);
-        setAudioUrl(newUrl);
-        setCutStart(0);
-        setCurrentTime(0);
-        setIsPlaying(false);
-        setIsTestingCycle(false);
-        setStatusMsg(null);
+        streamRef.current = null;
+        const type = rec.mimeType || 'audio/webm';
+        const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+        const raw = new Blob(recordedChunksRef.current, { type });
+        // A recording made here does not say how long it is; without that the slider and the end mark are lost
+        void raw
+          .arrayBuffer()
+          .then(b => addWebmDuration(new Uint8Array(b), seconds * 1000))
+          .catch(() => null)
+          .then(fixed => {
+            if (!openRef.current) return;
+            showFile(new File([fixed ? (fixed as Uint8Array<ArrayBuffer>) : raw], `my_chant_${mantra.id}.${ext}`, { type }), seconds);
+          });
       };
       mediaRecorderRef.current = rec;
       rec.start();
+      recStartRef.current = performance.now();
       setIsRecording(true);
       setStatusMsg(
         language === 'or'
-          ? '🎙️ ୧ ଥର ମନ୍ତ୍ର ଉଚ୍ଚାରଣ କରନ୍ତୁ, ତାପରେ Stop ଦବାନ୍ତୁ...'
+          ? '🎙️ ୧ ଥର ମନ୍ତ୍ର ଉଚ୍ଚାରଣ କରନ୍ତୁ, ତାପରେ “ବନ୍ଦ କରନ୍ତୁ” ଦବାନ୍ତୁ।'
           : language === 'hi'
-          ? '🎙️ १ बार मंत्र का स्पष्ट उच्चारण करें, फिर Stop दबाएँ...'
-          : '🎙️ Chant the mantra ONCE clearly, then tap Stop Recording...'
+          ? '🎙️ १ बार मंत्र का स्पष्ट उच्चारण करें, फिर “रोकें” दबाएँ।'
+          : '🎙️ Chant the mantra ONCE clearly, then tap Stop.'
       );
     } catch {
       setIsRecording(false);
@@ -157,7 +220,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
           ? 'ମାଇକ୍ରୋଫୋନ୍ ଅନୁମତି ମିଳିଲା ନାହିଁ — ଅଡିଓ ଫାଇଲ୍ ଅପଲୋଡ୍ କରନ୍ତୁ।'
           : language === 'hi'
           ? 'माइक्रोफ़ोन अनुमति नहीं मिली — कृपया ऑडियो फ़ाइल चुनें।'
-          : 'Microphone permission denied — please upload a local audio file instead.'
+          : 'The microphone is not allowed. Pick an audio file from the phone instead.'
       );
     }
   };
@@ -177,23 +240,16 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
       return;
     }
 
-    setSelectedFile(file);
-    const newUrl = URL.createObjectURL(file);
-    setAudioUrl(newUrl);
-    setCutStart(0);
-    setCurrentTime(0);
-    setIsPlaying(false);
-    setIsTestingCycle(false);
-    setStatusMsg(null);
+    showFile(file);
   };
 
   const handleLoadedMetadata = () => {
     const a = audioRef.current;
     if (!a) return;
-    const dur = a.duration || 0;
+    const dur = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : knownLengthRef.current;
     setDuration(dur);
     if (!currentCustomAudio || selectedFile) {
-      setCutEnd(Math.min(dur, 10.0));
+      setCutEnd(dur > 0 ? Math.min(dur, selectedFile && knownLengthRef.current > 0 ? dur : 10) : 10);
     }
   };
 
@@ -289,9 +345,9 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
       onAudioSaved(saved);
       setIsSaving(false);
       onClose();
-    } catch (err: any) {
+    } catch {
       setIsSaving(false);
-      setStatusMsg(err?.message || 'Error saving audio.');
+      setStatusMsg(language === 'or' ? 'ସେଭ୍ ହୋଇପାରିଲା ନାହିଁ। ଫୋନରେ ଜାଗା ଅଛି କି ଦେଖନ୍ତୁ।' : language === 'hi' ? 'सेव नहीं हो सका। देखें कि फ़ोन में जगह है या नहीं।' : 'Could not be saved. Check that the phone has free space.');
     }
   };
 
@@ -300,8 +356,8 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
       await deleteCustomAudio(mantra.id);
       onAudioDeleted();
       onClose();
-    } catch (err: any) {
-      setStatusMsg(err?.message || 'Error removing audio.');
+    } catch {
+      setStatusMsg(language === 'or' ? 'ହଟାଯାଇପାରିଲା ନାହିଁ।' : language === 'hi' ? 'हटाया नहीं जा सका।' : 'Could not be removed.');
     }
   };
 
@@ -318,9 +374,9 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[10045] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-[10045] flex items-center justify-center p-3 bg-black/75"
     >
-      <div className="relative w-full max-w-xl bg-dj-surface text-dj-text border border-dj-accent/40 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full max-w-xl bg-dj-surface text-dj-text border border-dj-accent/40 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-dj-line pb-4 mb-4">
           <div className="flex items-center gap-2.5">
@@ -329,7 +385,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
             </div>
             <div>
               <h3 className="text-lg font-bold text-dj-text flex items-center gap-2">
-                <span>{language === 'or' ? 'ମନ୍ତ୍ର ଅଡିଓ କଟର୍ ଓ ଲୁପର୍' : language === 'hi' ? 'मंत्र ऑडियो कटर एवं लूपर' : 'Mantra Audio Cutter & Looper'}</span>
+                <span>{language === 'or' ? 'ନିଜ ସ୍ୱରରେ ଜପ' : language === 'hi' ? 'अपनी आवाज़ में जप' : 'Japa in your own voice'}</span>
               </h3>
               <p className="text-xs text-dj-accent/80 font-medium">
                 {mantraTitle}
@@ -337,8 +393,10 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
+            aria-label={language === 'or' ? 'ବନ୍ଦ' : language === 'hi' ? 'बंद' : 'Close'}
             onClick={onClose}
-            className="p-1.5 rounded-xl border border-dj-line text-dj-muted hover:text-dj-text hover:bg-dj-line/50 transition-colors"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-dj-line text-dj-muted hover:text-dj-text hover:bg-dj-line/50 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -349,10 +407,10 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
           <Sparkles className="w-4 h-4 text-dj-accent shrink-0 mt-0.5" />
           <span>
             {language === 'or'
-              ? 'YouTube ବା ଆପଣଙ୍କ ଫୋନ୍‌ରୁ ଡାଉନଲୋଡ୍ କରିଥିବା କୌଣସି ବି MP3/WAV ଅଡିଓ ବାଛନ୍ତୁ। ମନ୍ତ୍ରର ୧ ଥର ଉଚ୍ଚାରଣ ହେଉଥିବା ଆରମ୍ଭ (Start) ଓ ଶେଷ (End) ସେକେଣ୍ଡ ବାଛନ୍ତୁ। ଏହା ସ୍ୱୟଂଚାଳିତ ଭାବେ ୧୦୮ ଥର ଲୁପ୍‌ରେ ବାଜି ମାଳା ଗଣତି କରିବ।'
+              ? 'ମନ୍ତ୍ର ଥରେ ବୋଲି ରେକର୍ଡ କରନ୍ତୁ, କିମ୍ବା ନିଜ ଫୋନର ଅଡିଓ ଫାଇଲ୍ ବାଛନ୍ତୁ। ଥରେ ଉଚ୍ଚାରଣର ଆରମ୍ଭ ଓ ଶେଷ ଠିକ୍ କରନ୍ତୁ। ଏହା ବାରମ୍ବାର ବାଜିବ ଓ ମାଳା ନିଜେ ଗଣିବ।'
               : language === 'hi'
-              ? 'यूट्यूब या फ़ोन से डाउनलोड किया गया कोई भी MP3/WAV ऑडियो चुनें। मंत्र के 1 उच्चारण का प्रारंभ और समाप्ति समय सेट करें। यह स्वतः 108 बार लूप में बज कर माला गिनेगा।'
-              : 'Select any MP3/WAV chant audio. Set start & end markers for 1 recitation cycle. The app will loop it seamlessly 108 times and advance the mala automatically.'}
+              ? 'मंत्र एक बार बोलकर रिकॉर्ड करें, या अपने फ़ोन की ऑडियो फ़ाइल चुनें। एक उच्चारण की शुरुआत और अंत ठीक करें। वह बार-बार बजेगा और माला अपने-आप गिनेगी।'
+              : 'Record the mantra once, or pick an audio file of your own from this phone. Set where one recitation starts and ends. It then plays again and again, and the mala counts by itself.'}
           </span>
         </div>
 
@@ -365,7 +423,11 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
             onLoadedMetadata={handleLoadedMetadata}
             onTimeUpdate={handleTimeUpdate}
             onEnded={() => {
-              if (!isTestingCycle) setIsPlaying(false);
+              const a = audioRef.current;
+              if (isTestingCycle && a) {
+                a.currentTime = cutStart;
+                a.play().catch(() => {});
+              } else setIsPlaying(false);
             }}
           />
         )}
@@ -382,8 +444,8 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                 {selectedFile
                   ? selectedFile.name
                   : currentCustomAudio
-                  ? `${currentCustomAudio.fileName} (Active)`
-                  : (language === 'or' ? '📂 ଫାଇଲ୍ ଅପଲୋଡ୍ କରନ୍ତୁ' : language === 'hi' ? '📂 फ़ाइल अपलोड करें' : '📂 Upload Audio File')}
+                  ? `${currentCustomAudio.fileName} ✓`
+                  : (language === 'or' ? 'ଫୋନରୁ ଫାଇଲ୍ ବାଛନ୍ତୁ' : language === 'hi' ? 'फ़ोन से फ़ाइल चुनें' : 'Pick a file from the phone')}
               </span>
               <input
                 type="file"
@@ -406,7 +468,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
               {isRecording ? <Square className="w-3.5 h-3.5 fill-current" /> : <Mic className="w-3.5 h-3.5" />}
               <span>
                 {isRecording
-                  ? (language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'रोकें' : 'Stop Rec')
+                  ? (language === 'or' ? 'ବନ୍ଦ କରନ୍ତୁ' : language === 'hi' ? 'रोकें' : 'Stop')
                   : (language === 'or' ? 'ସ୍ୱର ରେକର୍ଡ' : language === 'hi' ? 'निज स्वर रिकॉर्ड' : 'Record My Voice')}
               </span>
             </button>
@@ -416,7 +478,6 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                 type="button"
                 onClick={handleDelete}
                 className="px-3.5 py-3 rounded-2xl bg-dj-bad/10 border border-dj-bad/30 hover:border-dj-bad/40 text-dj-bad text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                title="Remove custom audio"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{language === 'or' ? 'ହଟାନ୍ତୁ' : language === 'hi' ? 'हटाएँ' : 'Remove'}</span>
@@ -456,7 +517,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
               <button
                 type="button"
                 onClick={testSingleCycle}
-                className="px-3 py-2 rounded-xl bg-dj-pink/15 border border-dj-pink/40 text-dj-pink text-xs font-bold hover:bg-dj-pink/25 flex items-center gap-1.5 transition-colors"
+                className="min-h-[2.75rem] px-3 py-2 rounded-xl bg-dj-pink/15 border border-dj-pink/40 text-dj-pink text-xs font-bold hover:bg-dj-pink/25 flex items-center gap-1.5 transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-dj-pink" />
                 <span>{language === 'or' ? '୧ ଚକ୍ର ପରୀକ୍ଷା' : language === 'hi' ? '1 चक्र टेस्ट' : 'Test Loop'}</span>
@@ -472,7 +533,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                 step={0.05}
                 value={currentTime}
                 onChange={(e) => handleSeek(parseFloat(e.target.value))}
-                className="w-full accent-[rgb(var(--dj-accent))] cursor-pointer h-2 bg-dj-line/50 rounded-lg appearance-none"
+                className="w-full accent-[rgb(var(--dj-accent))] cursor-pointer h-11 bg-transparent"
               />
               <div className="flex justify-between text-[0.6875rem] text-dj-muted font-mono">
                 <span>00:00.0</span>
@@ -485,14 +546,14 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
               {/* Start Point */}
               <div className="bg-dj-surface-2 border border-dj-line rounded-xl p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold text-dj-text/85">
-                  <span>{language === 'or' ? 'ଆରମ୍ଭ ବିନ୍ଦୁ (Start)' : language === 'hi' ? 'प्रारंभ समय (Start)' : 'Start Point'}</span>
+                  <span>{language === 'or' ? 'ଆରମ୍ଭ' : language === 'hi' ? 'शुरुआत' : 'Start'}</span>
                   <span className="font-mono text-dj-good">{fmtSec(cutStart)}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setCutStart(prev => Math.max(0, parseFloat((prev - 0.2).toFixed(2))))}
-                    className="px-2 py-1 bg-dj-line/50 text-dj-text rounded text-xs font-bold"
+                    className="min-h-[2.75rem] min-w-[2.75rem] shrink-0 bg-dj-line/50 text-dj-text rounded-lg px-1 text-xs font-bold"
                   >
                     -0.2s
                   </button>
@@ -503,12 +564,12 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                     max={cutEnd}
                     value={cutStart}
                     onChange={(e) => setCutStart(Math.max(0, parseFloat(e.target.value) || 0))}
-                    className="flex-1 bg-dj-surface-2 border border-dj-line rounded px-2 py-1 text-xs text-center font-mono text-dj-text"
+                    className="min-h-[2.75rem] w-0 min-w-0 flex-1 bg-dj-surface-2 border border-dj-line rounded px-2 py-1 text-xs text-center font-mono text-dj-text"
                   />
                   <button
                     type="button"
                     onClick={() => setCutStart(prev => Math.min(cutEnd - 0.2, parseFloat((prev + 0.2).toFixed(2))))}
-                    className="px-2 py-1 bg-dj-line/50 text-dj-text rounded text-xs font-bold"
+                    className="min-h-[2.75rem] min-w-[2.75rem] shrink-0 bg-dj-line/50 text-dj-text rounded-lg px-1 text-xs font-bold"
                   >
                     +0.2s
                   </button>
@@ -516,23 +577,23 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                 <button
                   type="button"
                   onClick={setStartToCurrent}
-                  className="w-full py-1.5 rounded-lg bg-dj-good/10 border border-dj-good/30 text-dj-good text-[0.6875rem] font-semibold hover:bg-dj-good/20 transition-colors"
+                  className="w-full min-h-[2.75rem] py-1.5 rounded-lg bg-dj-good/10 border border-dj-good/30 text-dj-good text-[0.6875rem] font-semibold hover:bg-dj-good/20 transition-colors"
                 >
-                  ⏱️ {language === 'or' ? `ଏହି ସମୟକୁ Start କରନ୍ତୁ (${currentTime.toFixed(1)}s)` : language === 'hi' ? `वर्तमान समय को Start करें (${currentTime.toFixed(1)}s)` : `Mark Current as Start (${currentTime.toFixed(1)}s)`}
+                  ⏱️ {language === 'or' ? `ଆରମ୍ଭ ଏଠାରୁ (${currentTime.toFixed(1)}s)` : language === 'hi' ? `शुरुआत यहाँ से (${currentTime.toFixed(1)}s)` : `Start here (${currentTime.toFixed(1)}s)`}
                 </button>
               </div>
 
               {/* End Point */}
               <div className="bg-dj-surface-2 border border-dj-line rounded-xl p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold text-dj-text/85">
-                  <span>{language === 'or' ? 'ଶେଷ ବିନ୍ଦୁ (End)' : language === 'hi' ? 'समाप्ति समय (End)' : 'End Point'}</span>
+                  <span>{language === 'or' ? 'ଶେଷ' : language === 'hi' ? 'अंत' : 'End'}</span>
                   <span className="font-mono text-dj-accent">{fmtSec(cutEnd)}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setCutEnd(prev => Math.max(cutStart + 0.2, parseFloat((prev - 0.2).toFixed(2))))}
-                    className="px-2 py-1 bg-dj-line/50 text-dj-text rounded text-xs font-bold"
+                    className="min-h-[2.75rem] min-w-[2.75rem] shrink-0 bg-dj-line/50 text-dj-text rounded-lg px-1 text-xs font-bold"
                   >
                     -0.2s
                   </button>
@@ -543,12 +604,12 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                     max={duration || 600}
                     value={cutEnd}
                     onChange={(e) => setCutEnd(Math.max(cutStart + 0.1, parseFloat(e.target.value) || 0))}
-                    className="flex-1 bg-dj-surface-2 border border-dj-line rounded px-2 py-1 text-xs text-center font-mono text-dj-text"
+                    className="min-h-[2.75rem] w-0 min-w-0 flex-1 bg-dj-surface-2 border border-dj-line rounded px-2 py-1 text-xs text-center font-mono text-dj-text"
                   />
                   <button
                     type="button"
                     onClick={() => setCutEnd(prev => Math.min(duration || 600, parseFloat((prev + 0.2).toFixed(2))))}
-                    className="px-2 py-1 bg-dj-line/50 text-dj-text rounded text-xs font-bold"
+                    className="min-h-[2.75rem] min-w-[2.75rem] shrink-0 bg-dj-line/50 text-dj-text rounded-lg px-1 text-xs font-bold"
                   >
                     +0.2s
                   </button>
@@ -556,9 +617,9 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
                 <button
                   type="button"
                   onClick={setEndToCurrent}
-                  className="w-full py-1.5 rounded-lg bg-dj-accent/10 border border-dj-accent/30 text-dj-accent text-[0.6875rem] font-semibold hover:bg-dj-accent/20 transition-colors"
+                  className="w-full min-h-[2.75rem] py-1.5 rounded-lg bg-dj-accent/10 border border-dj-accent/30 text-dj-accent text-[0.6875rem] font-semibold hover:bg-dj-accent/20 transition-colors"
                 >
-                  ⏱️ {language === 'or' ? `ଏହି ସମୟକୁ End କରନ୍ତୁ (${currentTime.toFixed(1)}s)` : language === 'hi' ? `वर्तमान समय को End करें (${currentTime.toFixed(1)}s)` : `Mark Current as End (${currentTime.toFixed(1)}s)`}
+                  ⏱️ {language === 'or' ? `ଶେଷ ଏଠାରେ (${currentTime.toFixed(1)}s)` : language === 'hi' ? `अंत यहाँ पर (${currentTime.toFixed(1)}s)` : `End here (${currentTime.toFixed(1)}s)`}
                 </button>
               </div>
             </div>
@@ -579,7 +640,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
         ) : (
           <div className="border border-dj-line rounded-2xl p-8 text-center text-dj-muted text-xs mb-5 space-y-2">
             <Music className="w-8 h-8 mx-auto text-dj-muted mb-1" />
-            <p>{language === 'or' ? 'କୌଣସି ଅଡିଓ ଫାଇଲ୍ ବଛାଯାଇନାହିଁ। ଉପରୁ ଏକ MP3 ବାଛନ୍ତୁ।' : language === 'hi' ? 'कोई ऑडियो फ़ाइल नहीं चुनी गई। ऊपर से एक MP3 चुनें।' : 'No audio file selected yet. Please upload an MP3 above.'}</p>
+            <p>{language === 'or' ? 'କୌଣସି ଅଡିଓ ଫାଇଲ୍ ବଛାଯାଇନାହିଁ। ଉପରୁ ଗୋଟିଏ ବାଛନ୍ତୁ, କିମ୍ବା ରେକର୍ଡ କରନ୍ତୁ।' : language === 'hi' ? 'कोई ऑडियो फ़ाइल नहीं चुनी गई। ऊपर से एक चुनें, या रिकॉर्ड करें।' : 'No audio file selected yet. Pick one above, or record.'}</p>
           </div>
         )}
 
@@ -596,7 +657,7 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl border border-dj-line text-dj-text/85 text-xs font-semibold hover:bg-dj-line/50 transition-colors"
+            className="min-h-[2.75rem] px-4 py-2.5 rounded-xl border border-dj-line text-dj-text/85 text-xs font-semibold hover:bg-dj-line/50 transition-colors"
           >
             {language === 'or' ? 'ବାତିଲ୍ କରନ୍ତୁ' : language === 'hi' ? 'रद्द करें' : 'Cancel'}
           </button>
@@ -605,13 +666,13 @@ export const MantraAudioCutterModal: React.FC<MantraAudioCutterModalProps> = ({
             type="button"
             disabled={!audioUrl || isSaving}
             onClick={handleSave}
-            className="px-5 py-2.5 rounded-xl bg-dj-accent text-dj-on-accent text-xs font-black flex items-center gap-2 shadow-lg shadow-dj-accent/25  disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+            className="min-h-[2.75rem] px-4 py-2.5 rounded-xl bg-dj-accent text-dj-on-accent text-xs font-black flex items-center gap-2 shadow-lg shadow-dj-accent/25  disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           >
             <Check className="w-4 h-4" />
             <span>
               {isSaving
                 ? (language === 'or' ? 'ସେଭ୍ ହେଉଛି...' : language === 'hi' ? 'सेव हो रहा है...' : 'Saving...')
-                : (language === 'or' ? '💾 ସେଭ୍ କରନ୍ତୁ ଓ ୧୦୮ ଜପରେ ବ୍ୟବହାର କରନ୍ତୁ' : language === 'hi' ? '💾 सेव करें और 108 जप में उपयोग करें' : '💾 Save & Use for 108 Japa')}
+                : (language === 'or' ? 'ସେଭ୍ କରନ୍ତୁ' : language === 'hi' ? 'सेव करें' : 'Save')}
             </span>
           </button>
         </div>

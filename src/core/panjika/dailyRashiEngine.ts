@@ -27,7 +27,7 @@ export const TWELVE_RASHIS: readonly RashiMeta[] = [
     symbol: '♈',
     name: { or: 'ମେଷ', hi: 'मेष', en: 'Mesha (Aries)' },
     lord: { or: 'ମଙ୍ଗଳ', hi: 'मंगल', en: 'Mars (Mangala)' },
-    mantra: { or: 'ଓଁ ଅଂ ଅଙ୍ଗାରକାୟ ନମଃ', hi: 'ॐ अं अंगारकाय नमः', en: 'Om Ang Angarakaya Namah' },
+    mantra: { or: 'ଓଁ ଅଂ ଅଙ୍ଗାରକାୟ ନମଃ', hi: 'ॐ अं अंगारकाय नमः', en: 'Om Am Angarakaya Namah' },
     luckyColor: { or: 'ସିନ୍ଦୂର ଲାଲ୍', hi: 'सिंदूरी लाल', en: 'Vermilion Red' },
     colorHex: '#f43f5e',
   },

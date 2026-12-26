@@ -216,7 +216,7 @@ export const MalaPhoneHome: React.FC<MalaPhoneHomeProps> = ({ language, hero, hu
                 className="dj-mala-card dj-3d-press flex min-h-[3.25rem] min-w-0 items-center justify-center gap-2 rounded-2xl px-2 py-2 text-center"
               >
                 <Icon className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
-                <span className="line-clamp-2 text-[0.8125rem] font-semibold leading-tight text-dj-text">{a.label}</span>
+                <span className="min-w-0 break-words text-[0.8125rem] font-semibold leading-tight text-dj-text">{a.label}</span>
               </button>
             );
           })}

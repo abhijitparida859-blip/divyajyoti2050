@@ -91,7 +91,7 @@ No print of the katha has been read.
 - Graha gayatris and beej mantras: living tradition, the wording differs from book to book.
 - The Odisha reading of the Jagannathashtakam: no print found.
 - Mala in Odia script is made from the Devanagari by rule and writes ଲ where Odia books write ଳ (କାଲିନ୍ଦୀ / କାଳିନ୍ଦୀ).
-- "Om Ang Angarakaya" in `dhyanaCatalogPro.ts` and `dailyRashiEngine.ts` should be Am (not touched here).
+- "Om Ang Angarakaya" in `dhyanaCatalogPro.ts` and `dailyRashiEngine.ts` is Am since 26 Dec 2026.
 - The dana and kavach texts of other pages were not part of this work.
 
 Test: `src/tests/mantraTextsBook.test.ts` (metre, verse counts, the three scripts agree, sources and benefits).

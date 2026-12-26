@@ -7,6 +7,7 @@ import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import { useAdPdf } from '../commerce/useAdPdf';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
+import { dayLabel } from '../../core/ui/dayLabel';
 import { BookScreen } from '../book/BookScreen';
 import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
@@ -261,7 +262,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
             </div>
             <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ସ୍ଥାନ ଓ ତାରିଖ:', 'स्थान एवं दिनांक:', 'Location & Date:')}</span>
-              <span className="font-bold text-stone-900">{cityLabel} • {formatNumber(dateLabel)}</span>
+              <span className="font-bold text-stone-900">{cityLabel} • {formatNumber(dayLabel(dateLabel, language))}</span>
             </div>
             <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ପଞ୍ଚାଙ୍ଗ ଯୋଗ:', 'पंचांग योग:', 'Panchanga Tithi & Star:')}</span>
@@ -276,7 +277,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
           </div>
 
           <p className="text-xs text-stone-700 leading-relaxed italic">
-            ✦ {L('“ଶ୍ରଦ୍ଧୟା ସତ୍ୟମାପ୍ୟତେ” — ଶାସ୍ତ୍ରୀୟ ବିଧି ଓ ଭକ୍ତି ସହିତ ସମ୍ପନ୍ନ ଏହି ମନ୍ତ୍ର ଅନୁଷ୍ଠାନ ସାଧକ ଓ ପରିବାର ପାଇଁ ଶାନ୍ତି, ଆରୋଗ୍ୟ ଓ ସୌଭାଗ୍ୟ ପ୍ରଦାୟକ ହେଉ।', '“श्रद्धया सत्यमाप्यते” — श्रद्धा एवं नियमपूर्वक पूर्ण यह मंत्र साधना साधक व परिवार के लिए शांति, आरोग्य व शुभ फल प्रदान करे।', 'May this disciplined mantra sadhana completed with devotion confer serenity, clarity, and grace upon the devotee and family.')}
+            ✦ {L('“ଶ୍ରଦ୍ଧୟା ସତ୍ୟମାପ୍ୟତେ” — ଶାସ୍ତ୍ରୀୟ ବିଧି ଓ ଭକ୍ତି ସହିତ ସମ୍ପନ୍ନ ଏହି ମନ୍ତ୍ର ଅନୁଷ୍ଠାନ ସାଧକ ଓ ପରିବାର ପାଇଁ ଶାନ୍ତି ଓ ମଙ୍ଗଳ ଆଣୁ, ଏହି ପ୍ରାର୍ଥନା।', '“श्रद्धया सत्यमाप्यते” — श्रद्धा एवं नियमपूर्वक पूर्ण यह मंत्र साधना साधक व परिवार के लिए शांति व मंगल लाए, यही प्रार्थना।', 'May this disciplined mantra sadhana completed with devotion bring peace and good to the devotee and the family: this is our prayer.')}
           </p>
 
           <div

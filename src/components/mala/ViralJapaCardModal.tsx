@@ -6,6 +6,9 @@ import { generateQrMatrix } from '../../core/qr/offlineQrGenerator';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { Download, MessageCircle, Sparkles, X } from 'lucide-react';
 import { useBackToClose } from '../../core/ui/useBackToClose';
+import { savePosterImage, sharePosterImage } from '../../core/share/mobilePosterShare';
+import { MANTRA_LIBRARY } from '../../core/japa/mantra_library';
+import { dayLabel } from '../../core/ui/dayLabel';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
 
 export type ViralJapaTheme = 'rudra_vibhuti' | 'swarna_saffron' | 'vaishnava_tulasi';
@@ -104,6 +107,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
   const [theme, setTheme] = useState<ViralJapaTheme>('rudra_vibhuti');
   const [dataUrl, setDataUrl] = useState('');
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ good: boolean; text: string } | null>(null);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
@@ -206,7 +210,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
 
       ctx.fillStyle = '#fed7aa';
       drawFittedText(
-        `${devataName} • ${formatNumber(dateLabel)} • ${cityLabel}`,
+        `${devataName} • ${formatNumber(dayLabel(dateLabel, language))} • ${cityLabel}`,
         W / 2,
         336,
         safeInnerW,
@@ -271,7 +275,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
 
       ctx.fillStyle = '#bae6fd';
       drawFittedText(
-        L('“ମନ୍ତ୍ରାଧୀନଂ ତୁ ଦୈବତମ୍” — ଶାନ୍ତି, ଶକ୍ତି ଓ ସଦ୍‌ବୁଦ୍ଧି ସର୍ବତ୍ର ପ୍ରସାରିତ ହେଉ।', '“मन्त्राधीनं तु दैवतम्” — सर्वत्र शांति, आरोग्य एवं दिव्य कृपा बनी रहे।', 'May peace, protection, and auspicious wisdom radiate through every home.'),
+        L('“ମନ୍ତ୍ରାଧୀନଂ ତୁ ଦୈବତମ୍” — ଶାନ୍ତି, ଶକ୍ତି ଓ ସଦ୍‌ବୁଦ୍ଧି ସର୍ବତ୍ର ପ୍ରସାରିତ ହେଉ।', '“मन्त्राधीनं तु दैवतम्” — सर्वत्र शांति, सद्बुद्धि एवं कृपा बनी रहे।', 'May peace, protection, and auspicious wisdom radiate through every home.'),
         W / 2,
         930,
         safeInnerW,
@@ -296,7 +300,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
       );
       ctx.fillStyle = '#e2e8f0';
       drawFittedText(
-        L('୩୪ ବୈଦିକ ମନ୍ତ୍ର • ନୀରବ ଟେଲିପ୍ରମ୍ପ୍ଟର • ନବଗ୍ରହ ଅନୁଷ୍ଠାନ', '३४ वैदिक मंत्र • टेलीप्रॉम्प्टर • नवग्रह अनुष्ठान व कुण्डली', '34 Vedic Mantras • Smart Teleprompter • Navagraha Vows'),
+        L(`${formatNumber(MANTRA_LIBRARY.length)} ମନ୍ତ୍ର ଓ ସ୍ତୋତ୍ର • ନିଜେ ସ୍କ୍ରୋଲ୍ ପାଠ • ନବଗ୍ରହ ଅନୁଷ୍ଠାନ`, `${formatNumber(MANTRA_LIBRARY.length)} मंत्र व स्तोत्र • अपने-आप स्क्रॉल पाठ • नवग्रह अनुष्ठान`, `${MANTRA_LIBRARY.length} mantras and hymns • Self-scrolling text • Navagraha vows`),
         106,
         1194,
         coBrandMaxW,
@@ -353,6 +357,10 @@ export const ViralJapaCardModal: React.FC<Props> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (open) setNote(null);
+  }, [open]);
+
   useBackToClose(open, 'mala-japa-card', onClose);
 
   if (!open || typeof document === 'undefined') return null;
@@ -360,32 +368,35 @@ export const ViralJapaCardModal: React.FC<Props> = ({
   // A card only for japa that was really counted (same rule as the certificate).
   const nothingYet = sessionTarget <= 0;
 
-  const handleDownload = () => {
+  const fileName = `DivyaJyoti_108_Japa_${dateLabel}.png`;
+  const cannot = () => setNote({ good: false, text: L('ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'नहीं हो सका। फिर से कोशिश करें।', 'That did not work. Please try again.') });
+
+  // Through the app's own bridge: a plain browser download does nothing inside the Android app
+  const handleDownload = async () => {
     if (!dataUrl || nothingYet) return;
-    const a = document.createElement('a');
-    a.href = dataUrl;
-    a.download = `DivyaJyoti_108_Japa_${dateLabel}.png`;
-    a.click();
+    setBusy(true);
+    try {
+      const how = await savePosterImage(dataUrl, fileName);
+      setNote({
+        good: true,
+        text: how === 'native_android' ? L('ଛବି ଗ୍ୟାଲେରୀରେ ସେଭ୍ ହେଲା।', 'फोटो गैलरी में सेव हो गई।', 'Picture saved to your gallery.') : L('ଛବି ସେଭ୍ ହେଲା।', 'फोटो सेव हो गई।', 'Picture saved.'),
+      });
+    } catch {
+      cannot();
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleWhatsAppShare = async () => {
-    if (nothingYet) return;
+    if (!dataUrl || nothingYet) return;
+    setNote(null);
     setBusy(true);
     try {
       const caption = `${L(`🙏 ଆଜି ମୋର ${formatNumber(sessionTarget)} ଥର ଜପ:`, `🙏 आज मेरा ${formatNumber(sessionTarget)} बार जप:`, `🙏 My japa today, ${formatNumber(sessionTarget)} times:`)} *${mantraName}* (${formatNumber(todayChants)} • 🔥 ${formatNumber(streakDays)}${L(' ଦିନ', ' दिन', 'd')}) — ${cityLabel}\n📲 DivyaJyoti App: ${PLAY_STORE_URL}`;
-      if (dataUrl && navigator.share && typeof File === 'function') {
-        const res = await fetch(dataUrl);
-        const blob = await res.blob();
-        const file = new File([blob], `DivyaJyoti_108_Japa_${dateLabel}.png`, { type: 'image/png' });
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: mantraName, text: caption, files: [file] });
-          setBusy(false);
-          return;
-        }
-      }
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(caption)}`, '_blank', 'noopener,noreferrer');
+      await sharePosterImage({ dataUrl, fileName, title: mantraName, caption });
     } catch {
-      /* cancelled */
+      cannot();
     } finally {
       setBusy(false);
     }
@@ -397,21 +408,21 @@ export const ViralJapaCardModal: React.FC<Props> = ({
       onClick={e => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[10040] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-end sm:justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[10040] bg-black/75 flex flex-col items-center justify-end sm:justify-center p-3 sm:p-5 overflow-y-auto"
     >
       <div className="w-full max-w-lg rounded-3xl border border-dj-line bg-dj-surface text-dj-text p-4 sm:p-5 shadow-2xl space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-dj-accent" />
             <h3 className="text-sm sm:text-base font-black text-dj-text">
-              {L('WhatsApp ୧୦୮ ଜପ ଆଶୀର୍ବାଦ କାର୍ଡ', 'WhatsApp १०८ जप आशीर्वाद कार्ड', 'WhatsApp 108 Japa Blessing Card')}
+              {L('ଆଜିର ଜପ କାର୍ଡ', 'आज का जप कार्ड', "Today's japa card")}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="grid h-11 w-11 place-items-center rounded-xl border border-dj-line bg-dj-surface-2 text-dj-text cursor-pointer"
-            aria-label="Close"
+            aria-label={L('ବନ୍ଦ', 'बंद', 'Close')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -439,7 +450,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
           {dataUrl && (
             <img
               src={dataUrl}
-              alt="Daily 108 Japa Blessing Card"
+              alt={mantraName}
               className="max-h-[54vh] w-auto object-contain rounded-xl"
             />
           )}
@@ -454,6 +465,9 @@ export const ViralJapaCardModal: React.FC<Props> = ({
             )}
           </p>
         )}
+        {note && (
+          <p role="status" className={`text-xs font-semibold ${note.good ? 'text-dj-good' : 'text-dj-bad'}`}>{note.text}</p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -462,16 +476,16 @@ export const ViralJapaCardModal: React.FC<Props> = ({
             className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-good text-dj-on-accent font-black text-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <MessageCircle className="w-4 h-4" />
-            <span>{L('WhatsApp Status ସେୟାର', 'WhatsApp पर शेयर करें', 'Share on WhatsApp')}</span>
+            <span>{L('ପଠାନ୍ତୁ', 'भेजें', 'Send')}</span>
           </button>
           <button
             type="button"
-            disabled={!dataUrl || nothingYet}
-            onClick={handleDownload}
+            disabled={busy || !dataUrl || nothingYet}
+            onClick={() => void handleDownload()}
             className="flex items-center justify-center gap-1.5 min-h-[2.75rem] py-2.5 px-3 rounded-xl bg-dj-accent text-dj-on-accent font-black text-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
-            <span>{L('HD PNG ଡାଉନଲୋଡ୍', 'HD PNG डाउनलोड', 'Download HD PNG')}</span>
+            <span>{L('ଛବି ସେଭ୍', 'फोटो सेव करें', 'Save picture')}</span>
           </button>
         </div>
       </div>
