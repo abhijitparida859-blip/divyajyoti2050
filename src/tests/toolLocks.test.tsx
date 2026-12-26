@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import { buildProfileKey, entitlementService } from '../core/commerce/entitlementService';
 import { setFreeForNowForTests } from '../core/commerce/freeForNow';
-import { getAllBillingPlans, getPlanBySku, NOT_ON_SALE, type PlanSku } from '../core/commerce/plans';
+import { getAllBillingPlans, getPlanBySku, type PlanSku } from '../core/commerce/plans';
 import { KUNDALI_BOOK_SKUS, TOOL_LOCKS, planFitsKey, samePerson, toolPassKey, type ToolLockId } from '../core/commerce/toolLocks';
 import { defaultBookYear } from '../core/commerce/bookShop';
 import { BookWall, LockedPart, ToolLockProvider } from '../components/commerce/ToolLock';
@@ -81,7 +81,7 @@ describe('Locks of the Kundali and Marriage Match tools', () => {
       expect(MILAN.some((id) => entitlementService.isToolOpen(id, PAIR)), sku).toBe(false);
     }
     entitlementService.resetSandboxState();
-    buy('pdf_milan_3p', PAIR);
+    buy('milan_pass_1m_51');
     expect(MILAN.every((id) => entitlementService.isToolOpen(id, PAIR))).toBe(true);
     expect(KUNDALI.some((id) => entitlementService.isToolOpen(id, KEY))).toBe(false);
   });
@@ -114,14 +114,13 @@ describe('Locks of the Kundali and Marriage Match tools', () => {
   });
 
   it('#6 no money is taken for an item that could be given to nobody', async () => {
-    for (const sku of [...KUNDALI_BOOK_SKUS, 'pdf_milan_3p', 'milan_love_cert_29', 'japa_cert_19'] as PlanSku[]) {
+    for (const sku of KUNDALI_BOOK_SKUS) {
       const res = await entitlementService.purchasePlan(sku);
       expect(res.success, sku).toBe(false);
     }
     expect(planFitsKey('pdf_full_life', PAIR)).toBe(false);
-    expect(planFitsKey('pdf_milan_3p', KEY)).toBe(false);
-    expect(planFitsKey('pdf_milan_3p', PAIR)).toBe(true);
-    expect(planFitsKey('pro_annual', undefined)).toBe(true);
+    expect(planFitsKey('pro_12m_999', undefined)).toBe(true);
+    expect(planFitsKey('milan_pass_1m_51', undefined)).toBe(true);
     expect(entitlementService.getState().unlockedFullPdfKeys).toEqual([]);
   });
 
@@ -131,7 +130,6 @@ describe('Locks of the Kundali and Marriage Match tools', () => {
     const listed = getAllBillingPlans().map((p) => p.sku);
     expect(KUNDALI_BOOK_SKUS.every((s) => listed.includes(s))).toBe(true);
     expect(new Set(getAllBillingPlans().map((p) => p.playProductId)).size).toBe(getAllBillingPlans().length);
-    expect(NOT_ON_SALE.has('kundali_short_pdf_29')).toBe(true);
     expect(defaultBookYear(new Date(2026, 5, 1))).toBe(2026);
     expect(defaultBookYear(new Date(2026, 11, 23))).toBe(2027);
   });

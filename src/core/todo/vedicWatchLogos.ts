@@ -1593,14 +1593,13 @@ export const VEDIC_WATCH_LOGOS: VedicWatchLogo[] = [
 
 export const DEFAULT_WATCH_LOGO_ID = 'nilachakra';
 
-/** 6 Signature Watch Faces Always Free for All Users (Remaining 14 Royal Faces Unlock via 1 Short Ad or PRO) */
+/** Six watches are free; each of the others opens for a day with one ad, all with the Planner pass or PRO. */
 export const FREE_WATCH_LOGO_IDS = new Set([
   'om_royal',
   'surya_disc',
   'chandra_soma',
   'nilachakra',
   'mayura_feather',
-  'kalachakra_astrolabe',
   'shankha_conch',
 ]);
 

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { androidFile } from './fixtures/androidProject';
 
 // The Android resource build (aapt2, mergeDebugResources) stops on an apostrophe or a double
 // quote that is not written \' / \" inside a string, and on a bare &. setup_android.cjs writes
-// these files, so it is checked here: the generated copy in android/ and the source template.
+// these files, so it is checked here: what it writes now and the source template.
 const root = path.resolve(__dirname, '../..');
 const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
 
@@ -30,9 +31,9 @@ const TEXT_ATTRS = /android:(text|label|contentDescription|description|hint|titl
 
 describe('generated Android resources', () => {
   const files = [
-    ...resourceFiles(path.join(root, 'android/app/src/main/res')),
+    ...resourceFiles(androidFile('app/src/main/res')),
     ...resourceFiles(path.join(root, 'native/android/res')),
-    path.join(root, 'android/app/src/main/AndroidManifest.xml'),
+    androidFile('app/src/main/AndroidManifest.xml'),
   ];
 
   it('has no string the Android resource build would refuse', () => {
@@ -53,7 +54,7 @@ describe('generated Android resources', () => {
   });
 
   it('writes the widget label with an escaped apostrophe', () => {
-    expect(read('android/app/src/main/res/values/strings.xml')).toContain("Today\\'s Panchang");
+    expect(fs.readFileSync(androidFile('app/src/main/res/values/strings.xml'), 'utf8')).toContain("Today\\'s Panchang");
     expect(read('setup_android.cjs')).toContain("Today\\\\'s Panchang");
   });
 });

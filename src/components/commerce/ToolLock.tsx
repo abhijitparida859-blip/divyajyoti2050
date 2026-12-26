@@ -8,7 +8,7 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import { BookOpen, Lock, Play, Unlock } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
-import { openKundaliBooks, priceOf, type SoldBook } from '../../core/commerce/bookShop';
+import { openKundaliBooks, openMilanPasses, priceOf, type SoldBook } from '../../core/commerce/bookShop';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { areAdsOff } from '../../core/commerce/freeForNow';
 import { TOOL_LOCKS, toolPassKey, type ToolLockId } from '../../core/commerce/toolLocks';
@@ -76,7 +76,7 @@ export const LockCard: React.FC<{ id: ToolLockId; className?: string }> = ({ id,
   if (!api) return null;
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const text = TOOL_LOCKS[id];
-  const from = priceOf('pdf_year_365', (v) => formatNumber(v));
+  const from = priceOf(api.page === 'milan' ? 'milan_pass_1m_51' : 'pdf_year_365', (v) => formatNumber(v));
   return (
     <section data-testid={`tool-lock-${id.replace(':', '-')}`} className={`rounded-2xl border border-dj-accent/45 bg-dj-surface p-4 text-dj-text ${className}`}>
       <div className="flex items-start gap-3">
@@ -95,6 +95,12 @@ export const LockCard: React.FC<{ id: ToolLockId; className?: string }> = ({ id,
             ? L('୨୪ ଘଣ୍ଟା ପାଇଁ ଖୋଲନ୍ତୁ', '२४ घंटे के लिए खोलें', 'Open for 24 hours')
             : L('୧ ବିଜ୍ଞାପନ ଦେଖି ୨୪ ଘଣ୍ଟା ଖୋଲନ୍ତୁ', '१ विज्ञापन देखकर २४ घंटे खोलें', 'Watch 1 ad, open for 24 hours')}
         </button>
+        {api.page === 'milan' && (
+          <button type="button" data-testid="tool-lock-pass" onClick={() => openMilanPasses(language)} className={sideBtn}>
+            <BookOpen className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
+            {L(`ପାସ୍ ${from}ରୁ: ସବୁ ଟୁଲ୍ ଓ PDF`, `पास ${from} से: सारे टूल और PDF`, `A pass from ${from}: every tool and the PDFs`)}
+          </button>
+        )}
         {api.page === 'kundali' && (
           <button type="button" data-testid="tool-lock-book" onClick={() => openKundaliBooks({ profileKey: api.ownerKey, language })} className={sideBtn}>
             <BookOpen className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
@@ -102,11 +108,6 @@ export const LockCard: React.FC<{ id: ToolLockId; className?: string }> = ({ id,
           </button>
         )}
       </div>
-      {api.page === 'milan' && (
-        <p className="mt-2 text-xs leading-snug text-dj-muted">
-          {L('ଏହି ଯୋଡ଼ିର ମେଳକ PDF ନେଲେ ମଧ୍ୟ ଏହା ଖୋଲିଯାଏ।', 'इस जोड़ी की मिलान PDF लेने पर भी यह खुल जाता है।', 'It also opens with the match PDF of this couple.')}
-        </p>
-      )}
     </section>
   );
 };

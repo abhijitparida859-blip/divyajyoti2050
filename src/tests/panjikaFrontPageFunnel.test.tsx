@@ -1,6 +1,6 @@
 import React from 'react';
 import fs from 'node:fs';
-import path from 'node:path';
+import { JAVA_DIR, androidFile } from './fixtures/androidProject';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
@@ -220,11 +220,7 @@ describe('Page #1 Panjika Conversion Funnel, 12-Rashi Hook & 8-Studio Launchpad'
     expect(sharedArgs).toEqual(['iVBORw0KGgo=', 'Panchang.png', 'Jai Jagannath']);
 
     // Verify generated MainActivity.java carries AndroidShareBridge
-    const mainJavaPath = path.resolve(
-      __dirname,
-      '../../android/app/src/main/java/in/divyajyoti/panchang/MainActivity.java'
-    );
-    const mainJava = fs.readFileSync(mainJavaPath, 'utf8');
+    const mainJava = fs.readFileSync(androidFile(`${JAVA_DIR}/MainActivity.java`), 'utf8');
     expect(mainJava).toContain('AndroidShareBridge');
     expect(mainJava).toContain('sharePngImage');
     expect(mainJava).toContain('savePngToGallery');

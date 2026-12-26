@@ -5,11 +5,11 @@ import { describe, it, expect } from 'vitest';
 const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
 describe('Phone polish (Dec 2026): no launch ad, live glaze, book logo, page bottom', () => {
-  it('1. the app no longer shows an ad when it opens; the bottom banner stays', () => {
+  it('1. the app no longer shows an ad when it opens; ad strips stand only on their pages', () => {
     const app = read('src/App.tsx');
     expect(app).not.toMatch(/LaunchSessionAdModal/);
     expect(app).not.toMatch(/showNativeLaunchAdAsync|shouldScheduleLaunchAd|LAUNCH_AD_DELAY_MS/);
-    expect(app).toMatch(/<SmartBannerAd/);
+    expect(app).not.toMatch(/<SmartBannerAd/);
     // Redesigned pages no longer leave a tall empty strip above the bottom bar.
     expect(app).toMatch(/'dj-page pb-4 md:pb-8'/);
     const banner = read('src/components/commerce/SmartBannerAd.tsx');

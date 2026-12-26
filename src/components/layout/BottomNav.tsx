@@ -110,7 +110,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
   };
 
   const tier = entitlementService.getActiveTier();
-  const isPaid = isAppAllFree() || tier !== 'free' || Boolean(commerce.weddingVipPassUntil && commerce.weddingVipPassUntil > Date.now());
+  const isPaid = isAppAllFree() || tier !== 'free' || entitlementService.livePasses().length > 0;
 
   return (
     <>

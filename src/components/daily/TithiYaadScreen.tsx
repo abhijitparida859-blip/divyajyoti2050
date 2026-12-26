@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, BellOff, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { DetailScreen } from '../ui/DetailScreen';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { BottomSheet } from '../ui/BottomSheet';
 import { SevaIcon } from '../layout/SevaIcons';
 import { Segments } from '../calendar/calendarUi';
@@ -277,6 +278,7 @@ export const TithiYaadScreen: React.FC<{ onClose: () => void }> = ({ onClose }) 
           </button>
         ))}
 
+      <SmartBannerAd page="calendar" place="family" />
       <BottomSheet
         open={draft !== null}
         onClose={() => setDraft(null)}

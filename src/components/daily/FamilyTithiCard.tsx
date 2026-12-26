@@ -22,7 +22,7 @@ import {
 import { printImageDataUrl } from '../../core/share/mobilePosterShare';
 import type { TithiYaadEntry } from '../../core/family/tithiYaad';
 import type { DailyPlace } from '../../core/daily/dailyCommon';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { useAdPdf } from '../commerce/useAdPdf';
 import { Chips, Segments, rowButtonClass } from '../calendar/calendarUi';
 
 /** The card has room for this many names (royalPatrikaRenderer draws the first ones only). */
@@ -62,18 +62,13 @@ export function familyCardRows(entries: readonly TithiYaadEntry[], year: number,
 
 export const FamilyTithiCard: React.FC<{ entries: readonly TithiYaadEntry[]; place: DailyPlace; thisYear: number }> = ({ entries, place, thisYear }) => {
   const { language, formatNumber } = useI18n();
-  const commerce = useCommerce();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const [year, setYear] = useState(thisYear);
   const [heading, setHeading] = useState('');
   const [theme, setTheme] = useState<StatusPosterTheme>('palace_jharokha');
   const [preview, setPreview] = useState('');
-  const [busy, setBusy] = useState<'none' | 'pdf' | 'png' | 'buy'>('none');
+  const [busy, setBusy] = useState<'none' | 'pdf' | 'png'>('none');
   const [notice, setNotice] = useState('');
-  const [rewardOpen, setRewardOpen] = useState(false);
-  const isUnlocked = entitlementService.hasFamilyTithiSheetPass();
-  const plan = getPlanBySku('family_tithi_sheet_29');
-  const priceLabel = plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
 
   const rows = useMemo(() => familyCardRows(entries, year, place, language), [entries, year, place, language]);
   const gita = useMemo(() => {
@@ -90,10 +85,10 @@ export const FamilyTithiCard: React.FC<{ entries: readonly TithiYaadEntry[]; pla
       theme,
       familyHeading: heading,
       gitaBlessing: gita,
-      showPreviewWatermark: !isUnlocked,
+      showPreviewWatermark: false,
       rows,
     }),
-    [year, language, place, theme, heading, gita, isUnlocked, rows]
+    [year, language, place, theme, heading, gita, rows]
   );
 
   useEffect(() => {
@@ -112,10 +107,6 @@ export const FamilyTithiCard: React.FC<{ entries: readonly TithiYaadEntry[]; pla
   const fileName = `DivyaJyoti_Family_Tithi_${year}`;
   const printIt = async () => printImageDataUrl(preview || (await renderFamilyPatrikaDataUrl(input)), fileName, () => window.print());
   const run = async (kind: 'pdf' | 'png', channel: 'download' | 'share') => {
-    if (!isUnlocked) {
-      setRewardOpen(true);
-      return;
-    }
     if (busy !== 'none') return;
     setBusy(kind);
     setNotice('');
@@ -133,15 +124,9 @@ export const FamilyTithiCard: React.FC<{ entries: readonly TithiYaadEntry[]; pla
       setBusy('none');
     }
   };
-  const buy = async () => {
-    setBusy('buy');
-    try {
-      const res = await entitlementService.purchasePlan('family_tithi_sheet_29');
-      if (res.success) setNotice(L('✓ ପରିବାର କାର୍ଡ ସବୁଦିନ ପାଇଁ ଖୋଲିଲା', '✓ परिवार कार्ड हमेशा के लिए खुल गया', '✓ The family card is yours for good'));
-    } finally {
-      setBusy('none');
-    }
-  };
+  // The picture is free with the app's name on it; the PDF and the print cost one ad for this card.
+  const { access, guard, adWindow } = useAdPdf('family', String(year), L('ପରିବାର ତିଥି କାର୍ଡ (PDF)', 'परिवार तिथि कार्ड (PDF)', 'Family Tithi card (PDF)'));
+  const adTag = access.allowed ? '' : L(' (୧ ବିଜ୍ଞାପନ)', ' (१ विज्ञापन)', ' (1 ad)');
 
   return (
     <section data-testid="tithi-yaad-card" className="space-y-3 rounded-2xl border border-dj-line bg-dj-surface p-3">
@@ -192,52 +177,28 @@ export const FamilyTithiCard: React.FC<{ entries: readonly TithiYaadEntry[]; pla
               <span className="text-sm text-dj-muted">{L('କାର୍ଡ ତିଆରି ହେଉଛି…', 'कार्ड बन रहा है…', 'Drawing the card…')}</span>
             )}
           </div>
-          {!isUnlocked ? (
-            <div className="space-y-2">
-              <button type="button" data-testid="tithi-yaad-card-ad" onClick={() => setRewardOpen(true)} className={`${primaryClass} w-full`}>
-                <PlayCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
-                {L('ଗୋଟିଏ ବିଜ୍ଞାପନ ଦେଖି ମାଗଣାରେ ନିଅନ୍ତୁ (୨୪ ଘଣ୍ଟା)', 'एक विज्ञापन देखकर मुफ़्त पाएँ (२४ घंटे)', 'Watch one ad, free for 24 hours')}
-              </button>
-              {priceLabel && (
-                <button type="button" data-testid="tithi-yaad-card-buy" disabled={busy !== 'none'} onClick={() => void buy()} className={`${rowButtonClass} w-full disabled:opacity-50`}>
-                  <Crown className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />
-                  {L(`${priceLabel}ରେ ସବୁଦିନ ପାଇଁ`, `${priceLabel} में हमेशा के लिए`, `${priceLabel} once, yours for good`)}
-                </button>
-              )}
-            </div>
-          ) : (
             <div className="grid grid-cols-2 gap-2">
               <button type="button" data-testid="tithi-yaad-card-share" disabled={busy !== 'none'} onClick={() => void run('png', 'share')} className={`${primaryClass} col-span-2`}>
                 <Share2 className="h-5 w-5" aria-hidden="true" />
                 {L('WhatsApp ରେ ପଠାନ୍ତୁ', 'WhatsApp पर भेजें', 'Send on WhatsApp')}
               </button>
-              <button type="button" data-testid="tithi-yaad-card-pdf" disabled={busy !== 'none'} onClick={() => void run('pdf', 'download')} className={rowButtonClass}>
+              <button type="button" data-testid="tithi-yaad-card-pdf" disabled={busy !== 'none'} onClick={() => guard(() => void run('pdf', 'download'))} className={rowButtonClass}>
                 <Download className="h-4 w-4" aria-hidden="true" />
-                {busy === 'pdf' ? L('ତିଆରି ହେଉଛି…', 'बन रही है…', 'Making…') : 'PDF'}
+                {busy === 'pdf' ? L('ତିଆରି ହେଉଛି…', 'बन रही है…', 'Making…') : `PDF${adTag}`}
               </button>
               <button type="button" data-testid="tithi-yaad-card-png" disabled={busy !== 'none'} onClick={() => void run('png', 'download')} className={rowButtonClass}>
                 <ImageIcon className="h-4 w-4" aria-hidden="true" />
                 {L('ଫଟୋ', 'फ़ोटो', 'Picture')}
               </button>
-              <button type="button" onClick={() => void printIt()} className={`${rowButtonClass} col-span-2`}>
+              <button type="button" onClick={() => guard(() => void printIt())} className={`${rowButtonClass} col-span-2`}>
                 <Printer className="h-4 w-4" aria-hidden="true" />
-                {L('ପ୍ରିଣ୍ଟ୍', 'प्रिंट', 'Print')}
+                {L('ପ୍ରିଣ୍ଟ୍', 'प्रिंट', 'Print')}{adTag}
               </button>
             </div>
-          )}
         </>
       )}
       {notice && <p role="status" className="text-center text-sm font-semibold text-dj-good">{notice}</p>}
-      <RewardedAdModal
-        open={rewardOpen}
-        passKey="family_tithi_sheet_pdf"
-        rewardTitle={L('ପରିବାର ତିଥି କାର୍ଡ', 'परिवार तिथि कार्ड', 'Family Tithi card')}
-        onClose={() => setRewardOpen(false)}
-        onUnlocked={() => {
-          setRewardOpen(false);
-          setNotice(L('✓ ୨୪ ଘଣ୍ଟା ପାଇଁ ଖୋଲିଲା।', '✓ २४ घंटे के लिए खुल गया।', '✓ Open for 24 hours.'));
-        }}
-      />
+      {adWindow}
     </section>
   );
 };
