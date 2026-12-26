@@ -10,6 +10,7 @@ import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/
 import { ruleNoteFor } from '../../core/panjika/ruleNote';
 import type { ShubhaMuhurta } from '../../core/panjika/odia_calendar_engine';
 import { MuhurtaFinderPanel } from '../todo/MuhurtaFinderPanel';
+import { KeepTaskButton } from '../common/KeepTaskButton';
 import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { Chips, rowButtonClass, Segments, Stepper } from './calendarUi';
 import { addToCalendar, buildMonth, clampMonthIndex, MAX_MONTH_INDEX, MIN_MONTH_INDEX, MONTH_NAMES, monthIndex, monthOf, pickTri, WEEKDAY_SHORT, type CalendarPlace, type MonthData, type Tri } from './calendarShared';
@@ -213,6 +214,15 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
                       {L('ମନେ ପକାଅ', 'याद दिलाएँ', 'Add reminder')}
                     </button>
                   </div>
+                  {m.startMinutes !== undefined && m.endMinutes !== undefined && !isOver(m) && (
+                    <KeepTaskButton
+                      language={language}
+                      testId="muhurta-keep-task"
+                      name={type}
+                      start={{ date: isoDay(m.date), from: m.startMinutes, to: m.endMinutes, title: type, category: m.type === 'vahana' || m.type === 'sampatti' ? 'finance' : 'family' }}
+                      className="mt-2 w-full"
+                    />
+                  )}
                   {m.type === 'vivaha' && !isOver(m) && (
                     <button
                       type="button"

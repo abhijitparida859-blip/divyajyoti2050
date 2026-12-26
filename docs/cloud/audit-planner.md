@@ -35,8 +35,20 @@ Naya test: `src/tests/plannerAudit.test.ts` (11 jaanch, do hafton ke har din par
 - Asli awaaz aur bol kar kaam likhna.
 - Bharat ke bahar ke phone par ghere ke hare-laal hisse Bharat ke samay se hi bane hain, kaam phone ke samay se; sirf line mein bataya hai.
 
+## Chaar nayi suvidhayein (malik ki haan, 26 Dec 2026)
+
+| Kya | Ab kaise |
+|---|---|
+| Chhoota hua kaam | Pehle page par ek line: "Pichhle dinon ke 2 kaam baaki", saath mein "Aaj rakhein". Line kholne par har kaam alag: ho gaya, aaj, ya "Rahne dein". Pichhle 7 din ke ek-baar wale kaam hi. "Aaj" par laane par samay tabhi rehta hai jab woh abhi aage ho |
+| Kaam badalna | Naam, samay, prakaar, din, tareekh aur dohraana, sab ek hi jagah. "Wapas laayein" se pehle jaisa |
+| "Is samay kaam rakhein" | Panchang ke Muhurat ki shubh lines par (jo beeta nahi), Calendar ke shubh kaam ke dinon par, aur "Meri rashi ke liye" ki list mein. Naya kaam din aur samay bhar kar khulta hai; Rahu Kaal aur Yamagand chhod kar pehla khaali hissa |
+| "Shuru karein" | Jap ya dhyan wale kaam par, pehle page aur Mere kaam mein. Seedha Jap Mala ya Dhyan khulta hai |
+
+- Calendar ka shubh samay apne niyam se nikalta hai, choghadiya se nahi. Isliye wahan se liya samay Planner mein "chuna hua shubh samay" kehlata hai, choghadiya se laal nahi hota. Rahu Kaal aur Yamagand ki chetavni phir bhi aati hai.
+- Dekha: teeno roop, Odia / Hindi / English, 360 (bade akshar), 390, 414, 800 aur 1280 par, andhere aur ujle rang mein. Test: `src/tests/plannerFour.test.tsx` (18).
+- Nahi dekha: asli phone.
+- Dhyan rahe: jab tak shahar nahi chuna, Panchang Puri ka aur Planner (Hindi / English mein) Dilli ka samay dikhata hai. Shahar chunte hi dono ek ho jaate hain. Yeh pehle se aisa hai.
+
 ## Sirf vichar (bina haan ke nahi banega)
-1. **Chhoota hua kaam:** kal ka ek-baar wala kaam reh gaya to aaj ke page par nahi dikhta. Aaj ke kaam ke upar ek line: "Kal ke 2 kaam baaki", chhute hi aaj par aa jaayein.
-2. **Kaam badalna:** abhi sirf naam aur samay badalta hai. Din, tareekh aur prakaar bhi badal sakein.
-3. **Muhurat se seedha kaam:** Panchang ke Muhurat page aur Calendar ke shubh din par "is samay kaam rakhein" button, samay bhara hua.
-4. **Kaam se seedha tool:** jap ya dhyan wale kaam par "shuru karein" button jo Jap Mala ya Dhyan khole.
+1. Jap ya dhyan poora hote hi uska kaam apne aap tick ho jaaye.
+2. Shahar na chuna ho to Panchang aur Planner dono ek hi shahar ka samay dikhayein.

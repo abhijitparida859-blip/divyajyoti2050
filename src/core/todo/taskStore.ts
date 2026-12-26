@@ -86,6 +86,11 @@ export function loadTasks(): VedicTask[] {
               ? t.weekdays.filter((w): w is number => typeof w === 'number')
               : undefined,
             subtasks: Array.isArray(t.subtasks) ? t.subtasks : undefined,
+            leftBehind: t.leftBehind === true ? true : undefined,
+            goodTime:
+              typeof t.goodTime?.date === 'string' && typeof t.goodTime.from === 'number' && typeof t.goodTime.to === 'number'
+                ? { date: t.goodTime.date, from: t.goodTime.from, to: t.goodTime.to }
+                : undefined,
             estimatedMinutes:
               typeof t.estimatedMinutes === 'number' ? t.estimatedMinutes : 24,
             alarmEnabled: t.alarmEnabled !== undefined ? !!t.alarmEnabled : true,

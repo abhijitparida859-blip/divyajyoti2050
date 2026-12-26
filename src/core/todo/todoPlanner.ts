@@ -418,6 +418,7 @@ export interface TaskTimeSafety {
     | 'yamaganda'
     | 'choghadiya_shubh'
     | 'choghadiya_ashubh'
+    | 'picked'
     | 'neutral';
   label: { or: string; hi: string; en: string };
   suggestedTime24?: string;
@@ -622,6 +623,24 @@ export function evaluateTaskTimeSafety(
     reasonKey: 'neutral',
     label: { or: 'ସାଧାରଣ ସମୟ', hi: 'सामान्य समय', en: 'Standard Slot' },
   };
+}
+
+/**
+ * The same for a task: inside the good time its user took over from the Panchang or the Calendar it is that good
+ * time. A ceremony day is found by its own rules, which do not look at the Choghadiya. Rahu Kaal and Yamagandam still count.
+ */
+export function evaluateTaskTime(
+  task: Pick<VedicTask, 'dueTime' | 'goodTime'>,
+  day: Date,
+  windows: DayWindows,
+  chronometry?: LiveAstroChronometry
+): TaskTimeSafety | null {
+  const v = evaluateTaskTimeSafety(task.dueTime, windows, chronometry);
+  const g = task.goodTime;
+  if (!v || !g || v.level === 'auspicious' || v.reasonKey === 'rahu' || v.reasonKey === 'yamaganda' || g.date !== dayKey(day)) return v;
+  const at = timeStrToMinutes(task.dueTime!);
+  if (at < g.from || at >= g.to) return v;
+  return { level: 'auspicious', reasonKey: 'picked', label: { or: 'ବାଛିଥିବା ଶୁଭ ସମୟ', hi: 'चुना हुआ शुभ समय', en: 'Good time you picked' } };
 }
 
 // ── Real Daytime & Live Choghadiya + Planetary Hora + Prahara ──

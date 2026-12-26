@@ -46,6 +46,9 @@ import { loadPlannerLook, nowLine, savePlannerLook, type PlannerLook } from '../
 import { onIndianClock } from '../../core/geo/indianClock';
 import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
 import { requestCalendarScreen } from '../../core/ui/calendarTarget';
+import { PLANNER_TARGET_EVENT, takePlannerTask, type PlannerTaskStart } from '../../core/ui/plannerTarget';
+import { applyTaskEdit, dateOfKey, missedTasks, moveToToday, startInGoodTime, type PlannedStart, type TaskEdit } from '../../core/todo/taskPlan';
+import { practicePageOf } from '../../core/todo/practicePage';
 import {
   applyNativeAlarmActions,
   hasNativeAlarms,
@@ -63,6 +66,7 @@ import { inferStateFromLocation } from '../../core/panjika/odia_calendar_engine'
 import {
   computeStreak,
   dayKey,
+  evaluateTaskTime,
   evaluateTaskTimeSafety,
   formatMinutesTo12hTime,
   getDayPanchangaSummary,
@@ -92,16 +96,17 @@ import { AlarmReadySheet } from './AlarmReadySheet';
 import { DayArc } from './DayArc';
 import type { DayRingBadge } from './DayRing';
 import { FocusDiya } from './FocusDiya';
+import { PlannerMissedLine, PracticeButton } from './PlannerExtras';
 import { PlannerNextCard, PlannerQuickAdd } from './PlannerFront';
 import { PlannerIcon } from './PlannerIcons';
 import { PlannerNewTask, type NewTaskDraft } from './PlannerNewTask';
 import { PlannerProgress } from './PlannerProgress';
 import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { SwipeToDone } from './SwipeToDone';
+import { TaskEditPanel } from './TaskEditPanel';
 import { TodoFold } from './TodoFold';
 import { MONTH_NAMES, TodoTodayCard } from './TodoTodayCard';
 import { VedicRingtoneStudioModal } from './VedicRingtoneStudioModal';
-import { VedicTimePickerModal } from './VedicTimePickerModal';
 import { VedicWatch3D, useWatchSweep } from './VedicWatch3D';
 import { VedicWatchDetails } from './VedicWatchDetails';
 import { ViralMuhurtaCardModal } from './ViralMuhurtaCardModal';
@@ -241,6 +246,7 @@ export const SmartVedicTodo: React.FC = () => {
     },
     [language, locationVersion]
   );
+  const windowsOf = useCallback((date: Date) => dayFacts(date).windows, [dayFacts]);
   const { windows: liveWindows, chronometry: dayChronometry } = dayFacts(now);
   // What is good now: read on the Indian clock, also on a phone abroad
   const indian = useMemo(() => onIndianClock(minute), [minute]);
@@ -409,9 +415,6 @@ export const SmartVedicTodo: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
-  const [editTitleVal, setEditTitleVal] = useState('');
-  const [editTimeVal, setEditTimeVal] = useState('');
-  const [editPicker, setEditPicker] = useState(false);
   const [askClear, setAskClear] = useState(false);
 
   const getTaskTitle = (task: VedicTask) =>
@@ -540,11 +543,28 @@ export const SmartVedicTodo: React.FC = () => {
   const toneName = (isCustomTone && customAudioNameSel) || getBuiltinRingtone(ringtoneSel).name[language];
   const openTones = useCallback(() => setShowRingtoneStudio(true), []);
 
-  const [prefill, setPrefill] = useState({ title: '', n: 0 });
+  const [prefill, setPrefill] = useState<{ title: string; n: number; category?: TaskCategory; start?: PlannedStart }>({ title: '', n: 0 });
   const openFullTaskForm = (title: string) => {
     if (title) setPrefill(p => ({ title, n: p.n + 1 }));
     setFold('new', true);
   };
+  /** A good time picked on the Panchang or Calendar page opens the form with that day and time. */
+  const openGoodTime = (s: PlannerTaskStart) => {
+    const start = startInGoodTime(s, new Date(), windowsOf);
+    setPrefill(p => ({ title: s.title ?? '', category: s.category, start, n: p.n + 1 }));
+    setFold('new', true);
+  };
+  const openGoodTimeRef = useRef(openGoodTime);
+  openGoodTimeRef.current = openGoodTime;
+  useEffect(() => {
+    const take = () => {
+      const s = takePlannerTask();
+      if (s) openGoodTimeRef.current(s);
+    };
+    take();
+    window.addEventListener(PLANNER_TARGET_EVENT, take);
+    return () => window.removeEventListener(PLANNER_TARGET_EVENT, take);
+  }, []);
 
   const addTask = (draft: NewTaskDraft) => {
     const task: VedicTask = {
@@ -561,7 +581,7 @@ export const SmartVedicTodo: React.FC = () => {
     setTasks(prev => [task, ...prev]);
     setFold('new', false);
     showOnRing(task);
-    const day = task.frequency === 'specific_date' && task.dueDate && task.dueDate !== todayKey ? `, ${shortDateLabel(new Date(`${task.dueDate}T00:00:00`))}` : '';
+    const day = task.frequency === 'specific_date' && task.dueDate && task.dueDate !== todayKey ? `, ${shortDateLabel(dateOfKey(task.dueDate))}` : '';
     showToast(`${L('ରଖାଗଲା', 'रख दिया', 'Added')}: ${task.title}${day}, ${fmtT(task.dueTime)}`);
   };
   const addTaskRef = useRef(addTask);
@@ -709,21 +729,28 @@ export const SmartVedicTodo: React.FC = () => {
   };
 
   const startEditTask = (task: VedicTask) => {
+    setMenuTaskId(null);
     setEditingTaskId(task.id);
-    setEditTitleVal(getTaskTitle(task));
-    setEditTimeVal(task.dueTime || '');
   };
 
-  const saveEditTask = (id: string) => {
-    setTasks(prev =>
-      prev.map(item => {
-        if (item.id !== id) return item;
-        const title = editTitleVal.trim();
-        const named = !title || title === getTaskTitle(item) ? item : { ...item, title, titleI18n: undefined };
-        return withTime(named, editTimeVal.trim() || item.dueTime);
-      })
-    );
+  const saveEditTask = (task: VedicTask, edit: TaskEdit) => {
+    const next = applyTaskEdit(task, edit, getTaskTitle(task), now);
+    setTasks(prev => prev.map(x => (x.id === task.id ? next : x)));
     setEditingTaskId(null);
+    const day = next.frequency === 'specific_date' && next.dueDate && next.dueDate !== todayKey ? `, ${shortDateLabel(dateOfKey(next.dueDate))}` : '';
+    showToast(`${L('ବଦଳିଗଲା', 'बदल गया', 'Changed')}: ${getTaskTitle(next)}${day}${next.dueTime ? `, ${fmtT(next.dueTime)}` : ''}`, () =>
+      setTasks(prev => prev.map(x => (x.id === task.id ? task : x)))
+    );
+  };
+
+  // ── Left over from the last days ──
+  const missed = useMemo(() => missedTasks(tasks, now), [tasks, todayKey]);
+  /** Puts back the tasks as they were before one tap. */
+  const undoFor = (before: VedicTask[]) => () => setTasks(prev => prev.map(x => before.find(b => b.id === x.id) ?? x));
+  const changeMissed = (ids: string[], change: (t: VedicTask) => VedicTask, text: string) => {
+    const before = tasks.filter(x => ids.includes(x.id));
+    setTasks(prev => prev.map(x => (ids.includes(x.id) ? change(x) : x)));
+    showToast(before.length === 1 ? `${text}: ${getTaskTitle(before[0])}` : text, undoFor(before));
   };
 
   // ── The list ──
@@ -831,12 +858,16 @@ export const SmartVedicTodo: React.FC = () => {
   const focusTouched = focusRunning || focusRemainingSec !== focusTotalSec;
   const leftToday = todayProgress.total - todayProgress.done;
 
+  /** The next task is japa or meditation: one button opens that page. */
+  const frontPractice = frontTask && !isTaskCompletedOnDate(frontTask, minute) ? practicePageOf(frontTask) : null;
+  const startFront = frontTask && frontPractice && <PracticeButton page={frontPractice} testId="planner-start-practice" name={look === 'nadi' ? getTaskTitle(frontTask) : undefined} />;
+
   const sceneTasks: SceneTask[] =
     look === 'ghadi'
       ? []
       : todayAgenda.map(x => {
           const minutes = x.dueTime ? timeStrToMinutes(x.dueTime) : -1;
-          const verdict = minutes < 0 ? null : evaluateTaskTimeSafety(x.dueTime, liveWindows, dayChronometry);
+          const verdict = minutes < 0 ? null : evaluateTaskTime(x, minute, liveWindows, dayChronometry);
           return {
             id: x.id,
             minutes,
@@ -1048,12 +1079,13 @@ export const SmartVedicTodo: React.FC = () => {
         const cat = kindOf(task.category);
         const isEditing = editingTaskId === task.id;
         // Judged by the day the task belongs to
-        const ownDay = task.frequency === 'specific_date' && task.dueDate ? new Date(`${task.dueDate}T00:00:00`) : activeTargetDate;
+        const ownDay = task.frequency === 'specific_date' && task.dueDate ? dateOfKey(task.dueDate) : activeTargetDate;
         const facts = dayFacts(ownDay);
         const dueTime = taskTimeOn(task, facts.windows);
-        const timeSafety = evaluateTaskTimeSafety(dueTime, facts.windows, facts.chronometry);
+        const timeSafety = evaluateTaskTime({ ...task, dueTime }, ownDay, facts.windows, facts.chronometry);
         const gunaLabel = GUNA_LABEL[task.energyAlignment][language];
         const menuOpen = menuTaskId === task.id;
+        const practice = practicePageOf(task);
         const repeatLabel =
           task.frequency === 'daily'
             ? L('ଦୈନିକ', 'दैनिक', 'Daily')
@@ -1063,7 +1095,7 @@ export const SmartVedicTodo: React.FC = () => {
                   .join(', ') || L('ସାପ୍ତାହିକ', 'साप्ताहिक', 'Weekly')
               : task.frequency === 'specific_date'
                 ? task.dueDate
-                  ? shortDateLabel(new Date(`${task.dueDate}T00:00:00`))
+                  ? shortDateLabel(dateOfKey(task.dueDate))
                   : L('ଥରେ', 'एक बार', 'Once')
                 : L('ମୁହୂର୍ତ୍ତ ସହ', 'मुहूर्त के साथ', 'With muhurta');
         const gunaDot = GUNA_COLOR[task.energyAlignment];
@@ -1109,45 +1141,9 @@ export const SmartVedicTodo: React.FC = () => {
                 </button>
 
                 <div className="min-w-0 flex-1">
-                  {isEditing ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="text"
-                        value={editTitleVal}
-                        onChange={e => setEditTitleVal(e.target.value)}
-                        className="flex-1 min-w-[10rem] min-h-[2.75rem] bg-dj-surface-2 border border-dj-accent/50 rounded-xl px-3 text-[0.875rem] text-dj-text focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        data-testid="todo-edit-time"
-                        onClick={() => setEditPicker(true)}
-                        className="flex min-h-[2.75rem] items-center gap-1.5 rounded-xl border border-dj-accent/50 bg-dj-surface-2 px-3 text-[0.875rem] font-semibold text-dj-accent cursor-pointer"
-                      >
-                        <Clock className="w-4 h-4" aria-hidden="true" />
-                        {editTimeVal ? fmtT(editTimeVal) : L('ସମୟ', 'समय', 'Time')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => saveEditTask(task.id)}
-                        aria-label={L('ସେଭ୍', 'सेव', 'Save')}
-                        className="w-11 h-11 grid place-items-center rounded-xl bg-dj-accent text-dj-on-accent cursor-pointer"
-                      >
-                        <Check className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingTaskId(null)}
-                        aria-label={L('ବାତିଲ୍', 'रद्द', 'Cancel')}
-                        className="w-11 h-11 grid place-items-center rounded-xl bg-dj-surface-2 border border-dj-line text-dj-text cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
                     <div className={`text-[0.9375rem] font-semibold leading-snug ${isDone ? 'line-through text-dj-muted' : 'text-dj-text'}`}>
                       {getTaskTitle(task)}
                     </div>
-                  )}
 
                   {/* One quiet line of facts: time · repeat · category · guna · minutes */}
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-dj-muted">
@@ -1177,7 +1173,7 @@ export const SmartVedicTodo: React.FC = () => {
                   </div>
 
                   {/* Only a warning is loud: the time falls in Rahu Kaal / Yamaganda */}
-                  {!isDone && timeSafety?.level === 'caution' && (
+                  {!isDone && !isEditing && timeSafety?.level === 'caution' && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[0.75rem] text-dj-bad">
                       <span className="inline-flex items-center gap-1">
                         <AlertTriangle className="w-3.5 h-3.5" />
@@ -1209,6 +1205,15 @@ export const SmartVedicTodo: React.FC = () => {
                   <MoreHorizontal className="w-5 h-5" />
                 </button>
             </div>
+
+            {isEditing && (
+              <TaskEditPanel task={task} title={getTaskTitle(task)} now={minute} windowsOf={windowsOf} onSave={edit => saveEditTask(task, edit)} onCancel={() => setEditingTaskId(null)} />
+            )}
+            {practice && !isDone && !isEditing && (
+              <div className="pr-1.5">
+                <PracticeButton page={practice} testId={`todo-start-${task.id}`} />
+              </div>
+            )}
 
             {/* Actions, one tap away (not five buttons on every card) */}
             {menuOpen && (
@@ -1534,14 +1539,6 @@ export const SmartVedicTodo: React.FC = () => {
   return (
     <PlannerLookContext.Provider value={look}>
     <div data-testid="planner-page" className={`${plannerPageSkin(look)} dj-sky-hero relative overflow-x-clip animate-fade-in`}>
-      {editPicker && (
-        <VedicTimePickerModal
-          initialTime={editTimeVal || undefined}
-          windows={liveWindows}
-          onConfirm={setEditTimeVal}
-          onClose={() => setEditPicker(false)}
-        />
-      )}
       <VedicRingtoneStudioModal
         isOpen={showRingtoneStudio}
         activeRingtoneId={
@@ -1619,9 +1616,9 @@ export const SmartVedicTodo: React.FC = () => {
 
       {toast && portalToBody(
         <div role="status" data-testid="planner-toast" className={`${plannerSkin(look)} dj-page pointer-events-none fixed inset-x-0 z-[10060] flex justify-center px-3 animate-fade-in`} style={{ bottom: 'calc(var(--dj-bottom-nav-h, 4.5rem) + 1.25rem)' }}>
-          <div className="dj-pl-window pointer-events-auto flex max-w-md items-center gap-2.5 rounded-2xl py-1.5 pl-3.5 pr-2 shadow-2xl">
+          <div className="dj-pl-window pointer-events-auto flex max-w-md flex-wrap items-center justify-end gap-x-2.5 rounded-2xl py-1.5 pl-3.5 pr-2 shadow-2xl">
             <CheckCircle2 className="h-5 w-5 shrink-0 text-dj-good" aria-hidden="true" />
-            <span className="line-clamp-2 min-w-0 flex-1 text-[0.875rem] font-semibold leading-snug text-dj-text">{toast.text}</span>
+            <span className="line-clamp-3 min-w-0 flex-1 basis-[9rem] text-[0.875rem] font-semibold leading-snug text-dj-text">{toast.text}</span>
             {toast.undo && (
               <button
                 type="button"
@@ -1705,9 +1702,19 @@ export const SmartVedicTodo: React.FC = () => {
         )}
 
         <div className="dj-pl-side mt-2 space-y-2.5">
+          <PlannerMissedLine
+            now={minute}
+            tasks={missed}
+            getTitle={getTaskTitle}
+            dayLabel={shortDateLabel}
+            onToday={ids => changeMissed(ids, x => moveToToday(x, new Date()), L('ଆଜି ପାଇଁ ରଖାଗଲା', 'आज के लिए रख दिया', 'Moved to today'))}
+            onDone={id => changeMissed([id], x => toggleTaskCompletionOnDate(x, dateOfKey(x.dueDate!), now), L('ହୋଇଗଲା', 'हो गया', 'Done'))}
+            onLeave={ids => changeMissed(ids, x => ({ ...x, leftBehind: true }), L('ଛାଡ଼ି ଦିଆଗଲା', 'रहने दिया', 'Left as they are'))}
+          />
           {look === 'ghadi' && nextCard}
           {look === 'kamal' && quickAdd}
           {look === 'kamal' && (frontTask ? <LookRows tasks={sceneTasks} nowMinutes={nowMinutes} L={L} onToggle={toggleTaskToday} onOpenAll={openAll} /> : nextCard)}
+          {startFront}
 
           {tools}
 
