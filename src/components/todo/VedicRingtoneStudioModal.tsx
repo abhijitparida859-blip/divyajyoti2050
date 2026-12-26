@@ -536,7 +536,7 @@ export const VedicRingtoneStudioModal: React.FC<VedicRingtoneStudioModalProps> =
                         <RingtoneVectorIcon iconKey={tone.iconKey} className="w-4 h-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="text-[0.9375rem] font-semibold leading-snug line-clamp-2 break-words">
+                        <span className="text-[0.9375rem] block font-semibold leading-snug break-words">
                           {tone.name[language] || tone.name.en}
                         </span>
                         <span className="text-[0.75rem] text-dj-muted line-clamp-2">
@@ -619,7 +619,7 @@ export const VedicRingtoneStudioModal: React.FC<VedicRingtoneStudioModalProps> =
                             label={isPlaying ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଶୁଣନ୍ତୁ', 'सुनें', 'Listen')}
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="text-[0.9375rem] font-semibold leading-snug line-clamp-2 break-words">{song.name}</span>
+                            <span className="text-[0.9375rem] block font-semibold leading-snug break-words">{song.name}</span>
                             <span className="block text-[0.75rem] text-dj-muted truncate tabular-nums">
                               {formatAudioSeconds(song.clipStartSec)}–{formatAudioSeconds(song.clipEndSec)} ({formatNumber(Math.round(clipLen))}{L('ସେ', 'से', 's')}) · {formatFileSize(song.sizeBytes)}
                             </span>
