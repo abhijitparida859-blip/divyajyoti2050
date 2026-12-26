@@ -34,12 +34,12 @@ Branch `feature/calendar-audit`. Har feature ko user ki tarah khola gaya, data k
 
 - Asli printer aur asli Android phone par chhapai.
 - Ye Odia naam doosre source se pakke nahi hue, isliye nahi jode: Rambha Tritiya, Kurala Panchami, Prabarana Shashthi, Byanjana Dwadashi, Ananga Trayodashi, Pandu Osha, Danda Pahanra, Pathani Samanta Jayanti, Mahodadhi Amavasya.
-- Ek chhapi Odia list (2027) ke 38 vivah din mein se 26 hamare yahan hain. Baaki 12: 28, 29 Jan; 12, 14 Feb; 5 Mar; 12 Apr; 12, 26, 27 May; 2, 23, 24 Jun.
+- (26 Dec 2026 ko theek: Odisha ka apna niyam, `cloud/audit-calendar.md`.) Ek chhapi Odia list (2027) ke 38 vivah din mein se 26 hamare yahan hain. Baaki 12: 28, 29 Jan; 12, 14 Feb; 5 Mar; 12 Apr; 12, 26, 27 May; 2, 23, 24 Jun.
 
 ## Malik se poochhna hai
 
 1. Tay hua 24 Dec 2026: sarkari list ki tareekh upar, doosri neeche ek line mein (Pongal, Rama Navami, Janmashtami, Makar Sankranti, Cheti Chand). Table: `cloud/audit-panchang.md`.
-2. Guru Simha wala vivah niyam shastra mein Bengal aur Gujarat ke liye bhi hai. Wahan ki koi local list nahi mili, isliye abhi sirf Odisha.
+2. Tay hua 26 Dec 2026: Bengal aur Gujarat ki 2027 ki listein Guru Simha mein bhi vivah deti hain, isliye yeh niyam sirf Odisha mein (`cloud/audit-calendar.md`).
 
 ## Daam aur ad: malik ne tay kiya, 22 Dec 2026 (abhi bana nahi, sab daam ek saath banenge)
 
