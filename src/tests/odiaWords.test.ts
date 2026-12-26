@@ -51,4 +51,13 @@ describe('the font of the letters', () => {
     const css = files.find((x) => x.f.endsWith('fonts.css'))!.text;
     for (const [, name] of files.find((x) => x.f.endsWith('appFonts.ts'))!.text.matchAll(/px "([^"]+)"/g)) expect(css).toContain(`'${name}'`);
   });
+
+  it('the stroke at the end of a sentence stands apart from the letter (ଭଲ। must not read as ଭଲା)', () => {
+    const faces = readFileSync('src/fonts.css', 'utf8').match(/@font-face \{[^}]*\}/g) || [];
+    for (const f of ['Noto Sans Oriya', 'Noto Serif Oriya', 'Baloo Bhaina 2']) {
+      const own = faces.filter((x) => x.includes(`'${f}'`) && x.includes('U+0964-0965'));
+      expect(own, f).toHaveLength(1);
+      expect(own[0]).toMatch(/devanagari\.woff2/);
+    }
+  });
 });
