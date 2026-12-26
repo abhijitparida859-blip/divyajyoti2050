@@ -220,12 +220,18 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   const certAccess = certAccessFor(certKey);
   const panditQuota = entitlementService.getKundaliPanditQuota();
   /** The good time; past midnight with the date it ends on. */
-  const goodTime = (item: MuhurtaRecommendation) =>
-    fmtWin(item.auspiciousWindow) + (item.windowEndDate ? ` (${
+  const goodTime = (item: MuhurtaRecommendation) => {
+    const [from, to] = item.auspiciousWindow.split('–').map((t) => t.trim());
+    // Sunrise to sunrise reads like no time at all ("06:23 – 06:23"), so it is said in words.
+    if (from === to && item.windowEndDate) {
+      return L(`ସାରା ଦିନ ଓ ରାତି, ${formatNumber(item.windowEndDate)} ତାରିଖ ${formatTime(to)} ପର୍ଯ୍ୟନ୍ତ`, `पूरा दिन और रात, ${formatNumber(item.windowEndDate)} तारीख ${formatTime(to)} तक`, `All day and night, until ${formatTime(to)} on date ${item.windowEndDate}`);
+    }
+    return fmtWin(item.auspiciousWindow) + (item.windowEndDate ? ` (${
           item.windowAfterMidnight
             ? L(`${formatNumber(item.windowEndDate)} ତାରିଖ`, `${formatNumber(item.windowEndDate)} तारीख`, `on date ${item.windowEndDate}`)
             : L(`${formatNumber(item.windowEndDate)} ତାରିଖରେ ଶେଷ`, `${formatNumber(item.windowEndDate)} तारीख को समाप्त`, `ends on date ${item.windowEndDate}`)
         })` : '');
+  };
 
   const fmtWin = (winStr: string) => {
     const parts = winStr.split('–').map(s => s.trim());
@@ -374,6 +380,22 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
     await entitlementService.purchasePlan('muhurta_cert_19', certKey);
   };
 
+  const listNote = (
+    <p data-testid="muhurta-finder-note" className="text-xs leading-snug text-dj-muted">
+      {isTraditionEvent(eventType)
+        ? L(
+            'ଏହା ପରମ୍ପରାର ନକ୍ଷତ୍ର, ତିଥି ଓ ବାରରୁ ବାହାରିଛି; ଏପରି ଦିନର କୌଣସି ଛପା ତାଲିକା ସହ ମିଳାଯାଇ ନାହିଁ। ଲାଭ-କ୍ଷତିର ନିଷ୍ପତ୍ତି ଏହା ଦେଖି ନିଅନ୍ତୁ ନାହିଁ।',
+            'ये दिन परंपरा के नक्षत्र, तिथि और वार से निकले हैं; ऐसे दिनों की किसी छपी सूची से मिलाए नहीं गए। पैसे का फ़ैसला इन्हें देखकर न करें।',
+            'These days come from the traditional nakshatras, Tithis and weekdays; they were not compared with any printed list. Do not base a money decision on them.'
+          )
+        : L(
+            'ଏହି ଦିନ “ମାସର ଶୁଭ ଦିନ” ତାଲିକାର; ଜନ୍ମ ରାଶି ବା ନକ୍ଷତ୍ର ଦେଲେ ଖରାପ ତାରା ଏବଂ ୪, ୮, ୧୨ ଚନ୍ଦ୍ରର ଦିନ ହଟିଯାଏ।',
+            'ये दिन “महीने के शुभ दिन” वाली सूची के हैं; जन्म राशि या नक्षत्र देने पर बुरे तारा और चौथे, आठवें, बारहवें चंद्र के दिन हट जाते हैं।',
+            'These are days of the “Good days of the month” list; once you give your birth Rashi or Nakshatra, days of a bad Tara or the 4th, 8th or 12th Moon are left out.'
+          )}
+    </p>
+  );
+
   const selectClass = 'mt-1 min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-2.5 text-base font-semibold text-dj-text';
   return (
     <section data-testid="personal-muhurta-finder" className="dj-gloss space-y-3 rounded-3xl border border-dj-line bg-dj-surface p-3.5 text-dj-text sm:p-5">
@@ -463,6 +485,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
       {simhastha && (
         <p data-testid="muhurta-finder-simhastha" className="rounded-2xl bg-dj-surface-2 p-3 text-sm leading-snug">{SIMHASTHA_NOTE[language]}</p>
       )}
+      {isTraditionEvent(eventType) && listNote}
       {days.length === 0 ? (
         <p data-testid="muhurta-finder-none" className="rounded-2xl bg-dj-surface-2 p-4 text-center text-sm leading-snug text-dj-muted">
           {L(
@@ -516,19 +539,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         )}
         </>
       )}
-      <p data-testid="muhurta-finder-note" className="text-xs leading-snug text-dj-muted">
-        {isTraditionEvent(eventType)
-          ? L(
-              'ଏହା ପରମ୍ପରାର ନକ୍ଷତ୍ର, ତିଥି ଓ ବାରରୁ ବାହାରିଛି; ଏପରି ଦିନର କୌଣସି ଛପା ତାଲିକା ସହ ମିଳାଯାଇ ନାହିଁ। ଲାଭ-କ୍ଷତିର ନିଷ୍ପତ୍ତି ଏହା ଦେଖି ନିଅନ୍ତୁ ନାହିଁ।',
-              'ये दिन परंपरा के नक्षत्र, तिथि और वार से निकले हैं; ऐसे दिनों की किसी छपी सूची से मिलाए नहीं गए। पैसे का फ़ैसला इन्हें देखकर न करें।',
-              'These days come from the traditional nakshatras, Tithis and weekdays; they were not compared with any printed list. Do not base a money decision on them.'
-            )
-          : L(
-              'ଏହି ଦିନ “ମାସର ଶୁଭ ଦିନ” ତାଲିକାର; ଜନ୍ମ ରାଶି ବା ନକ୍ଷତ୍ର ଦେଲେ ଖରାପ ତାରା ଏବଂ ୪, ୮, ୧୨ ଚନ୍ଦ୍ରର ଦିନ ହଟିଯାଏ।',
-              'ये दिन “महीने के शुभ दिन” वाली सूची के हैं; जन्म राशि या नक्षत्र देने पर बुरे तारा और चौथे, आठवें, बारहवें चंद्र के दिन हट जाते हैं।',
-              'These are days of the “Good days of the month” list; once you give your birth Rashi or Nakshatra, days of a bad Tara or the 4th, 8th or 12th Moon are left out.'
-            )}
-      </p>
+      {!isTraditionEvent(eventType) && listNote}
 
       <BookScreen
         open={isCertOpen}
