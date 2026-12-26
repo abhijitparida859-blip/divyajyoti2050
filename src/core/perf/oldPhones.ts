@@ -41,3 +41,15 @@ for (const kind of [globalThis.CanvasRenderingContext2D, globalThis.Path2D, glob
   const proto = kind?.prototype as { roundRect?: unknown } | undefined;
   if (proto && typeof proto.roundRect !== 'function') proto.roundRect = roundRect;
 }
+
+// Array.prototype.at (WebView 92): jsPDF asks for the last item of a list with it
+if (typeof (Array.prototype as { at?: unknown }).at !== 'function') {
+  Object.defineProperty(Array.prototype, 'at', {
+    configurable: true,
+    writable: true,
+    value: function at<T>(this: T[], n: number): T | undefined {
+      const i = Math.trunc(n) || 0;
+      return this[i < 0 ? this.length + i : i];
+    },
+  });
+}

@@ -164,6 +164,20 @@ describe('Weak and old phones', () => {
     for (const w of ['ଏହି ଫୋନ୍ ପାଇଁ ଏବେ "ହାଲୁକା" ଚାଲୁଛି।', 'इस फ़ोन पर अभी "लाइट" चल रहा है।', 'On this phone it now runs as "Lite".']) expect(s).toContain(w);
   });
 
+  it('gives an old WebView the last item of a list (jsPDF asks for it)', async () => {
+    const own = Object.getOwnPropertyDescriptor(Array.prototype, 'at')!;
+    delete (Array.prototype as { at?: unknown }).at;
+    try {
+      vi.resetModules();
+      await import('../core/perf/oldPhones');
+      const list = [1, 2, 3] as number[] & { at(n: number): number | undefined };
+      expect([list.at(-1), list.at(0), list.at(3), list.at(-4)]).toEqual([3, 1, undefined, undefined]);
+      expect(Object.keys(list)).toEqual(['0', '1', '2']);
+    } finally {
+      Object.defineProperty(Array.prototype, 'at', own);
+    }
+  });
+
   it('draws round boxes where the WebView has no roundRect', () => {
     const steps: string[] = [];
     const pen = { moveTo: (x: number, y: number) => steps.push(`M${x},${y}`), lineTo: (x: number, y: number) => steps.push(`L${x},${y}`), arcTo: (a: number, b: number, c: number, d: number, r: number) => steps.push(`A${a},${b},${c},${d},${r}`), closePath: () => steps.push('Z') };
