@@ -8,7 +8,7 @@ is lost when the limit ends; after a break go on where the branch stands. The ow
 | No. | Part | Effort | Branch | State |
 |---|---|---|---|---|
 | 1 | Kundali page, its locks and book prices | high | `feature/audit-kundali` | done by the local session, see "Baaki" in `docs/cloud/audit-kundali.md`; that rest goes with part 9 |
-| 2 | Kundali Milan, wedding card and video | high | `cloud/audit-milan` | waits until `feature/prices` is in `main` (the local session is putting locks there); begin with part 3 |
+| 2 | Kundali Milan, wedding card and video | high | `cloud/audit-milan` | final (owner, 26 Dec 2026); its locks are in `main` |
 | 3 | Panchang page and its data, all 36 states | high | `cloud/audit-panchang` | open |
 | 4 | Calendar page and print studio | high | `cloud/audit-calendar` | open |
 | 5 | Planner, alarms, reminders, widget (web side) | high | `cloud/audit-planner` | open |
@@ -16,15 +16,13 @@ is lost when the limit ends; after a break go on where the branch stands. The ow
 | 7 | Palm, Services, search, Compass, Journey, Family Tithi | medium | `cloud/audit-palm-services` | begun 26 Dec 2026: moonrise of Services, Odia name of the match, one Hindi spelling of Kundali in menus, state written twice in Settings are mended; the audit itself is still open |
 | 8 | Greetings, sounds, first launch, Settings, location, backup | high | `cloud/audit-settings` | open |
 | 9 | Whole app: speed, memory, old phones, offline, safety, left-over code | high | `cloud/audit-whole-app` | open, last |
-| 10 | All prices, ads and the Google Play purchase path | high | `feature/prices` | **being done by the local session: do not touch it** |
+| 10 | All prices, ads and the Google Play purchase path | high | `feature/prices` | **in `main` since 26 Dec 2026 (PR 62)**; asleep while the app is free. Open: a real purchase, real ads, the items in Play Console |
 
-Until `feature/prices` is in `main`, leave these alone and write a fault in them into your report instead: `src/core/commerce/`, `src/components/commerce/`,
-and every price, lock, ad or "buy" button on a page. Everything else of parts 2 to 9 is yours.
+The prices are in `main`: a fault in a price, lock, ad or "buy" button may be mended with its page. A new or changed price is the owner's word.
 
 When a part is ready, set its state to `ready, PR <number>` on its own branch. If an open pull request for a part exists already, go on
 with that branch. You do not finish the app: when all parts are ready, the local session checks them again, joins them and runs the last tests, and
-the owner says yes to every merge. The newest copy of this list is on the branch `feature/prices` until that is merged:
-`git show origin/feature/prices:CLOUD_KAAM.md`.
+the owner says yes to every merge. The newest copy of this list is in `main`.
 
 ## How to talk to the owner
 - Simple Hinglish in Latin letters, short, plain words. The owner is not a programmer and reads on a phone. The question stands at the very end.
