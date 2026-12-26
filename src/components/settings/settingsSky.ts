@@ -38,6 +38,9 @@ export interface SettingsSky {
 
 export const stateLabel = (stateEn: string): Tri => getAllIndiaStatesSync().find((s) => s.en === stateEn) ?? { or: '', hi: '', en: '' };
 
+/** City and state in one line; a name that holds its state already ("Thiruvananthapuram (Kerala)") is not given it twice. */
+export const placeLine = (city: string, state: string): string => (city && state && !city.includes(state) ? `${city}, ${state}` : city || state);
+
 export function skyNowAt(at: Date): SettingsSky {
   const saved = getSavedUserLocation();
   const place = saved && !isSavedLocationGuess() ? saved : null;

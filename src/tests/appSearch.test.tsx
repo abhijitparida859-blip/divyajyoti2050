@@ -20,6 +20,12 @@ describe('search in the app', () => {
     }
   });
 
+  it('still finds the renamed tiles by their old names', () => {
+    for (const q of ['कुंडली', 'कुण्डली', 'ବିବାହ ମିଳନ', 'ବିବାହ ମେଳକ']) expect(searchTools(q).length, q).toBeGreaterThan(0);
+    expect(searchTools('कुंडली').map((h) => h.id)).toEqual(expect.arrayContaining(['kundali']));
+    expect(searchTools('ବିବାହ ମିଳନ').map((h) => h.id)).toContain('milan');
+  });
+
   it('understands everyday spellings', () => {
     expect(ids('kundli')).toContain('kundali');
     expect(ids('Rahu Kaal')).toContain('muhurat');
