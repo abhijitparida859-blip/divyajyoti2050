@@ -4065,7 +4065,6 @@ export interface SrimandirNiti {
   descriptionOr: string;
   descriptionHi: string;
   descriptionEn: string;
-  sevakaOr: string;
 }
 
 export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
@@ -4078,8 +4077,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ପ୍ରାତଃ ୦୫:୦୦',
     descriptionOr: 'ଜୟ ବିଜୟ ଦ୍ୱାର ଓ ଭିତର ଦ୍ୱାର ଖୋଲାଯାଇ ପ୍ରଭୁଙ୍କ ପ୍ରଥମ ଦର୍ଶନ ଅନୁଷ୍ଠିତ ହୁଏ। ସିଲ୍ ଯାଞ୍ଚ ପରେ ଦ୍ୱାର ଉନ୍ମୁକ୍ତ ହୁଏ।',
     descriptionHi: 'प्रातःकाल मुख्य कपाट खोलने की पावन विधि।',
-    descriptionEn: 'Sacred ritual of inspecting seals and unlocking the inner sanctum gates at dawn.',
-    sevakaOr: 'ଭିତରଚ୍ଛ ମହାପାତ୍ର, ତଳିଚ୍ଛ ମହାପାତ୍ର, ଗୋଚ୍ଛିକାର'
+    descriptionEn: 'Sacred ritual of inspecting seals and unlocking the inner sanctum gates at dawn.'
   },
   {
     order: 2,
@@ -4090,8 +4088,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ପ୍ରାତଃ ୦୫:୩୦',
     descriptionOr: 'ମହାପ୍ରଭୁଙ୍କ ଦିବ୍ୟ ନେତ୍ର ଉନ୍ମୀଳନ ପରେ କର୍ପୂର ଓ ଘିଅ ଦୀପରେ ମଙ୍ଗଳ ଆଳତି ଅର୍ପଣ। ଏହା ସର୍ବଶ୍ରେଷ୍ଠ ପୁଣ୍ୟପ୍ରଦ।',
     descriptionHi: 'भगवान जगन्नाथ जी की प्रथम पावन मंगला आरती।',
-    descriptionEn: 'First morning camphor and ghee lamp waving ceremony waking the Supreme Lord.',
-    sevakaOr: 'ଭିତରଚ୍ଛ ଓ ପତିମହାପାତ୍ର'
+    descriptionEn: 'First morning camphor and ghee lamp waving ceremony waking the Supreme Lord.'
   },
   {
     order: 3,
@@ -4102,8 +4099,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ପ୍ରାତଃ ୦୬:୦୦',
     descriptionOr: 'ରାତ୍ର ବଡ଼ସିଂହାର ବସ୍ତ୍ର ଓ ଫୁଲ ଅପସାରଣ କରାଯାଇ ପବିତ୍ର ତଡ଼ପ ଏବଂ ଉତ୍ତରୀୟ ଲାଗି କରାଯାଏ।',
     descriptionHi: 'रात्रि के पुष्प व वस्त्र बदलकर प्रभात के पवित्र वस्त्र धारण।',
-    descriptionEn: 'Removal of previous night garments and flowers, offering fresh silk Tadapa robes.',
-    sevakaOr: 'ପଶୁପାଳକ ସେବକ, ଖୁଣ୍ଟିଆ'
+    descriptionEn: 'Removal of previous night garments and flowers, offering fresh silk Tadapa robes.'
   },
   {
     order: 4,
@@ -4114,8 +4110,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ପ୍ରାତଃ ୦୬:୩୦',
     descriptionOr: 'କର୍ପୂର ଜଳ ଓ ଦର୍ପଣରେ ପ୍ରତିବିମ୍ବ ସ୍ନାନ। ମହାପ୍ରଭୁଙ୍କ ଦନ୍ତଧାବନ କାଠି ଏବଂ ଜିହ୍ୱା ଲେଖନୀ ସେବା।',
     descriptionHi: 'दर्पण स्नान, दंतधावन और पावन अभिषेक विधान।',
-    descriptionEn: 'Sacred ceremonial teeth cleaning, tongue scraping, and mirror-reflection herbal bath.',
-    sevakaOr: 'ସୁଆର ବଡ଼ୁ, ଅମୁଣିଆ ସୁଆର, ତଳିଚ୍ଛ'
+    descriptionEn: 'Sacred ceremonial teeth cleaning, tongue scraping, and mirror-reflection herbal bath.'
   },
   {
     order: 5,
@@ -4126,8 +4121,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ପୂର୍ବାହ୍ନ ୦୭:୩୦',
     descriptionOr: 'ପବିତ୍ର ରୋଷଘରେ ଅଗ୍ନି ସଂଯୋଗ ପାଇଁ ବୈଷ୍ଣବାଗ୍ନି ହୋମ ଏବଂ ସୂର୍ଯ୍ୟ ଦେବତାଙ୍କ ଉପାସନା।',
     descriptionHi: 'पवित्र रसोई में अग्नि प्रज्वलन व सूर्य देव की पूजा।',
-    descriptionEn: 'Igniting sacred temple hearth fires with Vedic homa and worship of Sun God at the Surya temple.',
-    sevakaOr: 'ଦେଉଳ ପୁରୋହିତ, ପୂଜାପଣ୍ଡା'
+    descriptionEn: 'Igniting sacred temple hearth fires with Vedic homa and worship of Sun God at the Surya temple.'
   },
   {
     order: 6,
@@ -4138,8 +4132,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ପୂର୍ବାହ୍ନ ୦୮:୦୦',
     descriptionOr: 'ଜୟ-ବିଜୟ ଦ୍ୱାରପାଳଙ୍କ ପୂଜା ଓ ଶ୍ରୀଜୀଉମାନଙ୍କ ସମ୍ମୁଖରେ ପବିତ୍ର ବେଶ ସଂପାଦନ।',
     descriptionHi: 'द्वारपाल जय-विजय की अर्चना।',
-    descriptionEn: 'Worship of celestial guardians Jaya and Vijaya at the sanctum entrance.',
-    sevakaOr: 'ପୂଜାପଣ୍ଡା ସେବକ'
+    descriptionEn: 'Worship of celestial guardians Jaya and Vijaya at the sanctum entrance.'
   },
   {
     order: 7,
@@ -4150,8 +4143,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ପୂର୍ବାହ୍ନ ୦୮:୧୫',
     descriptionOr: 'ଦିନର ବାର ଅନୁସାରେ ରଙ୍ଗୀନ ପାଟ ବସ୍ତ୍ର, ଚନ୍ଦନ, ତୁଳସୀ ମଞ୍ଜରୀ ଓ ସ୍ୱର୍ଣ୍ଣ ଅଳଙ୍କାରରେ ସୁସଜ୍ଜିତ।',
     descriptionHi: 'वार के अनुसार रेशमी वस्त्र, चन्दन और पुष्पों से श्रृंगार।',
-    descriptionEn: 'Daily adornment with weekday-specific colored silk, fragrant sandalwood paste, and tulsi garlands.',
-    sevakaOr: 'ପଶୁପାଳକ, ସିଙ୍ଗାରୀ'
+    descriptionEn: 'Daily adornment with weekday-specific colored silk, fragrant sandalwood paste, and tulsi garlands.'
   },
   {
     order: 8,
@@ -4162,8 +4154,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ପୂର୍ବାହ୍ନ ୦୯:୦୦',
     descriptionOr: 'ମିଠା ଖଇ, କୋରା, ପାଚିଲା କଦଳୀ, ଲହୁଣୀ, ସର, ନଡ଼ିଆ କୋରା ଓ ଛେନା ଅର୍ପଣ।',
     descriptionHi: 'मिश्री, मलाई, मक्खन, केला, खोया और खई का भोग।',
-    descriptionEn: 'Sweet puffed rice, fresh butter, condensed cream, ripe bananas, and scraped coconut offerings.',
-    sevakaOr: 'ପୂଜାପଣ୍ଡା, ବଲ୍ଲଭ ଯୋଗାଣିଆ'
+    descriptionEn: 'Sweet puffed rice, fresh butter, condensed cream, ripe bananas, and scraped coconut offerings.'
   },
   {
     order: 9,
@@ -4174,8 +4165,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ପୂର୍ବାହ୍ନ ୧୦:୦୦',
     descriptionOr: 'ଷୋଡ଼ଶ ଉପଚାର ପୂଜାରେ ଏଣ୍ଡୁରୀ ପିଠା, ଖେଚୁଡ଼ି, କାକରା, ଝିଲି ଓ ସାଧା ଅନ୍ନ ଡାଲି ଅର୍ପଣ।',
     descriptionHi: 'षोडशोपचार पूजा द्वारा खिचड़ी, ककड़ा, और मीठे भात का भोग।',
-    descriptionEn: 'Grand royal feast offered with 16 sacred Vedic rituals, steamed Enduri pitha, and spiced rice.',
-    sevakaOr: '୩ ଜଣ ପୂଜାପଣ୍ଡା (ଜଗନ୍ନାଥ, ବଳଭଦ୍ର, ସୁଭଦ୍ରାଙ୍କ ପାଇଁ)'
+    descriptionEn: 'Grand royal feast offered with 16 sacred Vedic rituals, steamed Enduri pitha, and spiced rice.'
   },
   {
     order: 10,
@@ -4186,8 +4176,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ପୂର୍ବାହ୍ନ ୧୧:୩୦',
     descriptionOr: 'ଆନନ୍ଦ ବଜାରରେ ଭକ୍ତମାନଙ୍କ ପାଇଁ ପ୍ରଚୁର ପରିମାଣରେ ପ୍ରସ୍ତୁତ ଅନ୍ନ, ଡାଲି, ବେସର, ମହୁର ଭୋଗ ହୁଏ।',
     descriptionHi: 'विशाल भोगमंडप में भक्तों के लिए महाप्रसाद का अर्पण।',
-    descriptionEn: 'Massive offering sanctifying hundreds of earthen pots of rice, dal, and curries for Ananda Bazar.',
-    sevakaOr: 'ସୁଆର ମହାପାତ୍ର, ପୂଜାପଣ୍ଡା'
+    descriptionEn: 'Massive offering sanctifying hundreds of earthen pots of rice, dal, and curries for Ananda Bazar.'
   },
   {
     order: 11,
@@ -4198,8 +4187,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ଅପରାହ୍ନ ୧୨:୩୦',
     descriptionOr: 'ଦ୍ୱିତୀୟ ପ୍ରଧାନ ଭୋଗ: କାନିକା, ଓଉ ଖଟା, ଘୃତ ଅନ୍ନ, ପୋଟଳ ରସା, ଡାଲିମା ଓ ସ୍ୱାଦିଷ୍ଟ ପିଠା।',
     descriptionHi: 'दोपहर का भव्य राजभोग व आरती।',
-    descriptionEn: 'Second principal feast featuring sweet saffron Kanika rice, elephant-apple chutney, and Dalma.',
-    sevakaOr: 'ପୂଜାପଣ୍ଡା, ପତ୍ରୀବଡ଼ୁ, ସୁଆରବଡ଼ୁ'
+    descriptionEn: 'Second principal feast featuring sweet saffron Kanika rice, elephant-apple chutney, and Dalma.'
   },
   {
     order: 12,
@@ -4210,8 +4198,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ସନ୍ଧ୍ୟା ୦୬:୩୦ ରୁ ୦୭:୩୦',
     descriptionOr: 'ସୂର୍ଯ୍ୟାସ୍ତ କାଳୀନ ଦୀପ ଆଳତି, ଜଳଛତ୍ର ଭୋଗ ଏବଂ ସନ୍ଧ୍ୟା ଧୂପରେ ସୁଆର ପିଠା, ଅମାଲୁ ଓ ସରପୁଳି ଲାଗି।',
     descriptionHi: 'शाम की दीप आरती और संध्या धूप भोग।',
-    descriptionEn: 'Dusk lamp offering ceremony followed by evening sweet delicacies including Amalu and Sarapuli.',
-    sevakaOr: 'ତଳିଚ୍ଛ ମହାପାତ୍ର, ପୂଜାପଣ୍ଡା'
+    descriptionEn: 'Dusk lamp offering ceremony followed by evening sweet delicacies including Amalu and Sarapuli.'
   },
   {
     order: 13,
@@ -4222,8 +4209,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ରାତ୍ରି ୧୦:୩୦',
     descriptionOr: 'ପ୍ରଭୁଙ୍କ ସର୍ବମୋହକ ଶୟନ ବେଶ! ଗୀତଗୋବିନ୍ଦ ଖଚିତ ଖଣ୍ଡୁଆ ପାଟ, ସୁବାସିତ ଫୁଲ ମାଳି ଏବଂ କଦଳୀ ପାୟସ ଭୋଗ।',
     descriptionHi: 'गीतगोविंद वस्त्रों व सुगंधित पुष्पों से रात्रि का दिव्य श्रृंगार।',
-    descriptionEn: 'The most enchanting bedtime attire wrapped in Geetagovinda verse silks and floral coronets.',
-    sevakaOr: 'ସିଙ୍ଗାରୀ, ପଶୁପାଳକ, ବିମାନବଡ଼ୁ'
+    descriptionEn: 'The most enchanting bedtime attire wrapped in Geetagovinda verse silks and floral coronets.'
   },
   {
     order: 14,
@@ -4234,8 +4220,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     timeApprox: 'ରାତ୍ରି ୧୧:୩୦',
     descriptionOr: 'ପଲଙ୍କ ବିଜେ, ପୁଷ୍ପାଞ୍ଜଳି, କର୍ପୂର ଆରତୀ ଏବଂ ଜୟ ବିଜୟ ଦ୍ୱାର ସିଲ୍ ବନ୍ଦ କରାଯାଇ ପହୁଡ଼ ସମାପ୍ତ ହୁଏ।',
     descriptionHi: 'भगवान का शयन और मंदिर के कपाट बंद करने की विधि।',
-    descriptionEn: 'Final bedtime lullaby, putting the deities to sleep on golden beds, and sealing the sanctum doors.',
-    sevakaOr: 'ଭିତରଚ୍ଛ, ଖୁଣ୍ଟିଆ, ପତିମହାପାତ୍ର'
+    descriptionEn: 'Final bedtime lullaby, putting the deities to sleep on golden beds, and sealing the sanctum doors.'
   }
 ];
 
