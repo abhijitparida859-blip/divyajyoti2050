@@ -31,6 +31,10 @@ const GROUPS: { id: string; title: Tri; rows: { name: string; what: Tri; licence
       { name: 'Brihat Jataka, tr. N. Chidambaram Iyer (1885)', what: { or: 'ବଡ଼ କୁଣ୍ଡଳୀ ପୁସ୍ତକ', hi: 'बड़ी कुण्डली पुस्तक', en: 'The big Kundali book' }, licence: 'Public domain' },
       { name: 'Brihat Samhita, tr. N. Chidambaram Iyer (1884)', what: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm reading' }, licence: 'Public domain' },
       { name: 'Cheiro, Palmistry for All (1916)', what: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm reading' }, licence: 'Public domain' },
+      { name: 'Brihat Stotra Ratnakara, Nirnayasagar Press (1912)', what: { or: 'ସ୍ତୋତ୍ରର ପାଠ ଯାଞ୍ଚ', hi: 'स्तोत्रों के पाठ की जाँच', en: 'Check of the stotra texts' }, licence: 'Public domain' },
+      { name: 'Works of Sri Sankaracharya, vol. 18, Vani Vilas Press (1910)', what: { or: 'ସ୍ତୋତ୍ରର ପାଠ ଯାଞ୍ଚ', hi: 'स्तोत्रों के पाठ की जाँच', en: 'Check of the stotra texts' }, licence: 'Public domain' },
+      { name: 'Pancharatna Gita, Durga Saptashati, Vedic Sukta Sangrah, Ramcharitmanas, Hanuman Chalisa', what: { or: 'ଗୀତା, ମନ୍ତ୍ର ଓ ସୂକ୍ତର ପାଠ ଯାଞ୍ଚ', hi: 'गीता, मंत्र और सूक्तों के पाठ की जाँच', en: 'Check of the Gita, mantra and sukta texts' }, licence: 'Gita Press, Gorakhpur' },
+      { name: 'Nitya Karma Puja Prakash', what: { or: 'ପୂଜା ସାମଗ୍ରୀ ଓ ବିଧିର ଯାଞ୍ଚ', hi: 'पूजा सामग्री और विधि की जाँच', en: 'Check of the puja items and steps' }, licence: 'Gita Press, Gorakhpur' },
     ],
   },
   {
