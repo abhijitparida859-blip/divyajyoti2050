@@ -262,3 +262,15 @@ describe('home screen widget: the Android side', () => {
     for (const n of names('native/android/res/values/dj_widget.xml')) expect(names('native/android/res/values-hi/dj_widget.xml')).toContain(n);
   });
 });
+
+describe('home screen widget: small sizes', () => {
+  it('take less round corners, so the last letter stays inside', () => {
+    for (const l of ['mini', 'stack', 'tiny', 'square']) {
+      const xml = read(`native/android/res/layout/dj_widget_${l}.xml`);
+      for (const part of ['fill', 'glow', 'edge']) {
+        expect(xml).toContain(`@drawable/dj_w_${part}_small"`);
+        expect(read(`native/android/res/drawable/dj_w_${part}_small.xml`)).toContain('android:radius="14dp"');
+      }
+    }
+  });
+});

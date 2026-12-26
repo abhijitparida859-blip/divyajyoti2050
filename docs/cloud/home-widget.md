@@ -3,7 +3,8 @@
 Abhi ne kaha (23 Dec): app khole bina aaj ki tithi aur Rahu Kaal dikhe. App mein widget 18 Dec se tha, isliye doosra
 nahi banaya, usi ko theek kiya. Branch `cloud/home-widget` (origin/main f9ae62d se). Main mein kuch nahi gaya.
 
-**Asli phone par abhi nahi dekha.** Yahan Android SDK nahi hai, isliye app build bhi nahi hui. Neeche "Phone par jaanch" dekhein.
+**Asli phone par abhi nahi dekha.** 26 Dec: poori app ab yahan asli Android SDK (API 36) se ban gayi (test wali 42 MB, release 36 MB)
+aur widget asli Android code par chala. Neeche "Phone par jaanch" dekhein.
 
 ## Kya galat tha, kya sudhara
 | Pehle | Ab |
@@ -34,6 +35,16 @@ nakshatra), aur "Home screen par lagayein" button (Android 8 se, jahan phone det
 - **Poori app ke test:** 1701 mein 1700 pass. Ek (`nativeAlarms`) sirf isliye rukta hai ki repo mein rakhi `android/` purani copy hai;
   main par bhi yahi hai, aur `node setup_android.cjs` chalane ke baad pass hota hai. `tsc` aur `npm run build` saaf.
 - Ye jaanch Android ke chhote naqli classes par hai (asli layout files padh kar chitra banta hai), asli Android par nahi.
+
+## 26 Dec 2026: asli Android code par jaanch
+- Robolectric (asli Android ka code aur akshar) par Android 9, 12 aur 15, 15 aakar, 3 bhasha, 3 jagah, akshar 1x, 1.3x aur 2x:
+  12,600 likhawat, koi shabd kata nahi.
+- Android 7, 9, 13 aur 16 par: khaali widget, naya data, phone restart, ghadi / time zone / bhasha badalna, dabane par Panchang page,
+  tooti list, "sara data hatao". Hamesha ek hi agla alarm, aur wo tithi ke theek ant par (26 Dec, 08:05 raat).
+- **Mila aur theek hua:** Android 12+ par sabse chhote aakaron mein Rahu Kaal ka aakhri akshar gol kone se bahar nikalta tha.
+  Chhote aakaron ke kone ab kam gol hain (`dj_w_*_small.xml`).
+- Naye `main` se mila diya, Settings ka card 3 bhasha aur 3 rang mein dekha. Tests 1,922 mein 1,922 pass, `tsc` aur build saaf.
+- Phone ka launcher (Samsung, Xiaomi...) aur battery bachane ka asar yahan nahi dikhta.
 
 ## Jo nahi kar sakte bina nayi ijazat ke
 Android 12 se naye phone par theek minute par badalne ke liye "Alarms & reminders" ijazat chahiye. Planner ke alarm ke liye wo di ho

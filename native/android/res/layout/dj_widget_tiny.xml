@@ -8,7 +8,7 @@
         android:id="@+id/dj_w_bg"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:src="@drawable/dj_w_fill"
+        android:src="@drawable/dj_w_fill_small"
         android:scaleType="fitXY"
         android:tint="@color/dj_w_bg"
         android:importantForAccessibility="no" />
@@ -16,7 +16,7 @@
         android:id="@+id/dj_w_glow"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:src="@drawable/dj_w_glow"
+        android:src="@drawable/dj_w_glow_small"
         android:scaleType="fitXY"
         android:tint="@color/dj_w_accent"
         android:importantForAccessibility="no" />
@@ -24,7 +24,7 @@
         android:id="@+id/dj_w_edge"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:src="@drawable/dj_w_edge"
+        android:src="@drawable/dj_w_edge_small"
         android:scaleType="fitXY"
         android:tint="@color/dj_w_accent"
         android:importantForAccessibility="no" />
