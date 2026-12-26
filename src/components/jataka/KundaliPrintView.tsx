@@ -438,7 +438,7 @@ export const KundaliPrintView: React.FC<Props> = ({
       L('ଅଧ୍ୟାୟ ୫.୫ — ଗ୍ରହ ବଳ ଓ ବିନ୍ଦୁର ଗ୍ରାଫ୍', 'अध्याय ५.५ — ग्रह बल और बिंदु के ग्राफ', 'Ch. 5B — Graphs of strength and bindus'),
       L('ଅଧ୍ୟାୟ ୬ — ଜୀବନ କ୍ଷେତ୍ର, ରତ୍ନ ଓ ଉପାୟ', 'अध्याय ६ — जीवन क्षेत्र, रत्न एवं उपाय', 'Ch. 6 — Life Domains & Remedies'),
       L('ଅଧ୍ୟାୟ ୭ — ବିଶେଷ ଲଗ୍ନ, ଇନ୍ଦୁ ଲଗ୍ନ ଓ ଉପଗ୍ରହ', 'अध्याय ७ — विशेष लग्न, इंदु लग्न एवं उपग्रह', 'Ch. 7 — Special Lagnas & Upagrahas'),
-      L('ଅଧ୍ୟାୟ ୮ — ଅଵକହଡ଼ା ଚକ୍ର', 'अध्याय ८ — अवकहड़ा चक्र', 'Ch. 8 — Avakhada Chakra'),
+      L('ଅଧ୍ୟାୟ ୮ — ଅବକହଡ଼ା ଚକ୍ର', 'अध्याय ८ — अवकहड़ा चक्र', 'Ch. 8 — Avakhada Chakra'),
       L('ଅଧ୍ୟାୟ ୯ — ଗ୍ରହ ଅବସ୍ଥା (୩-ସ୍ତରୀୟ)', 'अध्याय ९ — ग्रह अवस्था (३-स्तरीय)', 'Ch. 9 — Planetary Avasthas'),
       L('ଅଧ୍ୟାୟ ୧୦ — ଭୃଗୁ ନନ୍ଦୀ ନାଡ଼ୀ', 'अध्याय १० — भृगु नंदी नाड़ी', 'Ch. 10 — Bhrigu Nandi Nadi'),
       L('ଅଧ୍ୟାୟ ୧୧ — କୃଷ୍ଣମୂର୍ତ୍ତି ପଦ୍ଧତି (କେପି)', 'अध्याय ११ — कृष्णमूर्ति पद्धति (केपी)', 'Ch. 11 — KP System & Cusps'),
@@ -2283,7 +2283,7 @@ export const KundaliPrintView: React.FC<Props> = ({
     // Chapters 8 & 9: Include ALL 7 Ghataka fields + combine cleanly in a crisp Landscape 2-col spread
     const ch8AvakhadaNode = (
       <div>
-        <ChapterHead graha="Chandra" half={isLandscape}>{L('ଅଧ୍ୟାୟ ୮ — ଅଵକହଡ଼ା ଓ ଘାତକ ଚକ୍ର', 'अध्याय ८ — अवकहड़ा व घातक चक्र', 'Chapter 8 — Avakhada & Ghataka Chakra')}</ChapterHead>
+        <ChapterHead graha="Chandra" half={isLandscape}>{L('ଅଧ୍ୟାୟ ୮ — ଅବକହଡ଼ା ଓ ଘାତକ ଚକ୍ର', 'अध्याय ८ — अवकहड़ा व घातक चक्र', 'Chapter 8 — Avakhada & Ghataka Chakra')}</ChapterHead>
         <table className="book-table">
           <tbody>
             <tr>
@@ -2349,13 +2349,13 @@ export const KundaliPrintView: React.FC<Props> = ({
     if (isLandscape) {
       sheetPages.push({
         id: 'ch8_9',
-        title: L('ଅଧ୍ୟାୟ ୮–୯ — ଅଵକହଡ଼ା ଓ ଅବସ୍ଥା', 'अध्याय ८–९ — अवकहड़ा व अवस्था', 'Ch. 8–9 — Avakhada & Avasthas'),
+        title: L('ଅଧ୍ୟାୟ ୮–୯ — ଅବକହଡ଼ା ଓ ଅବସ୍ଥା', 'अध्याय ८–९ — अवकहड़ा व अवस्था', 'Ch. 8–9 — Avakhada & Avasthas'),
         body: <div className="grid grid-cols-[1fr_1.5fr] gap-3 items-start">{ch8AvakhadaNode}{ch9AvasthaNode}</div>,
       });
     } else {
       sheetPages.push({
         id: 'ch8_9',
-        title: L('ଅଧ୍ୟାୟ ୮–୯ — ଅଵକହଡ଼ା ଓ ଅବସ୍ଥା', 'अध्याय ८–९ — अवकहड़ा व अवस्था', 'Ch. 8–9 — Avakhada & Avasthas'),
+        title: L('ଅଧ୍ୟାୟ ୮–୯ — ଅବକହଡ଼ା ଓ ଅବସ୍ଥା', 'अध्याय ८–९ — अवकहड़ा व अवस्था', 'Ch. 8–9 — Avakhada & Avasthas'),
         body: <div className="space-y-2.5">{ch8AvakhadaNode}{ch9AvasthaNode}</div>,
       });
     }

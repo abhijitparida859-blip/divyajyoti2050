@@ -63,7 +63,7 @@ const NAME_DICTIONARY: Record<string, { hi: string; or: string; enCanonical?: st
   angul: { hi: 'अनुगुल', or: 'ଅନୁଗୋଳ', enCanonical: 'Angul' },
   cuttack: { hi: 'कटक', or: 'କଟକ', enCanonical: 'Cuttack' },
   rourkela: { hi: 'राउरकेला', or: 'ରାଉରକେଲା', enCanonical: 'Rourkela' },
-  chandigarh: { hi: 'चंडीगढ़', or: 'ଚଣ୍ଡିଗଡ଼', enCanonical: 'Chandigarh' },
+  chandigarh: { hi: 'चंडीगढ़', or: 'ଚଣ୍ଡୀଗଡ଼', enCanonical: 'Chandigarh' },
 
   // --- Surnames (Odisha & Pan-India) ---
   parida: { hi: 'परिडा', or: 'ପରିଡ଼ା', enCanonical: 'Parida' },

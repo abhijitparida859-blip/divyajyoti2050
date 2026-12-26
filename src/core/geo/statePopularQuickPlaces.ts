@@ -65,8 +65,8 @@ const STATE_POPULAR_QUICK_SEEDS: Record<string, readonly QuickHubSeed[]> = {
     { slug: 'buxar', en: 'Buxar', hi: 'बक्सर', or: 'ବକ୍ସର', districtEn: 'Buxar', lat: 25.5647, lon: 83.9777, pincode: '802101' },
   ],
   'Chandigarh': [
-    { slug: 'chandigarh', en: 'Chandigarh', hi: 'चंडीगढ़', or: 'ଚଣ୍ଡିଗଡ଼', districtEn: 'Chandigarh', lat: 30.7333, lon: 76.7794, pincode: '160017' },
-    { slug: 'sector_17', en: 'Sector 17 (Chandigarh)', hi: 'सेक्टर 17 (चंडीगढ़)', or: 'ସେକ୍ଟର ୧୭ (ଚଣ୍ଡିଗଡ଼)', districtEn: 'Chandigarh', lat: 30.7405, lon: 76.7824, pincode: '160017' },
+    { slug: 'chandigarh', en: 'Chandigarh', hi: 'चंडीगढ़', or: 'ଚଣ୍ଡୀଗଡ଼', districtEn: 'Chandigarh', lat: 30.7333, lon: 76.7794, pincode: '160017' },
+    { slug: 'sector_17', en: 'Sector 17 (Chandigarh)', hi: 'सेक्टर 17 (चंडीगढ़)', or: 'ସେକ୍ଟର ୧୭ (ଚଣ୍ଡୀଗଡ଼)', districtEn: 'Chandigarh', lat: 30.7405, lon: 76.7824, pincode: '160017' },
     { slug: 'sukhna_lake', en: 'Sukhna Lake', hi: 'सुखना झील', or: 'ସୁଖନା ହ୍ରଦ', districtEn: 'Chandigarh', lat: 30.7421, lon: 76.8188, pincode: '160001' },
     { slug: 'manimajra', en: 'Manimajra', hi: 'मनीमाजरा', or: 'ମଣିମାଜରା', districtEn: 'Chandigarh', lat: 30.7135, lon: 76.8359, pincode: '160101' },
     { slug: 'dhanas', en: 'Dhanas', hi: 'धनास', or: 'ଧନାସ', districtEn: 'Chandigarh', lat: 30.7586, lon: 76.7434, pincode: '160014' },
@@ -340,7 +340,7 @@ const GLOBAL_DIASPORA_QUICK_PLACES: PlaceLocation[] = [
   { id: 'london', name: { en: 'London', hi: 'लंदन', or: 'ଲଣ୍ଡନ' }, state: { en: 'United Kingdom', hi: 'यूनाइटेड किंगडम', or: 'ଯୁକ୍ତରାଜ୍ୟ' }, latitude: 51.5074, longitude: -0.1278, timezone: 0.0 },
   { id: 'new_york', name: { en: 'New York', hi: 'न्यूयॉर्क', or: 'ନ୍ୟୁୟର୍କ' }, state: { en: 'USA', hi: 'अमेरिका', or: 'ଆମେରିକା' }, latitude: 40.7128, longitude: -74.0060, timezone: -5.0 },
   { id: 'dubai', name: { en: 'Dubai', hi: 'दुबई', or: 'ଦୁବାଇ' }, state: { en: 'UAE', hi: 'यूएई', or: 'ୟୁଏଇ' }, latitude: 25.2048, longitude: 55.2708, timezone: 4.0 },
-  { id: 'singapore', name: { en: 'Singapore', hi: 'सिंगापुर', or: 'ସିଙ୍ଗाପୁର' }, state: { en: 'Singapore', hi: 'सिंगापुर', or: 'ସିଙ୍ଗାପୁର' }, latitude: 1.3521, longitude: 103.8198, timezone: 8.0 },
+  { id: 'singapore', name: { en: 'Singapore', hi: 'सिंगापुर', or: 'ସିଙ୍ଗାପୁର' }, state: { en: 'Singapore', hi: 'सिंगापुर', or: 'ସିଙ୍ଗାପୁର' }, latitude: 1.3521, longitude: 103.8198, timezone: 8.0 },
   { id: 'sydney', name: { en: 'Sydney', hi: 'सिडनी', or: 'ସିଡନୀ' }, state: { en: 'Australia', hi: 'ऑस्ट्रेलिया', or: 'ଅଷ୍ଟ୍ରେଲିଆ' }, latitude: -33.8688, longitude: 151.2093, timezone: 10.0 },
   { id: 'toronto', name: { en: 'Toronto', hi: 'टोरंटो', or: 'ଟୋରଣ୍ଟୋ' }, state: { en: 'Canada', hi: 'कनाडा', or: 'କାନାଡ଼ା' }, latitude: 43.6532, longitude: -79.3832, timezone: -5.0 },
 ];

@@ -511,7 +511,7 @@ export const WEDDING_STUDIO_DESIGNS: readonly WeddingThemePalette[] = [
     defaultVideoStyle: 'botanical_vogue_parallax',
     defaultEmblem: 'kalasha',
     label: { or: 'ମୋକା ଓ କପର୍-ଗୋଲ୍ଡ ଲକ୍ସ', hi: 'मोका कॉफ़ी व कॉपर फ़ॉइल', en: 'Mocha Luxe & Copper Foil' },
-    subtitle: { or: 'ଆଭিজାତ୍ୟ ରିସେପ୍ସନ୍ ଷ୍ଟାଇଲ୍', hi: 'ट्रेंडी रिसेप्शन व सेव द डेट', en: 'Warm Cocoa & Rose Copper' },
+    subtitle: { or: 'ଆଭିଜାତ୍ୟ ରିସେପ୍ସନ୍ ଷ୍ଟାଇଲ୍', hi: 'ट्रेंडी रिसेप्शन व सेव द डेट', en: 'Warm Cocoa & Rose Copper' },
     swatchGradient: 'from-stone-900 via-amber-900 to-orange-200',
     isLight: false,
     bgTop: '#2a1810', bgMid: '#472a1c', bgBot: '#1c0f09',

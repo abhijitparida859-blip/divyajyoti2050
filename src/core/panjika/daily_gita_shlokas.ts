@@ -381,7 +381,7 @@ export const DAILY_GITA_SHLOKAS: readonly DailyGitaShloka[] = [
   {
     chap: 2,
     verse: 23,
-    saOr: 'ନୈନଂ ଛିନ୍ଦନ୍ତି ଶସ୍ତ୍ରାଣି ନୈନଂ ଦହତି ପାବକଃ।\nନ ଚୈନଂ କ୍ଲେଦୟନ୍ତ୍ୟାପୋ ନ ଶୋଷୟତି ମାରୁତଃ॥',
+    saOr: 'ନୈନଂ ଛିନ୍ଦନ୍ତି ଶସ୍ତ୍ରାଣି ନୈନଂ ଦହତି ପାବକଃ।\nନ ଚୈନଂ କ୍ଳେଦୟନ୍ତ୍ୟାପୋ ନ ଶୋଷୟତି ମାରୁତଃ॥',
     saHi: 'नैनं छिन्दन्ति शस्त्राणि नैनं दहति पावकः।\nन चैनं क्लेदयन्त्यापो न शोषयति मारुतः॥',
     saEn: 'Nainam chhindanti shastrani nainam dahati pavakah,\nNa chainam kledayanty apo na shoshayati marutah.',
     meaningOr: 'ଆତ୍ମାକୁ ଶସ୍ତ୍ର କାଟି ପାରେ ନାହିଁ, ଅଗ୍ନି ଦହନ କରିପାରେ ନାହିଁ, ଜଳ ଭିଜାଇ ପାରେ ନାହିଁ ଏବଂ ବାୟୁ ଶୁଖାଇ ପାରେ ନାହିଁ।',
@@ -391,7 +391,7 @@ export const DAILY_GITA_SHLOKAS: readonly DailyGitaShloka[] = [
   {
     chap: 2,
     verse: 56,
-    saOr: 'ଦୁଃଖେଷ୍ବନୁଦ୍ୱିଗ୍ନମନାଃ ସୁଖେଷୁ ବିଗତସ୍ପୃହଃ।\nବୀତରାଗଭୟକ୍ରୋଧଃ ସ୍ଥିତଧୀର୍ମୁନିରୁଚ୍ୟତେ॥',
+    saOr: 'ଦୁଃଖେଷ୍ୱନୁଦ୍ୱିଗ୍ନମନାଃ ସୁଖେଷୁ ବିଗତସ୍ପୃହଃ।\nବୀତରାଗଭୟକ୍ରୋଧଃ ସ୍ଥିତଧୀର୍ମୁନିରୁଚ୍ୟତେ॥',
     saHi: 'दुःखेष्वनुद्विग्नमनाः सुखेषु विगतस्पृहः।\nवीतरागभयक्रोधः स्थितधीर्मुनिरुच्यते॥',
     saEn: 'Duhkheshv anudvigna-manah sukheshu vigata-sprihah,\nVita-raga-bhaya-krodhah sthita-dhir munir uchyate.',
     meaningOr: 'ଯେ ଦୁଃଖରେ ଉଦ୍ୱିଗ୍ନ ହୁଅନ୍ତି ନାହିଁ, ସୁଖରେ ଲାଳସା ରଖନ୍ତି ନାହିଁ ଏବଂ ରାଗ, ଭୟ ଓ କ୍ରୋଧରୁ ମୁକ୍ତ — ସେ ହିଁ ସ୍ଥିତପ୍ରଜ୍ଞ ମୁନି।',

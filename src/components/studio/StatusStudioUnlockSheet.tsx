@@ -110,7 +110,7 @@ export const StatusStudioUnlockSheet: React.FC<Props> = ({
         <p className="text-[0.9375rem] text-dj-muted leading-relaxed">
           {subtitle}{' '}
           {L(
-            'ସେୟାର୍ ଓ ସେଭ୍ ପାଇଁ ଗୋଟିଏ ବାଛନ୍ତୁ:',
+            'ଶେୟାର୍ ଓ ସେଭ୍ ପାଇଁ ଗୋଟିଏ ବାଛନ୍ତୁ:',
             'शेयर और सेव करने के लिए एक चुनें:',
             'Pick one to share and save:'
           )}

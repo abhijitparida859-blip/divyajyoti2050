@@ -94,7 +94,7 @@ export const PALM_HUBS: PalmHub[] = [
     title: { or: 'ଯୋଡ଼ି ଓ କୁଣ୍ଡଳୀ', hi: 'जोड़ी व कुण्डली', en: 'Couple & Kundali' },
     tone: 'bad',
     icon: Heart,
-    tools: [{ id: 'kundali-link', label: { or: 'ଯୋଡ଼ି ମିଳାନ', hi: 'जोड़ी मिलान', en: 'Matching' }, icon: Heart }],
+    tools: [{ id: 'kundali-link', label: { or: 'ଯୋଡ଼ି ମେଳକ', hi: 'जोड़ी मिलान', en: 'Matching' }, icon: Heart }],
   },
   {
     id: 'patrika',
@@ -198,7 +198,7 @@ export const PalmWelcome: React.FC<WelcomeProps> = ({ language, hand, onHand, he
         <ImageIcon className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
         {busy
           ? L(language, { or: 'ଫଟୋ ପଢ଼ାଯାଉଛି…', hi: 'फोटो पढ़ी जा रही है…', en: 'Reading the photo…' })
-          : L(language, { or: 'ଗ୍ୟାଲେରୀରୁ ଫଟୋ ବାଛନ୍ତୁ', hi: 'गैलरी से फोटो चुनें', en: 'Pick a photo from the gallery' })}
+          : L(language, { or: 'ଗ୍ୟାଲେରିରୁ ଫଟୋ ବାଛନ୍ତୁ', hi: 'गैलरी से फोटो चुनें', en: 'Pick a photo from the gallery' })}
       </button>
       <button type="button" data-testid="palm-start-manual" disabled={busy} onClick={onManual} className={`${bigBtn} disabled:opacity-60`}>
         <PenLine className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />

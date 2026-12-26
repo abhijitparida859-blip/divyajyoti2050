@@ -90,7 +90,9 @@ No print of the katha has been read.
 - Kali-Santarana Upanishad prints "Hare Rama" first, the app "Hare Krishna" first, as it is chanted today.
 - Graha gayatris and beej mantras: living tradition, the wording differs from book to book.
 - The Odisha reading of the Jagannathashtakam: no print found.
-- Mala in Odia script is made from the Devanagari by rule and writes ଲ where Odia books write ଳ (କାଲିନ୍ଦୀ / କାଳିନ୍ଦୀ).
+- Mala in Odia script is made from the Devanagari by rule (`sanskritToOdia`). Since 26 Dec 2026 the rule writes ଳ, ର୍ଯ୍ୟ, ର୍ବ, ଡ଼ / ଢ଼ as Odia
+  books do: 52 of the 54 Gita verses that were set by hand come out letter for letter the same (2.71 and 15.15 differ only in how two
+  words are joined). It was not compared with a printed Odia book of mantras.
 - "Om Ang Angarakaya" in `dhyanaCatalogPro.ts` and `dailyRashiEngine.ts` is Am since 26 Dec 2026.
 - The dana and kavach texts of other pages were not part of this work.
 

@@ -474,12 +474,12 @@ describe('All-India Official 36 States / 778 Districts & 2026 Panchang Audit', (
     // Same-name UT (Chandigarh) never renders "Chandigarh, Chandigarh"
     const chdCity: OdishaCityLocation = {
       id: 'dist_chandigarh_chandigarh',
-      nameOr: 'ଚଣ୍ଡିଗଡ଼',
+      nameOr: 'ଚଣ୍ଡୀଗଡ଼',
       nameHi: 'चंडीगढ़',
       nameEn: 'Chandigarh',
       lat: 30.7333,
       lon: 76.7794,
-      districtOr: 'ଚଣ୍ଡିଗଡ଼',
+      districtOr: 'ଚଣ୍ଡୀଗଡ଼',
       stateEn: 'Chandigarh',
     };
     const chdEd = ALL_PANCHANG_EDITIONS.find((e) => e.id === 'drik_all_india')!;

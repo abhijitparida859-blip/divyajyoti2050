@@ -150,13 +150,13 @@ export const CALENDAR_PRINT_PACKS: CommercialPlan[] = [
       en: 'Personal Wall Calendar Print Pack (5 Prints)',
     },
     subtitle: {
-      or: '୧ ମାସ କିମ୍ବା ସମ୍ପୂର୍ଣ୍ଣ ୧୨ ମାସ • ପର୍ବପର୍ବାଣୀ ସୂଚୀ',
+      or: '୧ ମାସ କିମ୍ବା ସମ୍ପୂର୍ଣ୍ଣ ୧୨ ମାସ • ପର୍ବପର୍ବାଣି ସୂଚୀ',
       hi: '१ माह या संपूर्ण १२ माह • पर्व-त्योहार सूची',
       en: 'One month or the full 12 months, with the festival list',
     },
     features: [
       { or: '୫ ଥର ହାଇ-କ୍ୱାଲିଟି A4 କାନ୍ଥ କ୍ୟାଲେଣ୍ଡର ପ୍ରିଣ୍ଟ / PDF', hi: '५ बार हाई-क्वालिटी A4 वॉल कैलेंडर प्रिंट / PDF', en: '5 High-Resolution A4 Wall Calendar Prints / PDFs' },
-      { or: 'ପ୍ରତି ମାସର ପର୍ବପର୍ବାଣୀ ସୂଚୀ', hi: 'हर महीने की पर्व-त्योहार सूची', en: 'Festival list of every month' },
+      { or: 'ପ୍ରତି ମାସର ପର୍ବପର୍ବାଣି ସୂଚୀ', hi: 'हर महीने की पर्व-त्योहार सूची', en: 'Festival list of every month' },
     ],
   },
   {

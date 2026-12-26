@@ -201,7 +201,7 @@ function makeCompactGlyphSprite(symbol: string, hexColor: string): THREE.Sprite 
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = 'bold 34px sans-serif';
+    ctx.font = 'bold 34px "Noto Sans Oriya", "Noto Sans Devanagari", sans-serif';
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

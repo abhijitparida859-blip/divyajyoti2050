@@ -387,7 +387,7 @@ export const PrintControls: React.FC<Props> = ({
         }
         bookMade();
         if (res === 'native_android' || res === 'web_share') {
-          setShareNotice(L('✓ A4 PDF ସେୟାର ସିଟ୍ ଖୋଲାଗଲା!', '✓ A4 PDF शेयर शीट खुल गई!', '✓ A4 PDF ready in share sheet!'));
+          setShareNotice(L('✓ A4 PDF ଶେୟାର ସିଟ୍ ଖୋଲାଗଲା!', '✓ A4 PDF शेयर शीट खुल गई!', '✓ A4 PDF ready in share sheet!'));
           return;
         }
       } else {
@@ -422,13 +422,13 @@ export const PrintControls: React.FC<Props> = ({
         ));
       } else {
         setShareNotice(L(
-          `✓ A4 PDF "${fileName}" ପ୍ରସ୍ତୁତ — ଯେକୌଣସି ଆପ୍‌ରେ ଆଟାଚ୍ କରି ସେୟାର କରନ୍ତୁ।`,
+          `✓ A4 PDF "${fileName}" ପ୍ରସ୍ତୁତ — ଯେକୌଣସି ଆପ୍‌ରେ ଆଟାଚ୍ କରି ଶେୟାର କରନ୍ତୁ।`,
           `✓ A4 PDF "${fileName}" तैयार — किसी भी ऐप में अटैच कर शेयर करें।`,
           `✓ A4 PDF "${fileName}" saved and ready to share on any app.`
         ));
       }
     } catch {
-      setPdfErr(L('PDF ସେୟାରରେ ତ୍ରୁଟି ହେଲା।', 'PDF शेयर में त्रुटि हुई।', 'Could not share PDF file.'));
+      setPdfErr(L('PDF ଶେୟାରରେ ତ୍ରୁଟି ହେଲା।', 'PDF शेयर में त्रुटि हुई।', 'Could not share PDF file.'));
     } finally {
       setPdfBusy('none');
       setPdfProgress(null);
@@ -485,7 +485,7 @@ export const PrintControls: React.FC<Props> = ({
     mahaHint: L('୧୨ ଅଧ୍ୟାୟ: ପ୍ରତି ଫଳ ସହ ପୁରୁଣା ପୁସ୍ତକର ଅଧ୍ୟାୟ, ଶ୍ଳୋକ ଓ ପୃଷ୍ଠା; ୧୬ ବର୍ଗ ଚକ୍ର, ସବୁ ଦଶା, ୧୦୦ ବର୍ଷର ଶନି ଓ ଗୁରୁ', '१२ अध्याय: हर फल के साथ पुरानी पुस्तक का अध्याय, श्लोक और पृष्ठ; १६ वर्ग चक्र, सभी दशाएँ, १०० वर्ष के शनि और गुरु', '12 chapters: each reading with chapter, verse and page of the old book; 16 divisional charts, every dasha, Shani and Guru for 100 years'),
     more: L('ଅଧିକ', 'अधिक', 'More'),
     pdfDl: L('A4 PDF ଡାଉନଲୋଡ୍', 'A4 PDF डाउनलोड', 'Download A4 PDF'),
-    pdfShare: L('PDF ସେୟାର', 'PDF शेयर', 'Share PDF'),
+    pdfShare: L('PDF ଶେୟାର', 'PDF शेयर', 'Share PDF'),
     pdfBusy: pdfProgress
       ? `${L('ପୃଷ୍ଠା', 'पृष्ठ', 'Page')} ${formatNumber(pdfProgress.current)}/${formatNumber(pdfProgress.total)}`
       : L('PDF ପ୍ରସ୍ତୁତ…', 'PDF तैयार…', 'Building PDF…'),
@@ -736,7 +736,7 @@ export const PrintControls: React.FC<Props> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[0.6875rem] font-black uppercase tracking-widest text-dj-muted mr-0.5">
-            {L('PDF ସେୟାର:', 'PDF शेयर:', 'Share PDF:')}
+            {L('PDF ଶେୟାର:', 'PDF शेयर:', 'Share PDF:')}
           </span>
           <button
             type="button"

@@ -258,7 +258,7 @@ export const FESTIVAL_PUJA_SAMAGRI_KITS: readonly PujaSamagriKit[] = [
     tithiHint: { or: 'ଭାଦ୍ରବ ଶୁକ୍ଳ ଚତୁର୍ଥୀ / ସମସ୍ତ ଶୁଭାରମ୍ଭ', hi: 'भाद्रपद शुक्ल चतुर्थी / सर्व शुभ कार्य', en: 'Bhadrapada Shukla Chaturthi & Auspicious Starts' },
     sankalpaDeity: { or: 'ଶ୍ରୀ ସିଦ୍ଧିବିନାୟକ ମହାଗଣପତି ପ୍ରୀତ୍ୟର୍ଥେ', hi: 'श्री सिद्धिविनायक महागणपति प्रीत्यर्थं', en: 'Sri Siddhivinayaka Mahaganapati Prityartham' },
     items: [
-      { or: '୨୧ଟି ଦୂବ (୩ ବା ୫ ପତ୍ର ଥିବା) ଓ ଲାଲ୍ ମନ୍ଦାର ଫୁଲ; ତୁଳସୀ ନୁହେଁ', hi: '२१ दूर्वा (३ या ५ पत्ती वाली) एवं लाल गुड़हल; तुलसी नहीं', en: '21 durva sprigs (with 3 or 5 blades) & red hibiscus; no tulsi' },
+      { or: '୨୧ଟି ଦୁବ (୩ ବା ୫ ପତ୍ର ଥିବା) ଓ ଲାଲ୍ ମନ୍ଦାର ଫୁଲ; ତୁଳସୀ ନୁହେଁ', hi: '२१ दूर्वा (३ या ५ पत्ती वाली) एवं लाल गुड़हल; तुलसी नहीं', en: '21 durva sprigs (with 3 or 5 blades) & red hibiscus; no tulsi' },
       { or: 'ହଳଦୀ, ଚନ୍ଦନ, ସିନ୍ଦୂର ଓ ଅକ୍ଷତ (ଅଭଙ୍ଗା ଅରୁଆ ଚାଉଳ)', hi: 'हल्दी, चंदन, सिंदूर एवं अक्षत (बिना टूटे चावल)', en: 'Turmeric, sandalwood paste, sindoor & unbroken rice (akshata)' },
       { or: 'ମୋଦକ / ଲଡ଼ୁ (୫ ବା ୨୧ଟି), ନଡ଼ିଆ ଓ କଦଳୀ', hi: 'मोदक / लड्डू (५ या २१), नारियल व केला', en: 'Modak / laddu (5 or 21), coconut & bananas' },
       { or: 'ପାନ ପତ୍ର, ଗୁଆ, ପଇତା, ଘିଅ ଦୀପ ଓ କର୍ପୂର', hi: 'पान के पत्ते, सुपारी, जनेऊ, घी का दीपक व कपूर', en: 'Betel leaves, betel nuts, sacred thread, ghee lamp & camphor' },
@@ -266,7 +266,7 @@ export const FESTIVAL_PUJA_SAMAGRI_KITS: readonly PujaSamagriKit[] = [
     vidhiSteps: [
       { or: 'ଆଚମନ ଓ ପବିତ୍ରୀକରଣ ପରେ ଘିଅ ଦୀପ ଜାଳନ୍ତୁ।', hi: 'आचमन व पवित्रीकरण के बाद घी का दीपक जलाएँ।', en: 'Do achamana and purification, then light the ghee lamp.' },
       { or: 'ହାତରେ ଜଳ-ଅକ୍ଷତ ନେଇ ନାମ ଓ ଗୋତ୍ର କହି ସଂକଳ୍ପ କରନ୍ତୁ।', hi: 'हाथ में जल-अक्षत लेकर नाम व गोत्र बोलकर संकल्प करें।', en: 'Holding water and akshata, say your name and gotra and make the sankalpa.' },
-      { or: 'ଷୋଡ଼ଶୋପଚାର ପୂଜା କରି ୨୧ ଦୂବ, ସିନ୍ଦୂର ଓ ମୋଦକ ଅର୍ପଣ କରନ୍ତୁ, ତା’ପରେ କର୍ପୂର ଆଳତି।', hi: 'षोडशोपचार पूजन कर २१ दूर्वा, सिंदूर व मोदक चढ़ाएँ, फिर कपूर से आरती।', en: 'Do the 16-step puja, offer 21 durva, sindoor and modak, then camphor aarti.' },
+      { or: 'ଷୋଡ଼ଶୋପଚାର ପୂଜା କରି ୨୧ ଦୁବ, ସିନ୍ଦୂର ଓ ମୋଦକ ଅର୍ପଣ କରନ୍ତୁ, ତା’ପରେ କର୍ପୂର ଆଳତି।', hi: 'षोडशोपचार पूजन कर २१ दूर्वा, सिंदूर व मोदक चढ़ाएँ, फिर कपूर से आरती।', en: 'Do the 16-step puja, offer 21 durva, sindoor and modak, then camphor aarti.' },
     ],
   },
   {
@@ -293,7 +293,7 @@ export const FESTIVAL_PUJA_SAMAGRI_KITS: readonly PujaSamagriKit[] = [
     sankalpaDeity: { or: 'ଶ୍ରୀ ଜଗଦମ୍ବା ମହାଦୁର୍ଗା ପ୍ରୀତ୍ୟର୍ଥେ', hi: 'श्री जगदम्बा नवदुर्गा प्रीत्यर्थं', en: 'Sri Jagadamba Navadurga Prityartham' },
     items: [
       { or: 'ମାଟି ପାତ୍ର, ଯଅ (ବା ସପ୍ତଧାନ୍ୟ), ଗଙ୍ଗାଜଳ ଓ କଳସ', hi: 'मिट्टी का पात्र, जौ (या सप्तधान्य), गंगाजल एवं कलश', en: 'Earthen pot, barley (or seven grains), Gangajal & a kalash' },
-      { or: 'ଲାଲ୍ ଚୁନରୀ, ଲାଲ୍ ଫୁଲ, ସିନ୍ଦୂର, ଅଳତା, ଚୁଡ଼ି ଓ ଶୃଙ୍ଗାର ସାମଗ୍ରୀ; ଦୂବ ନୁହେଁ', hi: 'लाल चुनरी, लाल फूल, सिंदूर, आलता, चूड़ी व शृंगार सामग्री; दूर्वा नहीं', en: 'Red chunari, red flowers, sindoor, alta, bangles & shringar items; no durva' },
+      { or: 'ଲାଲ୍ ଚୁନରୀ, ଲାଲ୍ ଫୁଲ, ସିନ୍ଦୂର, ଅଳତା, ଚୁଡ଼ି ଓ ଶୃଙ୍ଗାର ସାମଗ୍ରୀ; ଦୁବ ନୁହେଁ', hi: 'लाल चुनरी, लाल फूल, सिंदूर, आलता, चूड़ी व शृंगार सामग्री; दूर्वा नहीं', en: 'Red chunari, red flowers, sindoor, alta, bangles & shringar items; no durva' },
       { or: 'ଅଖଣ୍ଡ ଦୀପ, ଲବଙ୍ଗ-କର୍ପୂର, ଗୁଗୁଳ ଧୂପ ଓ ନୈବେଦ୍ୟ (ଫଳ, ପଞ୍ଚମେବା)', hi: 'अखंड दीपक, लौंग-कपूर, गुग्गुल धूप व नैवेद्य (फल, पंचमेवा)', en: 'Akhand lamp, cloves & camphor, guggul incense & naivedya (fruit, five dry fruits)' },
     ],
     vidhiSteps: [
@@ -303,7 +303,7 @@ export const FESTIVAL_PUJA_SAMAGRI_KITS: readonly PujaSamagriKit[] = [
   },
   {
     id: 'shivaratri_rudra',
-    title: { or: 'ମହାଶିବରାତ୍ରୀ / ଶ୍ରାବଣ ସୋମବାର ରୁଦ୍ରାଭିଷେକ କିଟ୍', hi: 'महाशिवरात्रि / श्रावण रुद्राभिषेक किट', en: 'Maha Shivaratri & Shravana Rudrabhishekam Kit' },
+    title: { or: 'ମହାଶିବରାତ୍ରି / ଶ୍ରାବଣ ସୋମବାର ରୁଦ୍ରାଭିଷେକ କିଟ୍', hi: 'महाशिवरात्रि / श्रावण रुद्राभिषेक किट', en: 'Maha Shivaratri & Shravana Rudrabhishekam Kit' },
     tithiHint: { or: 'ଫାଲ୍ଗୁନ କୃଷ୍ଣ ଚତୁର୍ଦ୍ଦଶୀ / ସୋମବାର ଓ ପ୍ରଦୋଷ', hi: 'फाल्गुन कृष्ण चतुर्दशी / सोमवार व प्रदोष', en: 'Maha Shivaratri, Shravana Mondays & Pradosha Vrata' },
     sankalpaDeity: { or: 'ଶ୍ରୀ ସାମ୍ବସଦାଶିବ ମହାରୁଦ୍ର ପ୍ରୀତ୍ୟର୍ଥେ', hi: 'श्री साम्बसदाशिव महारुद्र प्रीत्यर्थं', en: 'Sri Samba-Sadashiva Maharudra Prityartham' },
     items: [

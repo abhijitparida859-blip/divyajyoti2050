@@ -46,7 +46,7 @@ export const PhotoFocusCard: React.FC<PhotoFocusCardProps> = (p) => {
         : p.formatNumber(L(`${focus.faces}ଟି ମୁହଁ ମିଳିଲା: କେହି କଟିବେ ନାହିଁ।`, `${focus.faces} चेहरे मिले: कोई कटेगा नहीं।`, `${focus.faces} faces found: none will be cut.`))
       : focus.kind === 'mine'
         ? L('ଆପଣ ବାଛିଥିବା ଅଂଶ ମଝିରେ ଅଛି।', 'आपका चुना हिस्सा बीच में है।', 'The part you picked is in the middle.')
-        : L('ଫଟୋର ମୁଖ୍ୟ ଅଂଶ ବଛାଗଲା। ଠିକ୍ ନ ଲାଗିଲେ ଫଟୋ ଉପରେ ଛୁଅଁନ୍ତୁ।', 'फ़ोटो का मुख्य हिस्सा चुना है। ठीक न लगे तो फ़ोटो पर छुएँ।', 'The main part was picked. If it is not right, touch the photo.');
+        : L('ଫଟୋର ମୁଖ୍ୟ ଅଂଶ ବଛାଗଲା। ଠିକ୍ ନ ଲାଗିଲେ ଫଟୋ ଉପରେ ଛୁଅନ୍ତୁ।', 'फ़ोटो का मुख्य हिस्सा चुना है। ठीक न लगे तो फ़ोटो पर छुएँ।', 'The main part was picked. If it is not right, touch the photo.');
   return (
     <div data-testid="print-photo-focus-card" className="rounded-2xl border border-dj-line bg-dj-surface-2 p-3">
       <p className="flex items-start gap-2 text-sm font-semibold" role="status" data-testid="print-photo-said" data-kind={focus.kind}>
@@ -78,7 +78,7 @@ export const PhotoFocusCard: React.FC<PhotoFocusCardProps> = (p) => {
         <span aria-hidden="true" className="pointer-events-none absolute rounded-full border-2 border-dashed border-amber-300" style={{ left: pct(focus.x), top: pct(focus.y), width: pct(focus.w), height: pct(focus.h) }} />
       </div>
       <p className="mt-2 text-sm text-dj-muted">
-        {L('ଉଜ୍ଜ୍ୱଳ ଅଂଶ ଛପାଯିବ। ବଦଳାଇବାକୁ ଫଟୋ ଉପରେ ଛୁଅଁନ୍ତୁ।', 'उजला हिस्सा छपेगा। बदलने के लिए फ़ोटो पर छुएँ।', 'The lit part prints. Touch the photo to change it.')}
+        {L('ଉଜ୍ଜ୍ୱଳ ଅଂଶ ଛପାଯିବ। ବଦଳାଇବାକୁ ଫଟୋ ଉପରେ ଛୁଅନ୍ତୁ।', 'उजला हिस्सा छपेगा। बदलने के लिए फ़ोटो पर छुएँ।', 'The lit part prints. Touch the photo to change it.')}
       </p>
       <label className="mt-1 block text-sm font-semibold">
         {L('ଦୂର ବା ପାଖ', 'दूर या पास', 'Farther or closer')}

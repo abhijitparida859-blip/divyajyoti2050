@@ -629,7 +629,7 @@ const MainAppContent: React.FC = () => {
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
               {language === 'or'
-                ? 'ସୁରକ୍ଷିତ କ୍ୟାଲେଣ୍ଡର ଓ HD ପୋଷ୍ଟର ସୁରକ୍ଷା ପାଇଁ ସ୍କ୍ରିନସଟ୍ ବନ୍ଦ ଅଛି। କ୍ଲିନ୍ A4 PDF ବା HD PNG ପାଇଁ ଡାଉନଲୋଡ଼ / ସେୟାର୍ ବଟନ୍ ବ୍ୟବହାର କରନ୍ତୁ।'
+                ? 'ସୁରକ୍ଷିତ କ୍ୟାଲେଣ୍ଡର ଓ HD ପୋଷ୍ଟର ସୁରକ୍ଷା ପାଇଁ ସ୍କ୍ରିନସଟ୍ ବନ୍ଦ ଅଛି। କ୍ଲିନ୍ A4 PDF ବା HD PNG ପାଇଁ ଡାଉନଲୋଡ଼ / ଶେୟାର୍ ବଟନ୍ ବ୍ୟବହାର କରନ୍ତୁ।'
                 : language === 'hi'
                 ? 'प्रीमियम कैलेंडर व HD पोस्टर की सुरक्षा हेतु स्क्रीनशॉट प्रतिबंधित है। साफ़ A4 PDF या HD PNG पाने के लिए डाउनलोड / शेयर बटन का उपयोग करें।'
                 : 'Screen capture is protected to preserve high-DPI artwork. Please use the official Download PDF / HD PNG button to save clean watermark-free files.'}

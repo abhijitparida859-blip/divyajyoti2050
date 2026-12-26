@@ -88,9 +88,8 @@ describe('Welcome "Pratham Kiran": the first open', () => {
     expect(openApp({ divyajyoti_appearance_v1: '{"threeD":"lite"}' }, 400).root.className).toBe('dj-first dj-calm');
     expect(openApp({}, 400).root.className).toBe('dj-first');
   });
-  it('does not wait for the font server on a slow connection', () => {
-    const link = html.match(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/)![0];
-    expect(link).toContain('media="print" onload="this.media=\'all\'"');
+  it('asks no outside server for its letters', () => {
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)/);
   });
   it('names the app as drawn letters in all three scripts, because no web font is there yet', () => {
     for (const w of ['hi', 'or', 'en']) expect(html).toMatch(new RegExp(`class="djw-word" data-w="${w}"[^>]*><path d="M`));

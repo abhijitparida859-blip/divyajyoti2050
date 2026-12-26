@@ -201,7 +201,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
             caption: `${data.title} — ${data.weekdayLabel}, ${data.dateLabel} · ${data.placeLabel}`,
           });
           if (res === 'cancelled') {
-            setNotice({ tone: 'bad', text: L('ସେୟାର ବାତିଲ୍ ହେଲା।', 'शेयर रद्द किया गया।', 'Share cancelled.') });
+            setNotice({ tone: 'bad', text: L('ଶେୟାର ବାତିଲ୍ ହେଲା।', 'शेयर रद्द किया गया।', 'Share cancelled.') });
           } else if (res === 'downloaded') {
             setNotice({
               tone: 'good',
@@ -212,7 +212,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
               ),
             });
           } else {
-            setNotice({ tone: 'good', text: L('PDF ସେୟାର ପାଇଁ ପ୍ରସ୍ତୁତ।', 'PDF शेयर के लिए तैयार।', 'PDF ready to share.') });
+            setNotice({ tone: 'good', text: L('PDF ଶେୟାର ପାଇଁ ପ୍ରସ୍ତୁତ।', 'PDF शेयर के लिए तैयार।', 'PDF ready to share.') });
           }
         } else {
           await savePdfBlob(blob, data.fileName);
@@ -495,7 +495,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
               className="inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-full border border-dj-line bg-dj-surface-2 px-3 text-sm font-semibold text-dj-text disabled:opacity-60 cursor-pointer active:scale-[0.98]"
             >
               <Share2 className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-              <span className="truncate">{L('PDF ସେୟାର', 'PDF शेयर करें', 'Share PDF')}</span>
+              <span className="truncate">{L('PDF ଶେୟାର', 'PDF शेयर करें', 'Share PDF')}</span>
             </button>
           </div>
         </div>

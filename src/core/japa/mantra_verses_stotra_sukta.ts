@@ -730,7 +730,7 @@ export const STOTRA_SUKTA_BEEJ_VERSES: Record<string, MantraVerseBundle> = {
       },
       {
         verseNumber: 2,
-        label: { or: 'ମୃତସଞ୍ଜିବନୀ ସମ୍ପୁଟ ମନ୍ତ୍ର', hi: 'मृतसंजीवनी संपुट मंत्र', en: 'Mrita-Sanjivani Samputa' },
+        label: { or: 'ମୃତସଞ୍ଜୀବନୀ ସମ୍ପୁଟ ମନ୍ତ୍ର', hi: 'मृतसंजीवनी संपुट मंत्र', en: 'Mrita-Sanjivani Samputa' },
         sanskrit: 'ॐ हौं जूं सः ॐ भूर्भुवः स्वः ॐ त्र्यम्बकं यजामहे सुगन्धिं पुष्टिवर्धनम्।\nउर्वारुकमिव बन्धनान् मृत्योर्मुक्षीय मामृतात् ॐ स्वः भुवः भूः ॐ सः जूं हौं ॐ॥',
         translit: 'Om Haum Jum Sah Om Bhur Bhuvah Svah Om Tryambakam Yajamahe Sugandhim Pushtivardhanam\nUrvarukamiva Bandhanan Mrityor Mukshiya Maamritat Om Svah Bhuvah Bhuh Om Sah Jum Haum Om',
         meaningOr: 'ପ୍ରଣବ, ବ୍ୟାହୃତି ଓ ମୃତ୍ୟୁଞ୍ଜୟ ବୀଜ (ହୌଂ ଜୂଂ ସଃ) ଦ୍ୱାରା ଆଗ-ପଛ ସମ୍ପୁଟିତ ମହାମୃତ୍ୟୁଞ୍ଜୟ ମନ୍ତ୍ର; ଏହା ତାନ୍ତ୍ରିକ ପରମ୍ପରାର ରୂପ।',
