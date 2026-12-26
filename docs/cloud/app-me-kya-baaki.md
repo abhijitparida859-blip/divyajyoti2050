@@ -66,3 +66,16 @@ Har page ki jaanch apna hissa jodti hai. Kuch bhi yahan se aapki haan ke bina na
 - Library se mantra chunte hi maala khule.
 - Anushthan ke poora hone ki tareekh.
 - Mantra library mein khoj.
+
+## Shubh Sandesh aur dhwaniyan (26 Dec 2026)
+
+### Launch se pehle zaroori
+
+| Kya baaki | Kyun | Kya karna hai | Kaun | Mehnat |
+|---|---|---|---|---|
+| Asli phone se photo aur video WhatsApp par bhejna | cloud mein sirf file save karke dekhi | ek phone par photo, video aur Status bhej kar dekhna | local, aap | low |
+| Kaam ke kadam | naam design ke baad aata hai, aur mauka chhune par kuch nahi khulta | 4 ki jagah 2 kadam (tasveer bheji hai), aapki haan ke baad | cloud | medium |
+
+### Launch ke baad
+
+- App ki dhunein kaan se sunkar pasand batana (cloud sirf naap sakta hai).

@@ -269,6 +269,24 @@ function drawBlock(ctx: Ctx, s: string, x: number, y: number, weight: string, fa
   return y + b.lines.length * b.lh;
 }
 
+/** Time and place of an invitation: a long address gets a second line, never tiny letters. `last` is the base of its lowest line; gives the room it took above it. */
+function eventBlock(ctx: Ctx, c: PosterContent, pal: Ink, x: number, last: number, size: number, maxW: number, align: CanvasTextAlign = 'center'): number {
+  if (!c.eventLine) return 0;
+  let px = size;
+  ctx.font = `900 ${px}px ${SANS}`;
+  while (px > 28 && ctx.measureText(c.eventLine).width > maxW) {
+    px -= 2;
+    ctx.font = `900 ${px}px ${SANS}`;
+  }
+  if (ctx.measureText(c.eventLine).width <= maxW) {
+    text(ctx, c.eventLine, x, last, `900 ${px}px ${SANS}`, pal.inkAccent, maxW, align);
+    return 54;
+  }
+  const b = fitBlock(ctx, c.eventLine, '900', SANS, Math.min(size, 34), 26, maxW, 84, 1.26);
+  b.lines.forEach((ln, i) => text(ctx, ln, x, last - (b.lines.length - 1 - i) * b.lh, `900 ${b.px}px ${SANS}`, pal.inkAccent, maxW, align));
+  return 12 + b.lines.length * b.lh;
+}
+
 /** Solid card in the colours of the scene, with a gold edge. */
 function solidCard(ctx: Ctx, pal: LuxuryThemePalette, x: number, y: number, w: number, h: number, r: number) {
   ctx.save();
@@ -417,10 +435,7 @@ export function drawPosterBody(ctx: Ctx, c: PosterContent, pal: Ink, box: BodyBo
     bigLine(ctx, `${c.dateText} · ${c.tithi}`, box.cx, to - 8, 'bold', 31, 24, SANS, pal.inkSecondary, box.w);
     to -= 56;
   }
-  if (c.eventLine) {
-    bigLine(ctx, c.eventLine, box.cx, to - 4, '900', 35, 26, SANS, pal.inkAccent, box.w);
-    to -= 54;
-  }
+  to -= eventBlock(ctx, c, pal, box.cx, to - 4, 35, box.w);
   const wholeVerse = c.verse && !c.recipientName && (c.kind === 'panchang' || (c.occasion === 'gita_suvichar' && !c.kicker));
   if (c.verse && wholeVerse) {
     bigLine(ctx, c.verse.title, box.cx, from + 44, '900', 42, 30, SANS, pal.inkAccent, box.w);
@@ -531,10 +546,8 @@ function drawBold(ctx: Ctx, W: number, H: number, c: PosterContent, pal: LuxuryT
     solidCard(ctx, pal, 40, top, W - 80, 1176 - top, 40);
     if (photo) circleImage(ctx, photo, cx, 356, 168, pal.goldMain, 8);
     const last = c.sender.custom || img.sender ? 1100 : 1150;
-    greetingBody(ctx, c, pal, cx, top + (photo ? 76 : 30), last - (c.eventLine ? 98 : 50), inner, c.blessing);
-    if (c.eventLine) {
-      bigLine(ctx, c.eventLine, cx, last - 48, '900', 36, 26, SANS, pal.inkAccent, inner);
-    }
+    const event = eventBlock(ctx, c, pal, cx, last - 48, 36, inner);
+    greetingBody(ctx, c, pal, cx, top + (photo ? 76 : 30), last - 50 - event, inner, c.blessing);
     bigLine(ctx, `${c.dateText} · ${c.tithi}`, cx, last, 'bold', 32, 26, SANS, pal.inkSecondary, inner);
     bigSender(ctx, c, pal, img, cx, 1152, inner);
   }
@@ -580,8 +593,7 @@ function drawVerse(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxury
     drawBlock(ctx, c.verse.meaning, cx, y, '600', SERIF, 50, 28, pal.inkSecondary, inner, room - saH - 64, 1.42);
   } else {
     const body = c.verse && c.verse.meaning ? `${c.verse.meaning}\n— ${c.verse.title}` : c.blessing;
-    greetingBody(ctx, c, pal, cx, top + 50, last - (c.eventLine ? 106 : 58), inner, body);
-    if (c.eventLine) bigLine(ctx, c.eventLine, cx, last - 48, '900', 34, 26, SANS, pal.inkAccent, inner);
+    greetingBody(ctx, c, pal, cx, top + 50, last - 58 - eventBlock(ctx, c, pal, cx, last - 48, 34, inner), inner, body);
   }
   bigLine(ctx, `${c.dateText} · ${c.tithi}`, cx, last, 'bold', 32, 26, SANS, pal.inkAccent, inner);
   bigSender(ctx, c, pal, img, cx, 1140, inner - 40);
@@ -940,11 +952,7 @@ function drawModern(ctx: Ctx, W: number, H: number, c: PosterContent, pal: Luxur
     }
     const last = 1100;
     bigLine(ctx, `${c.dateText} · ${c.tithi}`, x, last, 'bold', 31, 24, SANS, pal.inkSecondary, maxW, 'left');
-    let end = last - 50;
-    if (c.eventLine) {
-      bigLine(ctx, c.eventLine, x, end, '900', 34, 26, SANS, pal.inkAccent, maxW, 'left');
-      end -= 50;
-    }
+    const end = last - 50 - eventBlock(ctx, c, pal, x, last - 50, 34, maxW, 'left');
     y += 26;
     const wish = fitBlock(ctx, c.blessing, `${it}600`, SERIF, 54, 28, maxW - 26, end - y, 1.38);
     const h = wish.lines.length * wish.lh;

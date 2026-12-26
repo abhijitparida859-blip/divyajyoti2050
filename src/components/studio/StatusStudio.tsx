@@ -167,7 +167,7 @@ function downscalePhotoOffline(file: File, maxDim = 280): Promise<string> {
         c.width = w;
         c.height = h;
         const ctx = c.getContext('2d');
-        if (!ctx) return resolve(rawUrl.slice(0, 140000));
+        if (!ctx) return reject(new Error('no_canvas'));
         ctx.drawImage(img, 0, 0, w, h);
         resolve(c.toDataURL('image/jpeg', 0.85));
       };
@@ -181,6 +181,23 @@ function parseIsoDate(iso: string): { y: number; m: number; d: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   return m ? { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) } : null;
 }
+
+function isTodayInIndia(d: DynamicOdiaDayInfo): boolean {
+  const now = getIstCivilDateParts(new Date());
+  return d.gregorianYear === now.year && d.gregorianMonth === now.month && d.dayOfMonth === now.day;
+}
+
+/** Colours of a greeting of the day; the same on the ready card and in the studio. */
+const GREETING_THEME: StatusPosterTheme = 'palace_jharokha';
+/** Each time of the day has its own tune: flute at dawn, lamps in the evening, a slow one at night. */
+const GREETING_TRACK: Record<DailyGreetingId, string> = {
+  morning: 'dj_orig_prabhat_bansuri',
+  afternoon: 'dj_orig_prabhat_bansuri',
+  evening: 'dj_orig_deep_aarti',
+  night: 'dj_orig_shiv_dhyan',
+};
+/** A day kept without joy: slow and calm. "Smaran" stays the tune of a remembrance card. */
+const QUIET_DAY_TRACK = 'dj_orig_shiv_dhyan';
 
 const THEME_SWATCHES: readonly {
   id: StatusPosterTheme;
@@ -320,6 +337,8 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   /** Phones show the designs and the scenes in turn, so step 2 fits one screen. */
   const [designTab, setDesignTab] = useState<'design' | 'scene'>('design');
   const [askNames, setAskNames] = useState(false);
+  /** Whose picture could not be read (a broken file, or a kind this phone cannot open). */
+  const [photoProblem, setPhotoProblem] = useState<'' | 'sender' | 'recipient'>('');
   const closeBigView = useCallback(() => setBigViewOpen(false), []);
   const [upcomingFests, setUpcomingFests] = useState<UpcomingFestivalCard[]>([]);
   // Start with "which occasion?" unless the page that opened the studio already chose something.
@@ -351,6 +370,8 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const [selectedTrackId, setSelectedTrackId] = useState('dj_orig_prabhat_bansuri');
   const [customAudioUrl, setCustomAudioUrl] = useState('');
   const [customAudioName, setCustomAudioName] = useState('');
+  const ownSongRef = useRef('');
+  ownSongRef.current = customAudioUrl;
   const [musicPreviewPlaying, setMusicPreviewPlaying] = useState(false);
   // An original tune is made on the phone the first time it plays (about a second).
   const [musicPreparing, setMusicPreparing] = useState(false);
@@ -377,6 +398,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     stopLiveMusicPreview();
     videoAbortRef.current?.abort();
     videoAbortRef.current = null;
+    if (ownSongRef.current) URL.revokeObjectURL(ownSongRef.current);
   }, []);
 
   // Coming festivals for this state (computed after the first paint; the scan runs the real engine day by day).
@@ -470,14 +492,9 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     return selectedDayInfo;
   }, [effectiveDateStr, selectedDayInfo, lat, lon, editionId, stateEn]);
 
-  const isCardViewingToday = useMemo(() => {
-    const nowIst = getIstCivilDateParts(new Date());
-    return (
-      effectiveEventDayInfo.gregorianYear === nowIst.year &&
-      effectiveEventDayInfo.gregorianMonth === nowIst.month &&
-      effectiveEventDayInfo.dayOfMonth === nowIst.day
-    );
-  }, [effectiveEventDayInfo]);
+  const isCardViewingToday = useMemo(() => isTodayInIndia(effectiveEventDayInfo), [effectiveEventDayInfo]);
+  /** The page can be opened from another date: then nothing here may say "today". */
+  const dayIsToday = useMemo(() => isTodayInIndia(selectedDayInfo), [selectedDayInfo]);
 
   const tithiLocalized = tTithiFromKey(effectiveEventDayInfo.panjika.tithi.nameKey);
   const nakshatraLocalized = tNakshatra(effectiveEventDayInfo.panjika.nakshatra.nameKey);
@@ -522,6 +539,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       posterLayout,
       dailyGreeting: posterGreeting,
       customGreetingTitle: customGreetingTitle.trim() || undefined,
+      festivalNameEn: festivalNameEn || undefined,
       customGreetingBlessing: customGreetingBlessing.trim() || undefined,
       recipientName: recipientName.trim() || undefined,
       recipientPhotoDataUrl: recipientPhotoDataUrl || undefined,
@@ -554,6 +572,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       posterLayout,
       posterGreeting,
       customGreetingTitle,
+      festivalNameEn,
       customGreetingBlessing,
       recipientName,
       recipientPhotoDataUrl,
@@ -590,6 +609,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       gitaMeaning: dailyGita.meaning,
       gitaReference: dailyGita.reference,
       headline: customGreetingTitle.trim() || undefined,
+      festivalNameEn: festivalNameEn || undefined,
       blessing: customGreetingBlessing.trim() || undefined,
       recipientName: recipientName.trim() || undefined,
       recipientPhotoDataUrl: recipientPhotoDataUrl || undefined,
@@ -623,6 +643,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       nakshatraLocalized,
       dailyGita,
       customGreetingTitle,
+      festivalNameEn,
       customGreetingBlessing,
       recipientName,
       recipientPhotoDataUrl,
@@ -740,7 +761,22 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     if (musicCategory !== 'all' && musicCategory !== cat) setMusicCategory('all');
   };
 
+  /** The people, words and place of one card never stand on the next one (a birthday name on a remembrance card). */
+  const forgetPeople = () => {
+    setRecipientName('');
+    setRecipientPhotoDataUrl('');
+    setPartnerOneName('');
+    setPartnerOneParents('');
+    setPartnerTwoName('');
+    setPartnerTwoParents('');
+    setEventHashtag('');
+    setEventTimeStr('');
+    setEventVenue('');
+    setEventDateStr(selectedDayInfo.dateStr);
+  };
+
   const handleSelectOccasion = (nextOcc: WishOccasionId) => {
+    if (nextOcc !== occasion) forgetPeople();
     setOccasion(nextOcc);
     const m = getWishOccasionMeta(nextOcc);
     setPosterTheme(m.defaultTheme);
@@ -759,13 +795,18 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   };
 
   const handlePickFestival = (f: FestivalPick) => {
-    if (occasion !== 'festival') {
-      const m = getWishOccasionMeta('festival');
+    const quiet = isQuietCard('festival', f.nameEn);
+    const anew = occasion !== 'festival';
+    if (anew) {
+      forgetPeople();
       setOccasion('festival');
-      setPosterTheme(m.defaultTheme);
-      setVideoStyle(defaultVideoStyleFor('festival'));
-      pickOccasionTrack(m.defaultTrackId);
+      setPosterTheme(getWishOccasionMeta('festival').defaultTheme);
       setCustomGreetingBlessing('');
+    }
+    // A joyful day after a quiet one (or the other way round) also changes the opening and the tune
+    if (anew || quietCard !== quiet) {
+      setVideoStyle(quiet ? 'deepjyoti' : defaultVideoStyleFor('festival'));
+      pickOccasionTrack(quiet ? QUIET_DAY_TRACK : getWishOccasionMeta('festival').defaultTrackId);
     }
     // A festival never keeps the words of a greeting of the day picked before (Good night…)
     setGreetingPicked(false);
@@ -773,9 +814,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     setCustomGreetingTitle(festivalGreetingTitle(f.name, f.nameEn, language));
     setFestivalDateStr(f.iso);
     setFestivalNameEn(f.nameEn);
-    const quiet = isQuietCard('festival', f.nameEn);
     if (posterLayout === 'verse' || !layoutFits(posterLayout, quiet)) setPosterLayout('bold');
-    if (!videoStyleFits(videoStyle, quiet)) setVideoStyle('deepjyoti');
   };
 
   const sceneOf = (suffix: string | undefined) => (suffix ? PHOTO_SCENIC_FRAMES.find((f) => f.id === `photo_${suffix}`) : undefined);
@@ -805,7 +844,14 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const handleSelectDailyGreeting = (gId: DailyGreetingId) => {
     setDailyGreeting(gId);
     useScene(frameOfScene(greetingScene(gId, stateEn)).id);
-    // The words of the poster become this greeting, whatever was chosen before
+    // The words, colours, opening and tune become this greeting's, whatever was chosen before
+    if (occasion !== 'gita_suvichar' || !greetingPicked) {
+      if (occasion !== 'gita_suvichar') forgetPeople();
+      setPosterTheme(GREETING_THEME);
+      setVideoStyle(defaultVideoStyleFor('gita_suvichar'));
+    }
+    pickOccasionTrack(GREETING_TRACK[gId]);
+    if (musicPreviewPlaying && videoMusicOn) startLiveMusicPreview(GREETING_TRACK[gId], customAudioUrl || undefined);
     setGreetingPicked(true);
     setOccasion('gita_suvichar');
     setFestivalDateStr('');
@@ -880,9 +926,10 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      setPhotoProblem('');
       updatePosterProfile({ photoDataUrl: await downscalePhotoOffline(file, 280) });
     } catch {
-      /* ignore invalid file */
+      setPhotoProblem('sender');
     }
     e.target.value = '';
   };
@@ -891,9 +938,10 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      setPhotoProblem('');
       setRecipientPhotoDataUrl(await downscalePhotoOffline(file, 300));
     } catch {
-      /* ignore invalid file */
+      setPhotoProblem('recipient');
     }
     e.target.value = '';
   };
@@ -958,6 +1006,14 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const cancelledMsg = () =>
     L('ପଠାଇବା ବାତିଲ୍ ହେଲା (କ୍ରେଡିଟ୍ କଟିନାହିଁ)।', 'भेजना रद्द हुआ (क्रेडिट नहीं कटा)।', 'Sharing cancelled (no credit used).');
 
+  /** Said when nothing came out of it: never a silent button, never "please wait" for ever. */
+  const notMadeMsg = () =>
+    L(
+      'ଏଥର ହୋଇପାରିଲା ନାହିଁ (କ୍ରେଡିଟ୍ କଟିନାହିଁ)। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+      'इस बार नहीं हो सका (क्रेडिट नहीं कटा)। दोबारा कोशिश करें।',
+      'That did not work this time (no credit used). Please try again.'
+    );
+
   const handleSharePoster = async () => {
     if (!canExportPoster()) return;
     setStatusBusy('share');
@@ -968,13 +1024,18 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         setStatusFeedback(cancelledMsg());
         return;
       }
-      if (res === 'unsupported') return;
+      if (res === 'unsupported') {
+        setStatusFeedback(notMadeMsg());
+        return;
+      }
       if (isCustomOrPremiumCreation) entitlementService.consumePosterStudioCredit();
       setStatusFeedback(
         res === 'shared'
           ? L('✓ ପଠାଗଲା!', '✓ भेज दिया!', '✓ Sent!')
           : L('✓ ଫୋନରେ ସେଭ୍ ହେଲା!', '✓ फ़ोन में सेव हो गया!', '✓ Saved to your phone!')
       );
+    } catch {
+      setStatusFeedback(notMadeMsg());
     } finally {
       setStatusBusy('none');
     }
@@ -989,7 +1050,9 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       if (res === 'downloaded') {
         if (isCustomOrPremiumCreation) entitlementService.consumePosterStudioCredit();
         setStatusFeedback(L('✓ ଫୋନରେ ସେଭ୍ ହେଲା!', '✓ फ़ोन में सेव हो गया!', '✓ Saved to your phone!'));
-      }
+      } else setStatusFeedback(notMadeMsg());
+    } catch {
+      setStatusFeedback(notMadeMsg());
     } finally {
       setStatusBusy('none');
     }
@@ -1019,7 +1082,10 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
           setStatusFeedback(cancelledMsg());
           return;
         }
-        if (fallbackRes === 'unsupported') return;
+        if (fallbackRes === 'unsupported') {
+          setStatusFeedback(notMadeMsg());
+          return;
+        }
         entitlementService.consumeVideoStudioCredit();
         setStatusFeedback(
           L(
@@ -1046,13 +1112,18 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         setStatusFeedback(cancelledMsg());
         return;
       }
-      if (res === 'unsupported') return;
+      if (res === 'unsupported') {
+        setStatusFeedback(notMadeMsg());
+        return;
+      }
       entitlementService.consumeVideoStudioCredit();
       setStatusFeedback(
         res === 'shared'
           ? L('✓ ଭିଡିଓ ପଠାଗଲା!', '✓ वीडियो भेज दिया!', '✓ Video sent!')
           : L('✓ ଭିଡିଓ ଫୋନରେ ସେଭ୍ ହେଲା!', '✓ वीडियो फ़ोन में सेव हो गया!', '✓ Video saved to your phone!')
       );
+    } catch {
+      setStatusFeedback(notMadeMsg());
     } finally {
       videoAbortRef.current = null;
       setStatusBusy('none');
@@ -1095,7 +1166,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const readyInputs = useMemo(() => {
     const plain: StatusCardInput = {
       dayInfo: selectedDayInfo,
-      isViewingToday: true,
+      isViewingToday: dayIsToday,
       cityLabel,
       stateLabel,
       stateEn,
@@ -1105,7 +1176,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       shlokaSanskrit: dailyGita.sanskrit,
       shlokaMeaning: dailyGita.meaning,
       shlokaReference: dailyGita.reference,
-      posterTheme: 'palace_jharokha',
+      posterTheme: GREETING_THEME,
       posterLayout: 'bold',
       eventDateStr: selectedDayInfo.dateStr,
       customSenderName: posterProfile.senderName.trim() || undefined,
@@ -1119,13 +1190,14 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         ? {
             ...plain,
             dayInfo: readyFest.dayInfo,
-            isViewingToday: readyFest.iso === selectedDayInfo.dateStr,
+            isViewingToday: dayIsToday && readyFest.iso === selectedDayInfo.dateStr,
             tithiLabel: tTithiFromKey(readyFest.dayInfo.panjika.tithi.nameKey),
             nakshatraLabel: tNakshatra(readyFest.dayInfo.panjika.nakshatra.nameKey),
             eventDateStr: readyFest.iso,
             occasion: 'festival' as const,
             posterTheme: getWishOccasionMeta('festival').defaultTheme,
             customGreetingTitle: festivalGreetingTitle(readyFest.name, readyFest.nameEn, language),
+            festivalNameEn: readyFest.nameEn,
             scenicFrameId: frameOfScene(festivalScene(readyFest.nameEn, stateEn, Number(readyFest.iso.slice(5, 7)) - 1)).id,
           }
         : null,
@@ -1139,7 +1211,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         scenicFrameId: `photo_${OCCASION_SCENE.gita_suvichar}`,
       },
     };
-  }, [selectedDayInfo, readyFest, cityLabel, stateLabel, stateEn, language, tTithiFromKey, tNakshatra, dailyGita, posterProfile, nowGreeting]);
+  }, [selectedDayInfo, readyFest, cityLabel, stateLabel, stateEn, language, tTithiFromKey, tNakshatra, dailyGita, posterProfile, nowGreeting, dayIsToday]);
 
   const readyCards = useMemo<ReadyCard[]>(() => {
     const cards: ReadyCard[] = [];
@@ -1148,7 +1220,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         id: 'festival',
         testId: 'studio-ready-festival',
         title: readyFest.name.replace(/\s*\([^)]*\)/g, ''),
-        note: readyFest.note || L('ଆଜିର ପର୍ବ', 'आज का त्योहार', "Today's festival"),
+        note: readyFest.note || (dayIsToday ? L('ଆଜିର ପର୍ବ', 'आज का त्योहार', "Today's festival") : L('ଏହି ଦିନର ପର୍ବ', 'इस दिन का त्योहार', 'Festival of this day')),
         active: occasion === 'festival' && festivalDateStr === readyFest.iso,
         input: readyInputs.festival,
       });
@@ -1165,7 +1237,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       {
         id: 'panchang',
         testId: 'poster-mode-panchang',
-        title: L('ଆଜିର ପଞ୍ଚାଙ୍ଗ', 'आज का पंचांग', "Today's Panchang"),
+        title: dayIsToday ? L('ଆଜିର ପଞ୍ଚାଙ୍ଗ', 'आज का पंचांग', "Today's Panchang") : L('ଏହି ଦିନର ପଞ୍ଚାଙ୍ଗ', 'इस दिन का पंचांग', 'Panchang of this day'),
         note: L('ତିଥି ଓ ସମୟ', 'तिथि और समय', 'Tithi and times'),
         active: occasion === 'panchang',
         free: isAppAllFree() ? undefined : L('ମାଗଣା', 'मुफ़्त', 'Free'),
@@ -1174,7 +1246,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       {
         id: 'gita',
         testId: 'poster-occasion-gita_suvichar',
-        title: L('ଆଜିର ଗୀତା ଶ୍ଳୋକ', 'आज का गीता श्लोक', "Today's Gita verse"),
+        title: dayIsToday ? L('ଆଜିର ଗୀତା ଶ୍ଳୋକ', 'आज का गीता श्लोक', "Today's Gita verse") : L('ଗୀତା ଶ୍ଳୋକ', 'गीता श्लोक', 'Gita verse'),
         note: dailyGita.reference,
         active: occasion === 'gita_suvichar' && !greetingPicked,
         input: readyInputs.gita,
@@ -1182,12 +1254,13 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     );
     return cards;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readyInputs, readyFest, occasion, festivalDateStr, greetingPicked, dailyGreeting, language, nowGreeting, dailyGita]);
+  }, [readyInputs, readyFest, occasion, festivalDateStr, greetingPicked, dailyGreeting, language, nowGreeting, dailyGita, dayIsToday]);
 
   const pickReady = (id: string, action: 'send' | 'change') => {
     // What is sent is the picture on the card: a photo in its design
     if (isVideoMode) handleSelectFormat('poster_png');
-    setPosterShape('post');
+    // Only for this card: the size the user chose stays chosen for the next one
+    setPosterShapeState('post');
     const next: StudioStep = action === 'send' ? 4 : 2;
     if (id === 'festival' && readyFest) pickFestivalTile(readyFest, next);
     else if (id === 'greeting') {
@@ -1520,7 +1593,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             </h2>
 
             <section className="space-y-2">
-              <h3 className={`${sectionTitle} px-0.5`}>{L('ଆଜି ପାଇଁ ପ୍ରସ୍ତୁତ', 'आज के लिए तैयार', 'Ready for today')}</h3>
+              <h3 className={`${sectionTitle} px-0.5`}>{dayIsToday ? L('ଆଜି ପାଇଁ ପ୍ରସ୍ତୁତ', 'आज के लिए तैयार', 'Ready for today') : L(`${headerDate} ପାଇଁ ପ୍ରସ୍ତୁତ`, `${headerDate} के लिए तैयार`, `Ready for ${headerDate}`)}</h3>
               <ReadyRow
                 cards={readyCards}
                 visible={step === 1}
@@ -1657,7 +1730,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                     onClick={() => {
                       setPosterLayout(pl.id);
                       // The full-screen design is made for the Status shape
-                      if (pl.id === 'fullstatus') setPosterShape('status');
+                      if (pl.id === 'fullstatus') setPosterShapeState('status');
                     }}
                     className="min-w-0 text-center cursor-pointer active:scale-95"
                   >
@@ -1840,7 +1913,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                     micTestId="poster-partner2-mic"
                   />
                   <Labelled label={L('ହ୍ୟାସଟ୍ୟାଗ୍ (ଇଚ୍ଛାଧୀନ)', 'हैशटैग (वैकल्पिक)', 'Hashtag (optional)')} className="sm:col-span-2">
-                    <input type="text" value={eventHashtag} onChange={(e) => setEventHashtag(e.target.value)} placeholder="#" className={inputCls} />
+                    <input type="text" value={eventHashtag} maxLength={40} onChange={(e) => setEventHashtag(e.target.value)} placeholder="#" className={inputCls} />
                   </Labelled>
                 </div>
               )}
@@ -1892,6 +1965,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                         type="text"
                         data-testid="poster-time-input"
                         value={eventTimeStr}
+                        maxLength={40}
                         onChange={(e) => setEventTimeStr(e.target.value)}
                         placeholder={L('ଯଥା: ସକାଳ ୧୦:୩୦', 'जैसे: सुबह 10:30', 'e.g. 10:30 AM')}
                         className={inputCls}
@@ -1902,6 +1976,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                         type="text"
                         data-testid="poster-venue-input"
                         value={eventVenue}
+                        maxLength={120}
                         onChange={(e) => setEventVenue(e.target.value)}
                         className={inputCls}
                       />
@@ -1920,7 +1995,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                           : startYmd;
                         return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
                           (customGreetingTitle || activeMeta.defaultHeadline[language]) +
-                            (partnerOneName ? ` (${partnerOneName} & ${partnerTwoName})` : '')
+                            (partnerOneName || partnerTwoName ? ` (${[partnerOneName, partnerTwoName].filter((x) => x.trim()).join(' & ')})` : '')
                         )}&dates=${startYmd}/${endYmd}&location=${encodeURIComponent(eventVenue || `${cityLabel}, ${stateLabel}`)}`;
                       })()}
                       target="_blank"
@@ -1948,6 +2023,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   <input
                     type="text"
                     value={customGreetingBlessing}
+                    maxLength={220}
                     onChange={(e) => setCustomGreetingBlessing(e.target.value)}
                   placeholder={activeMeta.defaultBlessing[language]}
                     className={inputCls}
@@ -1978,6 +2054,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   )}
                 </div>
               )}
+              {photoProblem === 'recipient' && (
+                <p role="alert" data-testid="studio-photo-problem" className="text-[0.875rem] text-dj-bad">
+                  {L('ଏହି ଫଟୋ ଖୋଲିଲା ନାହିଁ। ଆଉ ଏକ ଫଟୋ (JPG କିମ୍ବା PNG) ବାଛନ୍ତୁ।', 'यह फ़ोटो नहीं खुली। कोई दूसरी फ़ोटो (JPG या PNG) चुनें।', 'This photo could not be opened. Please pick another one (JPG or PNG).')}
+                </p>
+              )}
             </section>
           )}
 
@@ -1989,6 +2070,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   type="text"
                   data-testid="poster-sender-name-input"
                   value={posterProfile.senderName}
+                  maxLength={60}
                   onChange={(e) => updatePosterProfile({ senderName: e.target.value })}
                   className={inputCls}
                 />
@@ -1998,6 +2080,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   type="text"
                   data-testid="poster-sender-sub-input"
                   value={posterProfile.senderSubtitle}
+                  maxLength={60}
                   onChange={(e) => updatePosterProfile({ senderSubtitle: e.target.value })}
                   className={inputCls}
                 />
@@ -2022,6 +2105,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                 </button>
               )}
             </div>
+              {photoProblem === 'sender' && (
+                <p role="alert" data-testid="studio-photo-problem" className="text-[0.875rem] text-dj-bad">
+                  {L('ଏହି ଫଟୋ ଖୋଲିଲା ନାହିଁ। ଆଉ ଏକ ଫଟୋ (JPG କିମ୍ବା PNG) ବାଛନ୍ତୁ।', 'यह फ़ोटो नहीं खुली। कोई दूसरी फ़ोटो (JPG या PNG) चुनें।', 'This photo could not be opened. Please pick another one (JPG or PNG).')}
+                </p>
+              )}
             {!isAppAllFree() && (<p className="text-[0.8125rem] text-dj-muted">
               {L(
                 'ନାମ ଓ ଫଟୋ ଥିବା ପୋଷ୍ଟର ଶୁଭ ପ୍ୟାକ୍, VIP କିମ୍ବା ବିଜ୍ଞାପନ ଦେଖି ମିଳେ।',
