@@ -26,8 +26,8 @@ describe('palm page', () => {
       expect(t.hi, t.hi).not.toMatch(/[0-9]/);
       expect(t.or, t.or).not.toMatch(/[0-9]/);
     }
-    expect(sources.refLabel('hi', sources.BS_HAND_FIGURES[0].ref)).toContain('श्लोक ६९.१७');
-    expect(sources.refLabel('or', sources.BS_HAND_FIGURES[0].ref)).toContain('ଶ୍ଳୋକ ୬୯.୧୭');
+    expect(sources.refLabel('hi', sources.bs('69.17'))).toContain('श्लोक ६९.१७');
+    expect(sources.refLabel('or', sources.bs('69.17'))).toContain('ଶ୍ଳୋକ ୬୯.୧୭');
   });
 
   it('does not promise five element names while four are shown', () => {

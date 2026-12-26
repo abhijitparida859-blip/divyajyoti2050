@@ -5,9 +5,13 @@
 // - Every meaning is written as what a book says ("is linked with…"), never as a promise.
 // - Every meaning names its book and chapter / verse. Only books that were read in a public copy:
 //     * Varahamihira, Brihat Samhita, English translation by N. Chidambaram Iyer (1884),
+//       chapter 68 (features of men, 36-49; printed there as "Chapter XXI (68)", Part II, pp. 104-106),
 //       chapter 69 (signs of the five great men) and chapter 70 (features of women).
+//     * Garuda Purana, English translation by Manmatha Nath Dutt (1908), chapters 63-65, pp. 162-170
+//       (features of men and women "as described by Samudra").
 //     * Cheiro, "Palmistry for All" (1916), public domain. Chapter numbers are its own
 //       table of contents (Part I lines, Part II shape of the hand and mounts).
+// - What is said about what was seen on a hand (each line, mount, mark and figure) stands in palmBook.ts.
 // - No age, illness, death or children's lifespan, even where an old book has it: such
 //   passages are named as left out, never shown.
 // - No invented Sanskrit verse. The element names of the hand are the app's own grouping of a
@@ -22,7 +26,7 @@ export const pick = (lang: PalmLang, t: Tri) => (lang === 'or' ? t.or : lang ===
 export const palmDigits = (lang: PalmLang, x: number | string): string =>
   lang === 'en' ? String(x) : String(x).replace(/[0-9]/g, d => (lang === 'or' ? '୦୧୨୩୪୫୬୭୮୯' : '०१२३४५६७८९')[Number(d)]);
 
-export type PalmSourceId = 'bs' | 'cheiro' | 'app';
+export type PalmSourceId = 'bs' | 'garuda' | 'cheiro' | 'app';
 
 export interface PalmSourceBook {
   id: PalmSourceId;
@@ -35,18 +39,27 @@ export const PALM_BOOKS: PalmSourceBook[] = [
     id: 'bs',
     name: { or: 'ବୃହତ୍ ସଂହିତା (ବରାହମିହିର)', hi: 'बृहत् संहिता (वराहमिहिर)', en: 'Brihat Samhita (Varahamihira)' },
     detail: {
-      or: 'ଅଧ୍ୟାୟ ୬୯ ଓ ୭୦ · ଇଂରାଜୀ ଅନୁବାଦ: ଏନ୍. ଚିଦମ୍ବରମ୍ ଆୟର୍ (୧୮୮୪)',
-      hi: 'अध्याय ६९ और ७० · अंग्रेज़ी अनुवाद: एन. चिदंबरम अय्यर (१८८४)',
-      en: 'Chapters 69 and 70 · English translation: N. Chidambaram Iyer (1884)',
+      or: 'ଅଧ୍ୟାୟ ୬୮, ୬୯ ଓ ୭୦ · ଇଂରାଜୀ ଅନୁବାଦ: ଏନ୍. ଚିଦମ୍ବରମ୍ ଆୟର୍ (୧୮୮୪)',
+      hi: 'अध्याय ६८, ६९ और ७० · अंग्रेज़ी अनुवाद: एन. चिदंबरम अय्यर (१८८४)',
+      en: 'Chapters 68, 69 and 70 · English translation: N. Chidambaram Iyer (1884)',
+    },
+  },
+  {
+    id: 'garuda',
+    name: { or: 'ଗରୁଡ଼ ପୁରାଣ', hi: 'गरुड़ पुराण', en: 'Garuda Purana' },
+    detail: {
+      or: 'ଅଧ୍ୟାୟ ୬୩ ରୁ ୬୫ (ସମୁଦ୍ରଙ୍କ କହିବା ଲକ୍ଷଣ) · ଇଂରାଜୀ ଅନୁବାଦ: ମନ୍ମଥ ନାଥ ଦତ୍ତ (୧୯୦୮), ପୃଷ୍ଠା ୧୬୨-୧୭୦',
+      hi: 'अध्याय ६३ से ६५ (समुद्र के बताए लक्षण) · अंग्रेज़ी अनुवाद: मन्मथ नाथ दत्त (१९०८), पृष्ठ १६२-१७०',
+      en: 'Chapters 63 to 65 (features as told by Samudra) · English translation: Manmatha Nath Dutt (1908), pages 162-170',
     },
   },
   {
     id: 'cheiro',
     name: { or: 'କାଇରୋ: “Palmistry for All”', hi: 'कीरो: “Palmistry for All”', en: 'Cheiro: “Palmistry for All”' },
     detail: {
-      or: '୧୯୧୬ ର ପଶ୍ଚିମୀ ହସ୍ତରେଖା ପୁସ୍ତକ · ସୂର୍ଯ୍ୟ, ବୁଧ, ବିବାହ ରେଖା ଓ ପର୍ବତର ଅର୍ଥ ଏଠାରୁ',
-      hi: '१९१६ की पश्चिमी हस्तरेखा पुस्तक · सूर्य, बुध, विवाह रेखा और पर्वतों के अर्थ यहीं से',
-      en: 'Western palmistry book of 1916 · meanings of the Sun, Mercury and marriage lines and of the mounts',
+      or: '୧୯୧୬ ର ପଶ୍ଚିମୀ ହସ୍ତରେଖା ପୁସ୍ତକ · ରେଖା, ପର୍ବତ, ଆଙ୍ଗୁଠି ଓ ରେଖା ଉପର ଚିହ୍ନର ଅର୍ଥ ଏଠାରୁ',
+      hi: '१९१६ की पश्चिमी हस्तरेखा पुस्तक · रेखाओं, पर्वतों, उँगलियों और रेखा पर बने निशानों के अर्थ यहीं से',
+      en: 'Western palmistry book of 1916 · meanings of the lines, mounts, fingers and the marks on them',
     },
   },
   {
@@ -65,7 +78,7 @@ export interface PalmRef {
   where: Tri;
 }
 
-const cheiro = (part: 1 | 2, ch: string, title: string): PalmRef => ({
+export const cheiro = (part: 1 | 2, ch: string, title: string): PalmRef => ({
   src: 'cheiro',
   where: {
     or: `ଭାଗ ${part === 1 ? '୧' : '୨'}, ଅଧ୍ୟାୟ ${ch} · ${title}`,
@@ -74,10 +87,25 @@ const cheiro = (part: 1 | 2, ch: string, title: string): PalmRef => ({
   },
 });
 
-const bs = (verses: string): PalmRef => ({
+export const bs = (verses: string): PalmRef => ({
   src: 'bs',
   where: { or: `ଶ୍ଳୋକ ${palmDigits('or', verses)}`, hi: `श्लोक ${palmDigits('hi', verses)}`, en: `verse ${verses}` },
 });
+
+/** Garuda Purana (tr. Dutt 1908): chapter and page of the printed book. */
+export const gp = (ch: string, page: string): PalmRef => ({
+  src: 'garuda',
+  where: { or: `ଅଧ୍ୟାୟ ${palmDigits('or', ch)}, ପୃଷ୍ଠା ${palmDigits('or', page)}`, hi: `अध्याय ${palmDigits('hi', ch)}, पृष्ठ ${palmDigits('hi', page)}`, en: `ch. ${ch}, page ${page}` },
+});
+
+/** Cheiro's own "Rules for rapid observation" in front of the American edition. */
+export const CHEIRO_RULES: PalmRef = {
+  src: 'cheiro',
+  where: { or: 'ଭୂମିକା: ଶୀଘ୍ର ଦେଖିବାର ନିୟମ', hi: 'भूमिका: झट देखने के नियम', en: 'Preface: rules for rapid observation' },
+};
+
+/** The same without the chapter's title, for narrow places such as the PDF. */
+export const refShort = (lang: PalmLang, ref: PalmRef): string => refLabel(lang, { ...ref, where: { or: ref.where.or.split(' · ')[0], hi: ref.where.hi.split(' · ')[0], en: ref.where.en.split(' · ')[0] } });
 
 /** Short line of the book and place, e.g. "Cheiro · Part I, ch. II · …". */
 export function refLabel(lang: PalmLang, ref: PalmRef): string {
@@ -87,6 +115,8 @@ export function refLabel(lang: PalmLang, ref: PalmRef): string {
       ? pick(lang, { or: 'କାଇରୋ (୧୯୧୬)', hi: 'कीरो (१९१६)', en: 'Cheiro (1916)' })
       : ref.src === 'bs'
       ? pick(lang, { or: 'ବୃହତ୍ ସଂହିତା', hi: 'बृहत् संहिता', en: 'Brihat Samhita' })
+      : ref.src === 'garuda'
+      ? pick(lang, { or: 'ଗରୁଡ଼ ପୁରାଣ', hi: 'गरुड़ पुराण', en: 'Garuda Purana' })
       : book
       ? pick(lang, book.name)
       : '';
@@ -263,11 +293,11 @@ export const MOUNT_TRADITION: Record<ParvatKey, { meaning: Tri; refs: PalmRef[] 
   },
   ketuRahu: {
     meaning: {
-      or: 'ଏହି ଅଂଶର ଫଳ ଆମେ ଏଠାରେ ଦେଉନାହୁଁ। କେବଳ ଆପଣ ଯାହା ବାଛିଲେ ତାହା ଲେଖୁ।',
-      hi: 'इस हिस्से का फल हम यहाँ नहीं देते। सिर्फ़ वही लिखते हैं जो आपने चुना।',
-      en: 'We give no meaning for this part here. We only note what you picked.',
+      or: 'ପାପୁଲିର ମଝି ଗଭୀର କି ଉଠା, ତାହାର ଅର୍ଥ ବୃହତ୍ ସଂହିତାରେ ଅଛି।',
+      hi: 'हथेली का बीच गहरा है या उठा हुआ, इसका अर्थ बृहत् संहिता में है।',
+      en: 'Brihat Samhita says what a hollow or a high palm means.',
     },
-    refs: [],
+    refs: [bs('68.39')],
   },
 };
 
@@ -302,7 +332,7 @@ export const HASTA_SHAPE: Record<HastaType, { name: Tri; shape: Tri }> = {
   },
   akasha: {
     name: { or: 'ଜଣା ପଡ଼ିଲା ନାହିଁ', hi: 'पता नहीं चला', en: 'Not known' },
-    shape: { or: 'ଫଟୋରୁ ନାପି ହେଲା ନାହିଁ', hi: 'फोटो से नापा नहीं जा सका', en: 'could not be measured from the photo' },
+    shape: { or: 'ଫଟୋରୁ ମାପି ହେଲା ନାହିଁ', hi: 'फोटो से नापा नहीं जा सका', en: 'could not be measured from the photo' },
   },
 };
 
@@ -358,67 +388,21 @@ export const MARK_NAME: Record<string, Tri> = {
   fork: { or: 'ଦୁଇ ଫାଙ୍କ', hi: 'दो-शाखा', en: 'Fork' },
 };
 
-export const MARKS_NOTE: Tri = {
-  or: 'ପୁସ୍ତକ ଚିହ୍ନର ଅର୍ଥ ତାହାର ସ୍ଥାନ ଅନୁସାରେ କହେ, ତେଣୁ ଆମେ କେବଳ କେଉଁଠି ଦେଖାଗଲା ତାହା ଦେଖାଉ।',
-  hi: 'किताबें निशान का अर्थ उसकी जगह के हिसाब से बताती हैं, इसलिए हम सिर्फ़ यह दिखाते हैं कि वह कहाँ दिखा।',
-  en: 'Books read a mark by where it sits, so we only show where it was seen.',
+/** One line for the card. */
+export const PALM_SOURCES_LINE: Tri = { or: 'ଅର୍ଥର ଗ୍ରନ୍ଥ: ବୃହତ୍ ସଂହିତା · ଗରୁଡ଼ ପୁରାଣ · କାଇରୋ (୧୯୧୬)', hi: 'अर्थ के ग्रंथ: बृहत् संहिता · गरुड़ पुराण · कीरो (१९१६)', en: 'Meanings from: Brihat Samhita · Garuda Purana · Cheiro (1916)' };
+
+/** What stands in these books and is not shown, said openly. */
+export const PALM_LEFT_OUT: Tri = {
+  or: 'ଏହି ପୁସ୍ତକମାନଙ୍କରେ ଆୟୁ, ରୋଗ, ମୃତ୍ୟୁ, ଦୁର୍ଘଟଣା, ସନ୍ତାନ, ଗରିବୀ ଓ କାହାର ଚରିତ୍ର ବିଷୟରେ କଟୁ କଥା ମଧ୍ୟ ଅଛି। ତାହା ଆମେ ଜାଣିଶୁଣି ଦେଖାଉ ନାହିଁ।',
+  hi: 'इन किताबों में आयु, बीमारी, मृत्यु, दुर्घटना, संतान, गरीबी और किसी के चरित्र पर कड़वी बातें भी हैं। उन्हें हम जान-बूझकर नहीं दिखाते।',
+  en: 'These books also speak of lifespan, illness, death, accidents, children and poverty, and have hard words about people’s character. We leave those out on purpose.',
 };
 
-/** Figures on the hands named by Brihat Samhita, with the verse that names them. */
-export const BS_HAND_FIGURES: { id: string; name: Tri; figs: { id: string; name: Tri }[]; ref: PalmRef; says: Tri }[] = [
-  {
-    id: 'shankha-chakra',
-    name: { or: 'ଶଙ୍ଖ, ଚକ୍ର, ପଦ୍ମ', hi: 'शंख, चक्र, कमल', en: 'Conch, wheel, lotus' },
-    figs: [
-      { id: 'shankha', name: { or: 'ଶଙ୍ଖ', hi: 'शंख', en: 'Conch' } },
-      { id: 'chakra', name: { or: 'ଚକ୍ର', hi: 'चक्र', en: 'Wheel' } },
-      { id: 'padma', name: { or: 'ପଦ୍ମ', hi: 'कमल', en: 'Lotus' } },
-    ],
-    ref: bs('69.17'),
-    says: {
-      or: 'ପଞ୍ଚ ମହାପୁରୁଷଙ୍କ ହାତ-ପାଦରେ ହଳ, ଗଦା, ଖଣ୍ଡା, ଶଙ୍ଖ, ଚକ୍ର, ହାତୀ, ମକର, ପଦ୍ମ ଓ ରଥ ଚିହ୍ନର ଉଲ୍ଲେଖ ଅଛି।',
-      hi: 'पंच महापुरुषों के हाथ-पैर पर हल, गदा, तलवार, शंख, चक्र, हाथी, मगर, कमल और रथ के चिह्नों का ज़िक्र है।',
-      en: 'Names ploughs, maces, swords, conches, wheels, elephants, crocodiles, lotuses and chariots on the hands and feet of the five great men.',
-    },
-  },
-  {
-    id: 'trishula',
-    name: { or: 'ତ୍ରିଶୂଳ, ଢାଲ, ବୀଣା', hi: 'त्रिशूल, ढाल, वीणा', en: 'Trident, shield, lute' },
-    figs: [
-      { id: 'trishula', name: { or: 'ତ୍ରିଶୂଳ', hi: 'त्रिशूल', en: 'Trident' } },
-      { id: 'dhala', name: { or: 'ଢାଲ', hi: 'ढाल', en: 'Shield' } },
-      { id: 'vina', name: { or: 'ବୀଣା', hi: 'वीणा', en: 'Lute' } },
-    ],
-    ref: bs('69.22'),
-    says: {
-      or: 'ହାତରେ ଢାଲ, ଖଣ୍ଡା, ବୀଣା, ମାଳା ଓ ତ୍ରିଶୂଳ ଭଳି ଠିଆ ରେଖାର ଉଲ୍ଲେଖ ଅଛି।',
-      hi: 'हथेली में ढाल, तलवार, वीणा, माला और त्रिशूल जैसी खड़ी रेखाओं का ज़िक्र है।',
-      en: 'Names vertical lines on the palms shaped like a shield, sword, lute, garland and trident.',
-    },
-  },
-  {
-    id: 'kalash',
-    name: { or: 'କଳସ, ଆସନ, ରଥ', hi: 'कलश, आसन, रथ', en: 'Pitcher, seat, chariot' },
-    figs: [
-      { id: 'kalasha', name: { or: 'କଳସ', hi: 'कलश', en: 'Pitcher' } },
-      { id: 'asana', name: { or: 'ଆସନ', hi: 'आसन', en: 'Seat' } },
-      { id: 'ratha', name: { or: 'ରଥ', hi: 'रथ', en: 'Chariot' } },
-    ],
-    ref: bs('70.10'),
-    says: {
-      or: 'ସ୍ତ୍ରୀଙ୍କ ହାତ-ପାଦରେ କଳସ, ଆସନ, ଘୋଡ଼ା, ହାତୀ ଓ ରଥ ଆକାରର ରେଖାକୁ ରାଣୀ ହେବାର ଲକ୍ଷଣ ବୋଲି କହେ।',
-      hi: 'स्त्री के हाथ-पैर में कलश, आसन, घोड़ा, हाथी और रथ जैसी रेखाओं को रानी बनने का लक्षण कहती है।',
-      en: 'Calls lines shaped like a pitcher, seat, horse, elephant or chariot on a woman’s hands and feet the sign of a queen.',
-    },
-  },
-];
-
-export const FIGURE_NAME: Record<string, Tri> = Object.fromEntries(BS_HAND_FIGURES.flatMap(g => g.figs.map(f => [f.id, f.name])));
-
-export const BS_LEFT_OUT: Tri = {
-  or: 'ବୃହତ୍ ସଂହିତା ୭୦.୧୩–୧୪ ରେ ଆୟୁ ଓ ସନ୍ତାନଙ୍କ ଆୟୁର କଥା ଅଛି। ତାହା ଆମେ ଦେଖାଉ ନାହିଁ।',
-  hi: 'बृहत् संहिता ७०.१३–१४ में आयु और संतान की आयु की बातें हैं। उन्हें हम नहीं दिखाते।',
-  en: 'Brihat Samhita 70.13–14 speaks of lifespan and of children’s lifespan. We do not show those.',
+/** Said above the meanings: whose words they are. */
+export const PALM_BOOK_VOICE: Tri = {
+  or: 'ଏହା ପୁରୁଣା ପୁସ୍ତକର କଥା, ସହଜ ଭାଷାରେ। ପ୍ରତି କଥା ତଳେ ପୁସ୍ତକ ଓ ସ୍ଥାନ ଲେଖା ଅଛି।',
+  hi: 'यह पुरानी किताबों की बात है, आसान शब्दों में। हर बात के नीचे किताब और जगह लिखी है।',
+  en: 'This is what old books say, in simple words. The book and the place stand under each line.',
 };
 
 // ---------------------------------------------------------------- notice

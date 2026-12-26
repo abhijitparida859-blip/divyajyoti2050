@@ -127,7 +127,7 @@ describe('Palm meanings always name their book', () => {
   });
 
   it('every mount with a meaning has a source', () => {
-    for (const k of PARVAT_KEYS) if (k !== 'ketuRahu') expect(MOUNT_TRADITION[k].refs.length, k).toBeGreaterThan(0);
+    for (const k of PARVAT_KEYS) expect(MOUNT_TRADITION[k].refs.length, k).toBeGreaterThan(0);
   });
 
   it('line and mount screens show the source chips and the left-out notes', () => {
@@ -264,11 +264,13 @@ describe('Palm wiring', () => {
     for (const f of files) {
       if (f === 'palmSources.ts') continue; // its "never says" list quotes "100%" on purpose
       const text = readFileSync(resolve(dir, f), 'utf8');
-      for (const re of [/₹/, /100\s?%(?![)_\]])/, /garuda/i, /गरुड़/, /ଗରୁଡ଼/, /biometric/i]) expect(text, `${f} ${re}`).not.toMatch(re);
+      // The Garuda Purana may be named only where the page of the printed book stands beside it (palmBook.ts)
+      const garuda = f === 'palmBook.ts' ? [] : [/garuda/i, /गरुड़/, /ଗରୁଡ଼/];
+      for (const re of [/₹/, /100\s?%(?![)_\]])/, ...garuda, /biometric/i]) expect(text, `${f} ${re}`).not.toMatch(re);
     }
     const pdf = read('components/palm/PalmPatrikaPdfModal.tsx');
     expect(pdf).toContain('data-disclaimer="palm"');
-    expect(pdf.match(/data-book-sheet=""/g)).toHaveLength(3);
+    expect(pdf.match(/data-book-sheet=""/g)).toHaveLength(2);
     expect(read('components/palm/ViralPalmCardModal.tsx')).not.toMatch(/backdrop-blur|a\.download/);
   });
 });
