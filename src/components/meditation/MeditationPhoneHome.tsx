@@ -221,7 +221,7 @@ export const MeditationPhoneHome: React.FC<MeditationPhoneHomeProps> = ({ langua
               className="dj-3d-press flex min-h-[3.25rem] min-w-0 items-center justify-center gap-2 rounded-2xl border border-dj-line bg-dj-surface px-2 py-2 text-center shadow-sm"
             >
               <Icon className={`h-5 w-5 shrink-0 ${a.cls}`} aria-hidden="true" />
-              <span className="line-clamp-2 text-[0.8125rem] font-semibold leading-tight text-dj-text">{a.label}</span>
+              <span className="min-w-0 break-words text-[0.8125rem] font-semibold leading-tight text-dj-text">{a.label}</span>
             </button>
           );
         })}

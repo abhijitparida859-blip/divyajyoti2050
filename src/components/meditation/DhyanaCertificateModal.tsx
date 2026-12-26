@@ -7,6 +7,7 @@ import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
 import { useAdPdf } from '../commerce/useAdPdf';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
+import { dayLabel } from '../../core/ui/dayLabel';
 import { BookScreen } from '../book/BookScreen';
 import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
@@ -83,6 +84,8 @@ interface Props {
   grahaFreqLabel?: string;
   grahaMantra?: string;
   grahaAdvice?: string;
+  /** The graha was picked from a Kundali, not from today's nakshatra. */
+  fromKundali?: boolean;
 }
 
 export const DhyanaCertificateModal: React.FC<Props> = ({
@@ -103,6 +106,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
   grahaFreqLabel,
   grahaMantra,
   grahaAdvice,
+  fromKundali = false,
 }) => {
   const { language, formatNumber } = useI18n();
   const L = (orText: string, hiText: string, enText: string) =>
@@ -122,6 +126,14 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
   const qrValue = acharyaBrand
     ? resolveSmartQrTarget(acharyaBrand.qrLink, acharyaBrand.phone) || PLAY_STORE_QR_URL
     : PLAY_STORE_QR_URL;
+
+  // The sheet says where its graha comes from: the Kundali, or only today's nakshatra
+  const headline =
+    mode === 'graha_rx'
+      ? fromKundali
+        ? L('କୁଣ୍ଡଳୀ ଅନୁସାରେ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ', 'कुण्डली अनुसार ग्रह-शांति ध्यान', 'Graha-Shanti meditation from the Kundali')
+        : L('ଆଜିର ନକ୍ଷତ୍ର ସ୍ୱାମୀଙ୍କ ଧ୍ୟାନ', 'आज के नक्षत्र स्वामी का ध्यान', 'Meditation for the lord of today’s nakshatra')
+      : L('ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର', 'दिव्यज्योति ध्यान साधना प्रमाणपत्र', 'DivyaJyoti Dhyana certificate');
 
   const runExport = async (shareViaWhatsApp: boolean) => {
     const el = certRef.current;
@@ -144,11 +156,15 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
       const drawW = canvas.width * ratio;
       const drawH = canvas.height * ratio;
       pdf.addImage(imgData, 'PNG', (pdfW - drawW) / 2, (pdfH - drawH) / 2, drawW, drawH, undefined, 'FAST');
-      const fileName = `DivyaJyoti_${mode === 'graha_rx' ? 'Graha_Dhyana_Rx' : 'Dhyana_Diploma'}_${dateLabel}.pdf`;
+      const fileName = `DivyaJyoti_${mode === 'graha_rx' ? 'Graha_Dhyana_Rx' : 'Dhyana_Certificate'}_${dateLabel}.pdf`;
       const pdfBlob = pdf.output('blob');
 
       if (shareViaWhatsApp) {
-        const msg = `${L('📜 ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର:', '📜 दिव्यज्योति ध्यान साधना प्रमाणपत्र:', '📜 DivyaJyoti Dhyana Certificate:')} *${practitionerName || 'Sadhaka'}* — ${formatNumber(totalMinutes)} min (${cityLabel})\n${PLAY_STORE_QR_URL}`;
+        const who = practitionerName.trim() || L('ସାଧକ', 'साधक', 'Sadhaka');
+        const msg =
+          mode === 'graha_rx'
+            ? `${headline}: ${grahaTitle ?? ''}\n${grahaMantra ?? ''}\n${PLAY_STORE_QR_URL}`
+            : `${L('📜 ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର:', '📜 दिव्यज्योति ध्यान साधना प्रमाणपत्र:', '📜 DivyaJyoti Dhyana Certificate:')} *${who}*, ${formatNumber(totalMinutes)} ${L('ମିନିଟ୍', 'मिनट', 'min')} (${cityLabel})\n${PLAY_STORE_QR_URL}`;
         await sharePdfBlob({ blob: pdfBlob, fileName, title: fileName, caption: msg });
       } else {
         await savePdfBlob(pdfBlob, fileName);
@@ -231,9 +247,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
               </div>
               <h2 className="text-lg font-black leading-snug text-white break-words">
                 {acharyaBrand?.studioName ||
-                  (mode === 'graha_rx'
-                    ? L('କୁଣ୍ଡଳୀ ଅନୁସାରେ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ', 'कुण्डली अनुसार ग्रह-शांति ध्यान', 'Graha-Shanti meditation from the Kundali')
-                    : L('ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ଡିପ୍ଲୋମା', 'दिव्यज्योति ध्यान साधना डिप्लोमा', 'DivyaJyoti Dhyana Sadhana Diploma'))}
+                  headline}
               </h2>
               {acharyaBrand && (
                 <div className="text-[10px] font-bold text-amber-100 truncate">
@@ -259,7 +273,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             {mode === 'graha_rx' ? (
               <>
                 <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
-                  <span className="font-bold text-stone-600">{L('ମୁଖ୍ୟ ସନ୍ତୁଳନ ଗ୍ରହ:', 'मुख्य संतुलन ग्रह:', 'Recommended Graha Focus:')}</span>
+                  <span className="font-bold text-stone-600">{L('ଗ୍ରହ:', 'ग्रह:', 'Graha:')}</span>
                   <span className={`font-black ${activeTheme.titleInk}`}>{grahaTitle}</span>
                 </div>
                 <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
@@ -268,7 +282,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
                 </div>
                 {grahaMantra && (
                   <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
-                    <span className="font-bold text-stone-600">{L('ଗ୍ରହ-ଶାନ୍ତି ବୀଜ ମନ୍ତ୍ର:', 'ग्रह-शांति बीज मंत्र:', 'Balancing Mantra:')}</span>
+                    <span className="font-bold text-stone-600">{L('ଗ୍ରହ-ଶାନ୍ତି ବୀଜ ମନ୍ତ୍ର:', 'ग्रह-शांति बीज मंत्र:', 'Beej mantra:')}</span>
                     <span className="font-bold text-stone-900">{grahaMantra}</span>
                   </div>
                 )}
@@ -290,13 +304,15 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
               </>
             )}
 
+            {mode !== 'graha_rx' && (
             <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ପ୍ରାଣାୟାମ ଅଭ୍ୟାସ:', 'प्राणायाम अभ्यास:', 'Core Breath Practice:')}</span>
               <span className="font-bold text-stone-900">{programName}</span>
             </div>
+            )}
             <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ସ୍ଥାନ ଓ ତାରିଖ:', 'स्थान एवं दिनांक:', 'Location & Date:')}</span>
-              <span className="font-bold text-stone-900">{cityLabel} • {formatNumber(dateLabel)}</span>
+              <span className="font-bold text-stone-900">{cityLabel} • {formatNumber(dayLabel(dateLabel, language))}</span>
             </div>
             <div className="flex justify-between">
               <span className="font-bold text-stone-600">{L('ପଞ୍ଚାଙ୍ଗ ଯୋଗ:', 'पंचांग योग:', 'Panchanga Tithi & Star:')}</span>
@@ -309,9 +325,9 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             {mode === 'graha_rx' && grahaAdvice
               ? grahaAdvice
               : L(
-                  'ପ୍ରାଣାୟାମ, ଶାନ୍ତ ନାଦ ଏବଂ ନିୟମିତ ଧ୍ୟାନ ଅଭ୍ୟାସ ଦ୍ୱାରା ଚିତ୍ତ ସ୍ଥିର, ବୁଦ୍ଧି ପ୍ରସନ୍ନ ଓ ଜୀବନ ଶାନ୍ତିମୟ ହୁଏ।',
-                  'प्राणायाम, शांत नाद व नियमित ध्यान अभ्यास से चित्त स्थिर, बुद्धि प्रसन्न व जीवन शांतिमय होता है।',
-                  'Through regular breathwork, resonant stillness, and disciplined meditation, awareness grows radiant and calm.'
+                  'ନିୟମିତ ଧ୍ୟାନରେ ମନ ସ୍ଥିର ଓ ଜୀବନ ଶାନ୍ତିମୟ ରହୁ, ଏହି ପ୍ରାର୍ଥନା।',
+                  'नियमित ध्यान से मन स्थिर और जीवन शांतिमय रहे, यही प्रार्थना।',
+                  'May regular meditation keep the mind steady and life peaceful.'
                 )}
           </p>
 
@@ -320,7 +336,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             className="border-t border-stone-300 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[9px] text-stone-600"
           >
             <DivyaJyotiCoBrandStamp language={language} />
-            <span>{L('ଆପ୍‌ରେ ଗଣାଯାଇଥିବା ଧ୍ୟାନ ସମୟ', 'ऐप में गिना गया ध्यान समय', 'Meditation time counted in the app')}</span>
+            <span>{mode === 'graha_rx' ? L('ପରମ୍ପରା ଅନୁସାରେ', 'परंपरा के अनुसार', 'By tradition') : L('ଆପ୍‌ରେ ଗଣାଯାଇଥିବା ଧ୍ୟାନ ସମୟ', 'ऐप में गिना गया ध्यान समय', 'Meditation time counted in the app')}</span>
           </div>
         </div>
         }

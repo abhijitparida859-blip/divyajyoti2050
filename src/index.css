@@ -2746,6 +2746,7 @@ html[data-dj-mode='light'][data-dj-sky='top']:has(.dj-mala-page) [data-testid='a
 .dj-mala-count-pushp .dj-mala-num-3 { font-size: min(2.875rem, 11.8vw); }
 .dj-mala-count-pushp .dj-mala-num-4 { font-size: min(2.125rem, 8.7vw); }
 .dj-mala-count-pushp .dj-mala-of { font-size: min(1rem, 4.2vw); }
+.dj-mala-count-stambh .dj-mala-hint { padding: 0 0.5rem; }
 .dj-mala-count-pushp .dj-mala-hint { font-size: min(0.8125rem, 3.4vw); }
 .dj-mala-tap:focus { outline: none; }
 .dj-mala-tap:focus-visible { outline: 3px solid rgb(var(--dj-accent)); outline-offset: -6px; }

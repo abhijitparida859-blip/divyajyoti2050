@@ -48,7 +48,7 @@ import {
 } from '../../core/geo/mobileLocationService';
 import { audioSynth } from '../../core/audio/meditation_synthesizer';
 import { JapaAudioEngine } from '../../core/japa/japa_audio_engine';
-import { getCustomAudio, type CustomAudioLoaded } from '../../core/japa/custom_audio_storage';
+import { deleteCustomAudio, getCustomAudio, type CustomAudioLoaded } from '../../core/japa/custom_audio_storage';
 import { MantraAudioCutterModal } from './MantraAudioCutterModal';
 import {
   VEDIC_MALA_SKINS,
@@ -63,6 +63,7 @@ import {
   formatLocalDateKey,
   loadAnushthanaVows,
   loadCustomGuruMantras,
+  vowMantraName,
   loadJapaDailyHistory,
   recordDailyJapaHistory,
   saveAnushthanaVows,
@@ -82,6 +83,8 @@ import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import { DetailScreen } from '../ui/DetailScreen';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { useKeepsRunning, usePageUnseen } from '../../core/ui/keepRunning';
+import { useKeepAwake } from '../../core/ui/keepAwake';
+import { onIndianClock } from '../../core/geo/indianClock';
 import { JapaHistoryCard } from './JapaHistoryCard';
 import {
   MALA_HUBS,
@@ -330,6 +333,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const lastTapRef = useRef<number>(-1e9);
   const beadClickRef = useRef<boolean>(beadClickOn);
   const bellRef = useRef<boolean>(bellOn);
+  /** Place in the round of the mantras left in the middle during this visit. */
+  const leftRef = useRef(new Map<string, { count: number; target: number }>());
 
   useEffect(() => { beadRef.current = beadCount; }, [beadCount]);
   useEffect(() => {
@@ -344,6 +349,11 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   useEffect(() => { isPhoneRef.current = isPhone; }, [isPhone]);
   useEffect(() => { beadClickRef.current = beadClickOn; }, [beadClickOn]);
   useEffect(() => { bellRef.current = bellOn; }, [bellOn]);
+
+  const stopVoice = useCallback(() => {
+    japaEngineRef.current?.stop(true);
+    setLoopAudioRunning(false);
+  }, []);
 
   // Rollover daily counter if midnight crosses during session
   useEffect(() => {
@@ -393,15 +403,15 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   // Load saved custom voice/audio for currently selected mantra
   useEffect(() => {
     let cancelled = false;
-    setLoopAudioRunning(false);
-    japaEngineRef.current?.stop(true);
+    stopVoice();
+    setCustomAudio(null); // never the voice of the mantra before
     void getCustomAudio(selectedMantraId).then(found => {
       if (!cancelled) setCustomAudio(found);
     });
     return () => {
       cancelled = true;
     };
-  }, [selectedMantraId]);
+  }, [selectedMantraId, stopVoice]);
 
   const visibleVerses: MantraVerse[] = useMemo(() => {
     const all = activeMantra.verses && activeMantra.verses.length > 0
@@ -458,9 +468,11 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     } catch {
       /* safe fallback */
     }
-    const horaSignal = computeCurrentHoraSignal(now, activeCity.lat, activeCity.lon);
+    // Weekday and Hora of the Panchang: on the Indian clock, and from sunrise to sunrise (at 4 in the morning
+    // of Monday it is still Sunday's Vaara, as on the Panchang page).
+    const horaSignal = computeCurrentHoraSignal(onIndianClock(now), activeCity.lat, activeCity.lon);
     return {
-      weekdayIdx: now.getDay(),
+      weekdayIdx: horaSignal.weekdayIdx,
       moonNakshatraIndex: moonNakIdx,
       moonNakshatraName: moonNak,
       horaPlanetKey: horaSignal.horaKey,
@@ -476,10 +488,11 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   );
 
   // --- Live Desha-Kala Vedic Sankalpa & Panchanga Summary -------------------
+  const indiaDayKey = formatLocalDateKey(onIndianClock(new Date()));
   const todayPanchangaDay = useMemo(() => {
     try {
       return calculateOdiaCalendarDay(
-        new Date(),
+        onIndianClock(new Date()),
         activeCity.lat,
         activeCity.lon,
         activeStateEn === 'Odisha' ? 'kohinoor' : 'drik_all_india',
@@ -488,7 +501,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     } catch {
       return null;
     }
-  }, [activeCity.lat, activeCity.lon, activeStateEn, todayDateKey]);
+  }, [activeCity.lat, activeCity.lon, activeStateEn, indiaDayKey]);
 
   const tithiDisplayLabel = useMemo(() => {
     if (!todayPanchangaDay) return tr('ଶୁଭ ତିଥି', 'शुभ तिथि', 'Auspicious Tithi');
@@ -588,6 +601,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     const prevBead = beadRef.current;
     if (prevBead >= target) {
       setPacerRunning(false);
+      stopVoice();
       return;
     }
 
@@ -655,9 +669,14 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
       celebratedRef.current = true;
       setCelebrated(true);
       setPacerRunning(false);
+      stopVoice(); // the round is full, whether the voice, the thumb or both filled it
       celebrateComplete();
     }
-  }, [celebrateComplete, persistStats, selectedMantraId]);
+  }, [celebrateComplete, persistStats, selectedMantraId, stopVoice]);
+  // The voice player is made once and lives longer than one mantra: it always calls the present counter,
+  // else its japa would go to the mantra that was open when it first played.
+  const advanceRef = useRef(advanceOneBead);
+  useEffect(() => { advanceRef.current = advanceOneBead; }, [advanceOneBead]);
 
   // A touch of the hand. A trembling thumb can touch twice in one breath: that is one japa.
   // The time is that of the touch itself, not of the moment a busy phone gets to it.
@@ -726,11 +745,16 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
     let elapsed = 0;
     const tickMs = 100;
+    let last = performance.now();
 
     const timer = window.setInterval(() => {
       const { scaledScrollSeconds, totalCycleSeconds } = timingRef.current;
       const vCount = Math.max(1, verseCountRef.current);
-      elapsed += 0.1;
+      // By the clock: on a busy phone the ticks come late, and 5 seconds must stay 5 seconds. A long gap
+      // (the app was behind another one) counts as a pause, not as japa.
+      const at = performance.now();
+      elapsed += Math.min(0.5, Math.max(0, (at - last) / 1000));
+      last = at;
 
       if (elapsed >= totalCycleSeconds) {
         elapsed = 0;
@@ -745,8 +769,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
         return;
       }
 
-      const rem = Math.max(0, Math.round((totalCycleSeconds - elapsed) * 10) / 10);
-      setRemainingSeconds(rem);
+      setRemainingSeconds(Math.max(1, Math.ceil(totalCycleSeconds - elapsed)));
       setPacerPhase(Math.min(100, Math.round((elapsed / totalCycleSeconds) * 100)));
 
       if (elapsed <= scaledScrollSeconds) {
@@ -780,6 +803,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     setPhoneTool(null);
     setEyesClosedMode(false);
   }, [unseen]);
+  // Eyes closed, or the count goes by itself: nobody touches the screen, and it must not go dark meanwhile
+  useKeepAwake(!unseen && (eyesClosedMode || pacerRunning));
   useKeepsRunning(
     'mala',
     loopAudioRunning
@@ -790,36 +815,48 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
       ? { title: tr('ଗୁଞ୍ଜନ ବାଜୁଛି', 'गूँज बज रही है', 'Soft hum is playing'), note: '' }
       : null,
     () => {
-      japaEngineRef.current?.stop(true);
-      setLoopAudioRunning(false);
+      stopVoice();
       audioSynth.stopAll();
       setOmDroneOn(false);
       setBowl432On(false);
     }
   );
 
-  const handleReset = () => {
-    setPacerRunning(false);
-    setLoopAudioRunning(false);
-    japaEngineRef.current?.stop(true);
+  /** A new round from the first bead. */
+  const newRound = () => {
+    beadRef.current = 0; // at once: a voice or a tap may count before the next drawing
+    celebratedRef.current = false;
     setBeadCount(0);
     setCelebrated(false);
     resetTeleprompterScroll();
   };
+  const handleReset = () => {
+    setPacerRunning(false);
+    stopVoice();
+    newRound();
+  };
 
   const selectMantra = (id: string) => {
-    const customHit = allCustomAsMantras.find(cm => cm.id === id);
-    const m = customHit || getMantraById(id);
+    if (id === selectedMantraId) return; // already on the mala: a second tap must not empty the round
+    // An own mantra saved a moment ago is not in this drawing's list yet, but it is on the phone
+    const own = loadCustomGuruMantras().find(cm => cm.id === id);
+    const m = own ? customRecordToMantra(own) : getMantraById(id);
     if (!m) return;
     setPacerRunning(false);
-    setLoopAudioRunning(false);
-    japaEngineRef.current?.stop(true);
+    stopVoice();
+    // Another mantra begins its own round; the one left in the middle goes on when the user comes back to it
+    const left = leftRef.current;
+    if (beadRef.current > 0 && beadRef.current < japaTarget) left.set(selectedMantraId, { count: beadRef.current, target: japaTarget });
+    else left.delete(selectedMantraId);
+    const back = left.get(id);
     setSelectedMantraId(id);
     setActiveCategory(m.category);
     setRecitationMode(isMultiVerseByDefault(m) ? 'full' : 'mula');
-    setBeadCount(0);
-    setCelebrated(false);
-    resetTeleprompterScroll();
+    newRound();
+    if (back && back.target === japaTarget) {
+      beadRef.current = back.count;
+      setBeadCount(back.count);
+    }
   };
 
   // --- Mala, sounds and the own voice (all free) ---
@@ -850,28 +887,49 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     }
   };
 
+  const changeTarget = (n: number) => {
+    setPacerRunning(false);
+    stopVoice();
+    setJapaTarget(n);
+    // The beads already told stay, unless the new target is not larger than them
+    if (celebrated || beadRef.current >= n) newRound();
+  };
+  const togglePacer = () => {
+    stopVoice(); // one counter at a time, else each japa counts twice
+    if (!pacerRunning && beadRef.current >= japaTarget) newRound();
+    setPacerRunning(r => !r);
+  };
+
+  /** The window for the own voice: nothing else may sound or count while it listens. */
+  const openCutter = () => {
+    setPacerRunning(false);
+    stopVoice();
+    setCutterOpen(true);
+  };
+
   const handleToggleLoopAudio = async () => {
     if (loopAudioRunning) {
-      japaEngineRef.current?.stop(true);
-      setLoopAudioRunning(false);
+      stopVoice();
       return;
     }
     if (!customAudio) {
-      setCutterOpen(true);
+      openCutter();
       return;
     }
+    setPacerRunning(false); // one counter at a time, else each japa counts twice
+    if (beadRef.current >= targetRef.current) newRound();
     if (!japaEngineRef.current) {
       japaEngineRef.current = new JapaAudioEngine({
-        onCycle: () => advanceOneBead(),
+        onCycle: () => advanceRef.current(),
         onComplete: () => setLoopAudioRunning(false),
         onStop: () => setLoopAudioRunning(false),
       });
     }
     const ok = await japaEngineRef.current.start(
       activeMantra,
-      beadRef.current,
+      0,
       { url: customAudio.url, start: customAudio.start, end: customAudio.end },
-      japaTarget
+      Infinity // the page knows the count (the thumb may count along) and stops the voice at the target
     );
     setLoopAudioRunning(ok);
   };
@@ -880,6 +938,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     tr(`${formatNumber(val)} ସେ.`, `${formatNumber(val)} से.`, `${val}s`);
 
   const mName = activeMantraName;
+  const isOwnMantra = allCustomAsMantras.some(m => m.id === activeMantra.id);
   const mBenefit = activeMantra.benefit[lang3] ?? activeMantra.benefit.en;
   const mBestTime = activeMantra.bestTime[lang3] ?? activeMantra.bestTime.en;
   const mDevata = activeDevataName;
@@ -929,7 +988,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
               {tr(
                 '୬ ପବିତ୍ର ମାଳା • ସମ୍ପୂର୍ଣ୍ଣ ଶ୍ଳୋକ ସ୍ୱୟଂ-ସ୍କ୍ରୋଲ୍ ଓ ପ୍ରାଣ-ଳୟ ନୀରବ ଜପ',
                 '६ पावन माला • सम्पूर्ण श्लोक स्वतः-स्क्रॉल एवं प्राण-लय मौन जप',
-                '6 Sacred Mala Rings • Full-Verse Teleprompter, WebAudio Sanctuary & Anushthana'
+                '6 malas • whole verses that scroll by themselves, silent japa at the pace of the breath'
               )}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -1111,7 +1170,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
               >
                 <span className="text-xl shrink-0 mt-0.5">{KIND_EMOJI[rec.kind]}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-bold text-dj-text truncate">{rName}</span>
+                  <span className="block break-words text-xs font-bold text-dj-text">{rName}</span>
                   <span className="block text-[0.6875rem] text-dj-text/85 leading-snug mt-0.5">{rReason}</span>
                 </span>
                 {isSel ? (
@@ -1174,7 +1233,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="block text-xs font-bold truncate">{nm}</span>
+                  <span className="block min-w-0 break-words text-xs font-bold">{nm}</span>
                   {verseBadge && (
                     <span className="shrink-0 text-[0.6875rem] px-1.5 py-0.5 rounded-md bg-dj-accent/15 border border-dj-accent/30 text-dj-accent font-semibold">
                       {verseBadge}
@@ -1270,14 +1329,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (beadCount >= japaTarget) {
-                      setBeadCount(0);
-                      setCelebrated(false);
-                      resetTeleprompterScroll();
-                    }
-                    setPacerRunning(r => !r);
-                  }}
+                  onClick={togglePacer}
                   className={`flex min-h-[2.75rem] items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold cursor-pointer border transition-all ${
                     pacerRunning
                       ? 'bg-dj-bad/10 border-dj-bad/60 text-dj-bad'
@@ -1408,7 +1460,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 {tr('ଶାସ୍ତ୍ରୀୟ ବିନିଯୋଗ ବିବରଣୀ', 'शास्त्रीय विनियोग विवरण', 'Shastric Viniyoga Details')}
               </span>
               <span className="text-[0.6875rem] text-dj-accent">
-                {viniyogaExpanded ? tr('ସଂକୁଚିତ', 'संकुचित', 'Collapse') : tr('ବିସ୍ତୃତ', 'विस्तृत', 'Expand')}
+                {viniyogaExpanded ? tr('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Close') : tr('ଖୋଲନ୍ତୁ', 'खोलें', 'Open')}
               </span>
             </button>
 
@@ -1455,6 +1507,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                   </div>
                 )}
 
+                {/* Of an own mantra the app knows only what the user wrote */}
+                {!isOwnMantra && (<>
                 <div className="p-2.5 rounded-2xl bg-dj-surface-2 border border-dj-line">
                   <div className="text-[0.6875rem] uppercase tracking-wider text-dj-muted font-bold flex items-center gap-1">
                     <Clock className="w-3 h-3 text-dj-info" />
@@ -1470,13 +1524,14 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                   </div>
                   <div className="text-xs text-dj-good font-semibold mt-0.5">{tr('ପରମ୍ପରାରେ କୁହାଯାଏ:', 'परंपरा में कहा गया है:', 'Tradition says:')} {mBenefit}</div>
                 </div>
+                </>)}
               </div>
             )}
           </div>
   );
 
   const secSkins = (
-          <div data-testid="mala-skin-grid" className="grid w-full grid-cols-2 gap-2">
+          <div data-testid="mala-skin-grid" className="grid w-full grid-cols-[repeat(auto-fit,minmax(9.75rem,1fr))] gap-2">
               {VEDIC_MALA_SKINS.map(skin => {
                 const selected = selectedSkinId === skin.id;
                 return (
@@ -1493,9 +1548,9 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                     <BeadPicture skin={skin.id} className="h-10 w-10 shrink-0" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1 text-[0.8125rem] font-bold leading-tight text-dj-text">
-                        <span className="line-clamp-2 min-w-0 break-words">{skin.name[lang3]}</span>
+                        <span className="min-w-0 break-words">{skin.name[lang3]}</span>
                       </span>
-                      <span className="line-clamp-2 text-[0.6875rem] leading-tight text-dj-muted">{skin.tradition[lang3]}</span>
+                      <span className="block text-[0.6875rem] leading-tight text-dj-muted">{skin.tradition[lang3]}</span>
                     </span>
                   </button>
                 );
@@ -1722,11 +1777,11 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
               <button
                 type="button"
                 data-testid="mala-open-looper-modal-btn"
-                onClick={() => setCutterOpen(true)}
+                onClick={openCutter}
                 className="inline-flex items-center gap-1 min-h-[2.75rem] px-2.5 py-1 rounded-xl border border-dj-pink/40 bg-dj-pink/15 text-dj-pink font-bold cursor-pointer hover:bg-dj-pink/15"
               >
                 <Mic className="w-3 h-3" />
-                <span>{customAudio ? tr('ସ୍ୱର ସେଟ୍ ✓', 'स्वर सेट ✓', 'My Track ✓') : tr('ନିଜ ସ୍ୱର 108×', 'निज स्वर 108×', 'Rec / 108× Loop')}</span>
+                <span>{customAudio ? tr('ନିଜ ସ୍ୱର ✓', 'अपनी आवाज़ ✓', 'My voice ✓') : tr('ନିଜ ସ୍ୱରରେ ଜପ', 'अपनी आवाज़ में जप', 'Japa in my voice')}</span>
               </button>
               {customAudio && (
                 <button
@@ -1736,7 +1791,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                     loopAudioRunning ? 'bg-dj-bad text-dj-text' : 'bg-dj-good text-dj-on-accent'
                   }`}
                 >
-                  {loopAudioRunning ? tr('⏸ ସ୍ୱର ବନ୍ଦ', '⏸ रोकें', '⏸ Stop Loop') : tr('▶ 108× ଲୁପ୍', '▶ 108× लूप', '▶ Play 108×')}
+                  {loopAudioRunning ? tr('⏸ ରୋକନ୍ତୁ', '⏸ रोकें', '⏸ Stop') : tr('▶ ବଜାନ୍ତୁ', '▶ चलाएँ', '▶ Play')}
                 </button>
               )}
             </div>
@@ -1784,14 +1839,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => {
-                  if (beadCount >= japaTarget) {
-                    setBeadCount(0);
-                    setCelebrated(false);
-                    resetTeleprompterScroll();
-                  }
-                  setPacerRunning(r => !r);
-                }}
+                onClick={togglePacer}
                 className={`flex min-h-[2.75rem] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border transition-all ${
                   pacerRunning
                     ? 'bg-dj-bad/10 border-dj-bad/50 text-dj-bad'
@@ -1810,13 +1858,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                 <select
                   aria-label="japa target count"
                   value={japaTarget}
-                  onChange={e => {
-                    setPacerRunning(false);
-                    setJapaTarget(parseInt(e.target.value, 10));
-                    setBeadCount(0);
-                    setCelebrated(false);
-                    resetTeleprompterScroll();
-                  }}
+                  onChange={e => changeTarget(parseInt(e.target.value, 10))}
                   className="min-h-[2.75rem] bg-dj-surface-2 border border-dj-line rounded-lg px-2 py-1.5 text-dj-accent font-bold cursor-pointer"
                 >
                   {TARGET_OPTIONS.map(n => (
@@ -1873,8 +1915,11 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
       const next = customMantras.filter(x => x.id !== cid);
       setCustomMantras(next);
       saveCustomGuruMantras(next);
-      if (selectedMantraId === cid) setSelectedMantraId('suktam-mrityunjaya');
+      if (selectedMantraId === cid) selectMantra('suktam-mrityunjaya');
+      leftRef.current.delete(cid);
+      void deleteCustomAudio(cid); // the own voice of a mantra that is gone
     },
+    onOpenMala: () => setPhoneTool(null),
     onOpenCertificate: (v?: AnushthanaVow) => {
       setCertModalVow(v || null);
       setShowCertModal(true);
@@ -1882,21 +1927,6 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   };
 
   // ---- Phone (< 1024px): the counter first, six options, each tool on its own screen.
-  const changeTarget = (n: number) => {
-    setPacerRunning(false);
-    setJapaTarget(n);
-    setBeadCount(0);
-    setCelebrated(false);
-    resetTeleprompterScroll();
-  };
-  const togglePacer = () => {
-    if (beadCount >= japaTarget) {
-      setBeadCount(0);
-      setCelebrated(false);
-      resetTeleprompterScroll();
-    }
-    setPacerRunning(r => !r);
-  };
   const openCertificate = () => {
     setCertModalVow(null);
     setShowCertModal(true);
@@ -2198,6 +2228,11 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   );
 
 
+  // The mantra the certificate names: that of the vow, not the one now on the mala
+  const certMantra = certModalVow
+    ? allCustomAsMantras.find(m => m.id === certModalVow.mantraId) ?? getMantraById(certModalVow.mantraId)
+    : activeMantra;
+
   const secOverlays = (
     <>
       {eyesClosedMode &&
@@ -2272,8 +2307,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
         onAudioSaved={saved => setCustomAudio(saved)}
         onAudioDeleted={() => {
           setCustomAudio(null);
-          setLoopAudioRunning(false);
-          japaEngineRef.current?.stop(true);
+          stopVoice();
         }}
       />
 
@@ -2299,9 +2333,9 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
         open={showCertModal}
         onClose={() => setShowCertModal(false)}
         mantraId={certModalVow?.mantraId || selectedMantraId}
-        mantraName={certModalVow?.mantraName || toOdiaScript(mName, language)}
-        devataName={mDevata}
-        rishiName={mRishi}
+        mantraName={certModalVow ? toOdiaScript(vowMantraName(certModalVow, lang3), language) : toOdiaScript(mName, language)}
+        devataName={certMantra?.devata[lang3] ?? certMantra?.devata.en ?? ''}
+        rishiName={certMantra?.rishi?.[lang3] ?? certMantra?.rishi?.en}
         verifiedChants={certModalVow ? certModalVow.completedChants : mantraToday}
         streakDays={streakDays}
         devoteeName={devoteeName}

@@ -53,3 +53,18 @@ Har page ki jaanch apna hissa jodti hai. Kuch bhi yahan se aapki haan ke bina na
 - Kaam ka din, tareekh aur prakaar bhi badal sakein.
 - Panchang ke Muhurat aur Calendar ke shubh din se "is samay kaam rakhein".
 - Jap ya dhyan wale kaam par "shuru karein" button.
+
+## Jap Mala aur Dhyan (26 Dec 2026)
+
+### Launch se pehle zaroori
+
+| Kya baaki | Kyun | Kya karna hai | Kaun | Mehnat |
+|---|---|---|---|---|
+| Asli phone par apni aawaz record karna, screen band karke jap aur dhyan ki aawaz | cloud mein sirf nakli mic tha | ek phone par aazmana | local, aap | low |
+
+### Sirf idea
+
+- "Fir se shuru" ke baad "wapas laayein".
+- Library se mantra chunte hi maala khule.
+- Anushthan ke poora hone ki tareekh.
+- Mantra library mein khoj.

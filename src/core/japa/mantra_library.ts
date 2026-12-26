@@ -167,7 +167,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
     chhanda: { or: 'ଅନୁଷ୍ଟୁପ୍ ଛନ୍ଦ', hi: 'अनुष्टुप् छन्द', en: 'Anushtup Chhanda' },
     shastraSource: { or: 'ଋଗ୍‌ବେଦ ୭.୫୯.୧୨ • ଶୁକ୍ଳ ଯଜୁର୍ବେଦ ୩.୬୦', hi: 'ऋग्वेद 7.59.12 • शुक्ल यजुर्वेद 3.60', en: 'Rigveda 7.59.12 • Yajurveda 3.60' },
     rudrakshaMukhi: { or: '୫ ବା ୧୧ ମୁଖୀ ରୁଦ୍ରାକ୍ଷ', hi: '5 या 11 मुखी रुद्राक्ष', en: '5 or 11 Mukhi Rudraksha' },
-    sankalpaMudra: { or: 'ଧ୍ୟାନ ମୁଦ୍ରା (ଉତ୍ତର-ପୂର୍ବ ମୁଖ)', hi: 'ध्यान मुद्रा (ईशान या उत्तर मुख)', en: 'Dhyana Mudra (Face North-East)' },
+    sankalpaMudra: { or: 'ଧ୍ୟାନ ମୁଦ୍ରା (ଐଶାନ୍ୟ ବା ଉତ୍ତର ମୁଖ)', hi: 'ध्यान मुद्रा (ईशान या उत्तर मुख)', en: 'Dhyana Mudra (face north-east or north)' },
     bestTime: { or: 'ପ୍ରଭାତ, ପ୍ରଦୋଷ କାଳ ଓ ସୋମବାର', hi: 'प्रातः, प्रदोष काल एवं सोमवार', en: 'Brahma Muhurta, Pradosha & Monday' },
     recommendedCount: 108,
     benefit: { or: 'ଦୀର୍ଘାୟୁ, ଆରୋଗ୍ୟ ଓ ନିର୍ଭୟତା ପାଇଁ ପ୍ରାର୍ଥନା', hi: 'दीर्घायु, आरोग्य और निर्भयता के लिए प्रार्थना', en: 'A prayer for long life, health and fearlessness' },
@@ -203,7 +203,7 @@ const RAW_MANTRA_LIBRARY: Mantra[] = [
   {
     id: 'suktam-purusha',
     category: 'suktam',
-    name: { or: 'ପୁରୁଷ ସୂକ୍ତମ୍ (ଋଗ୍‌ବେଦ ୧୦.୯୦)', hi: 'पुरुष सूक्तम् (ऋग्वेद 10.90)', en: 'Purusha Suktam (Rigveda 10.90)' },
+    name: { or: 'ପୁରୁଷ ସୂକ୍ତମ୍ (ଋଗ୍‌ବେଦ ୧୦.୯୦)', hi: 'पुरुष सूक्तम् (ऋग्वेद १०.९०)', en: 'Purusha Suktam (Rigveda 10.90)' },
     devata: { or: 'ଶ୍ରୀମନ୍ନାରାୟଣ / ବିରାଟ୍ ପୁରୁଷ', hi: 'श्रीमन्नारायण / विराट् पुरुष', en: 'Lord Narayana (Cosmic Purusha)' },
     rishi: { or: 'ନାରାୟଣ ଋଷି', hi: 'नारायण ऋषि', en: 'Narayana Rishi' },
     chhanda: { or: 'ଅନୁଷ୍ଟୁପ୍ ଓ ତ୍ରିଷ୍ଟୁପ୍ ଛନ୍ଦ', hi: 'अनुष्टुप् एवं त्रिष्टुप् छन्द', en: 'Anushtup & Trishtup Chhanda' },

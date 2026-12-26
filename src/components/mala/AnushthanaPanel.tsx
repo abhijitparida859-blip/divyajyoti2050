@@ -5,6 +5,9 @@ import {
   type AnushthanaVow,
   type CustomGuruMantraRecord,
   formatLocalDateKey,
+  isVowDone,
+  vowTemplate,
+  vowTitle,
 } from '../../core/japa/anushthanaEngine';
 import { getMantraById } from '../../core/japa/mantra_library';
 import { requestCalendarScreen } from '../../core/ui/calendarTarget';
@@ -33,6 +36,8 @@ interface Props {
   /** Saves changes to one of the user's own mantras (same id). */
   onUpdateCustomMantra?: (rec: CustomGuruMantraRecord) => void;
   onOpenCertificate: (vow?: AnushthanaVow) => void;
+  /** Phones: back to the counter, after an own mantra was saved to be chanted. */
+  onOpenMala?: () => void;
   /** Which part to draw: everything (wide screens) or one phone tool. */
   part?: 'all' | 'vows' | 'own';
 }
@@ -50,6 +55,7 @@ export const AnushthanaPanel: React.FC<Props> = ({
   onDeleteCustomMantra,
   onUpdateCustomMantra,
   onOpenCertificate,
+  onOpenMala,
   part = 'all',
 }) => {
   const { language, formatNumber } = useI18n();
@@ -63,31 +69,55 @@ export const AnushthanaPanel: React.FC<Props> = ({
   const [guruMeaning, setGuruMeaning] = useState('');
   // The own mantra being changed (its id), or null when the form adds a new one.
   const [editingId, setEditingId] = useState<string | null>(null);
+  // The vow or own mantra the user wants to remove: asked once more, it cannot be brought back.
+  const [askRemove, setAskRemove] = useState<string | null>(null);
+  const askBox = (id: string, question: string, onYes: () => void) =>
+    askRemove === id && (
+      <div data-testid={`japa-ask-remove-${id}`} role="alertdialog" aria-label={question} className="space-y-2 rounded-xl border border-dj-bad/40 bg-dj-bad/10 p-2.5">
+        <p className="text-sm leading-snug text-dj-text">{question}</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => setAskRemove(null)} className="min-h-[2.75rem] rounded-xl border border-dj-line bg-dj-surface px-3 text-sm font-semibold text-dj-text">
+            {L('ରଖନ୍ତୁ', 'रहने दें', 'Keep')}
+          </button>
+          <button
+            type="button"
+            data-testid={`japa-remove-yes-${id}`}
+            onClick={() => {
+              setAskRemove(null);
+              onYes();
+            }}
+            className="min-h-[2.75rem] rounded-xl border border-dj-bad/50 bg-dj-surface px-3 text-sm font-bold text-dj-bad"
+          >
+            {L('ହଟାନ୍ତୁ', 'हटाएँ', 'Remove')}
+          </button>
+        </div>
+      </div>
+    );
+
+  const runningVow = (tpl: (typeof ANUSHTHANA_TEMPLATES)[number]) => vows.find(v => !isVowDone(v) && vowTemplate(v)?.id === tpl.id);
 
   const handleTemplateClick = (tpl: (typeof ANUSHTHANA_TEMPLATES)[number]) => {
-    const createIt = () => {
-      const m = tpl.mantraId ? getMantraById(tpl.mantraId) : null;
-      const mId = m?.id || activeMantraId;
-      const mNm = m ? m.name[language] || m.name.en : activeMantraName;
-      onStartVow({
-        id: `vow_${tpl.id}_${Date.now()}`,
-        title: `${tpl.title[language]} — ${mNm}`,
-        mantraId: mId,
-        mantraName: mNm,
-        targetDays: tpl.days,
-        targetChants: tpl.chants,
-        completedChants: 0,
-        startDateKey: formatLocalDateKey(),
-        daysLogged: [],
-        kind: tpl.kind,
-      });
+    const m = tpl.mantraId ? getMantraById(tpl.mantraId) : null;
+    // The same vow already runs: a second tap must not start it twice (both would count the same japa)
+    if (runningVow(tpl)) {
       if (m) onSelectMantra(m.id);
-    };
-    if (vows.length >= 1) {
-      createIt();
-    } else {
-      createIt();
+      return;
     }
+    const mId = m?.id || activeMantraId;
+    const mNm = m ? m.name[language] || m.name.en : activeMantraName;
+    onStartVow({
+      id: `vow_${tpl.id}_${Date.now()}`,
+      title: `${tpl.title[language]} — ${mNm}`,
+      mantraId: mId,
+      mantraName: mNm,
+      targetDays: tpl.days,
+      targetChants: tpl.chants,
+      completedChants: 0,
+      startDateKey: formatLocalDateKey(),
+      daysLogged: [],
+      kind: tpl.kind,
+    });
+    if (m) onSelectMantra(m.id);
   };
 
   const clearForm = () => {
@@ -123,30 +153,20 @@ export const AnushthanaPanel: React.FC<Props> = ({
       setShowCustomForm(false);
       return;
     }
-    const createCustom = () => {
-      const id = `custom-guru-${Date.now()}`;
-      onAddCustomMantra({
-        id,
-        name: guruName.trim(),
-        devata: guruDevata.trim(),
-        sanskrit: guruSanskrit.trim(),
-        meaning: guruMeaning.trim(),
-        targetCount: 108,
-        createdAt: Date.now(),
-      });
-      setGuruName('');
-      setGuruDevata('');
-      setGuruSanskrit('');
-      setGuruMeaning('');
-      setShowCustomForm(false);
-      onSelectMantra(id);
-    };
-
-    if (customMantras.length >= 1) {
-      createCustom();
-    } else {
-      createCustom();
-    }
+    const id = `custom-guru-${Date.now()}`;
+    onAddCustomMantra({
+      id,
+      name: guruName.trim(),
+      devata: guruDevata.trim(),
+      sanskrit: guruSanskrit.trim(),
+      meaning: guruMeaning.trim(),
+      targetCount: 108,
+      createdAt: Date.now(),
+    });
+    clearForm();
+    setShowCustomForm(false);
+    onSelectMantra(id);
+    onOpenMala?.();
   };
 
   const openKundali = () => {
@@ -196,26 +216,31 @@ export const AnushthanaPanel: React.FC<Props> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {vows.map(v => {
                 const pct = Math.min(100, Math.round((v.completedChants / Math.max(1, v.targetChants)) * 100));
-                const done = v.completedChants >= v.targetChants;
+                const done = isVowDone(v);
                 const perDay = Math.ceil(v.targetChants / Math.max(1, v.targetDays));
                 return (
                   <div key={v.id} data-testid={`japa-vow-${v.id}`} className="space-y-2 rounded-2xl border border-dj-line bg-dj-surface p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-sm font-bold leading-snug text-dj-text">{v.title}</div>
+                        <div className="text-sm font-bold leading-snug text-dj-text">{vowTitle(v, language)}</div>
                         <div className="text-xs text-dj-muted">
                           {formatNumber(v.completedChants)} / {formatNumber(v.targetChants)} {L('ଜପ', 'जप', 'japa')} · {formatNumber(v.daysLogged.length)} / {formatNumber(v.targetDays)} {L('ଦିନ', 'दिन', 'days')}
                         </div>
                       </div>
                       <button
                         type="button"
-                        onClick={() => onDeleteVow(v.id)}
+                        onClick={() => setAskRemove(v.id)}
                         className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-dj-muted hover:text-dj-bad"
                         aria-label={L('ସଂକଳ୍ପ ହଟାନ୍ତୁ', 'संकल्प हटाएँ', 'Remove vow')}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
+                    {askBox(
+                      v.id,
+                      L('ଏହି ସଂକଳ୍ପ ଓ ଏହାର ଗଣନା ହଟାଇବେ? ମୋଟ ଜପ ରହିବ।', 'यह संकल्प और इसकी गिनती हटाएँ? आपका कुल जप बना रहेगा।', 'Remove this vow and its count? Your total japa stays.'),
+                      () => onDeleteVow(v.id)
+                    )}
                     <div className="h-2 overflow-hidden rounded-full bg-dj-line/60">
                       <div className="h-full rounded-full bg-dj-good transition-all" style={{ width: `${pct}%` }} />
                     </div>
@@ -247,6 +272,7 @@ export const AnushthanaPanel: React.FC<Props> = ({
           <h4 className="text-sm font-bold text-dj-muted">{L('ନୂଆ ସଂକଳ୍ପ ଆରମ୍ଭ କରନ୍ତୁ', 'नया संकल्प शुरू करें', 'Start a new vow')}</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             {ANUSHTHANA_TEMPLATES.map(tpl => {
+              const running = !!runningVow(tpl);
               return (
                 <button
                   key={tpl.id}
@@ -256,14 +282,26 @@ export const AnushthanaPanel: React.FC<Props> = ({
                   className="dj-3d-press min-h-[3.5rem] space-y-0.5 rounded-2xl border border-dj-line bg-dj-surface-2 p-3 text-left"
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="truncate text-sm font-bold text-dj-text">{tpl.title[language]}</span>
-                    <Plus className="h-4 w-4 shrink-0 text-dj-good" aria-hidden="true" />
+                    <span className="min-w-0 text-sm font-bold leading-snug text-dj-text">{tpl.title[language]}</span>
+                    {running ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-dj-good" aria-hidden="true" />
+                    ) : (
+                      <Plus className="h-4 w-4 shrink-0 text-dj-good" aria-hidden="true" />
+                    )}
                   </div>
                   <div className="text-xs text-dj-muted">{tpl.subtitle[language]}</div>
+                  {running && <div className="text-xs font-bold text-dj-good">{L('ଚାଲିଛି', 'चल रहा है', 'Running now')}</div>}
                 </button>
               );
             })}
           </div>
+          <p className="text-xs leading-snug text-dj-muted">
+            {L(
+              'ଗ୍ରହ ଜପର ଏହି ସଂଖ୍ୟା ପରମ୍ପରାରେ ଚଳୁଥିବା ଗଣନା। ଦିନର ସଂଖ୍ୟା କେବଳ ଏକ ସୁବିଧା: କମ୍ ବା ବେଶି ଦିନରେ ମଧ୍ୟ ପୂରା କରିପାରିବେ।',
+              'ग्रह जप की ये संख्याएँ परंपरा में चलती आई गिनती हैं। दिन केवल सुविधा के लिए हैं: कम या ज़्यादा दिनों में भी पूरा कर सकते हैं।',
+              'The japa numbers of the planets are the ones usual in tradition. The days are only a help: you may take fewer or more.'
+            )}
+          </p>
         </section>
       )}
 
@@ -280,7 +318,8 @@ export const AnushthanaPanel: React.FC<Props> = ({
           {customMantras.length > 0 && (
             <ul className="space-y-1.5">
               {customMantras.map(cm => (
-                <li key={cm.id} className="flex items-center gap-1.5">
+                <li key={cm.id} className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => onSelectMantra(cm.id)}
@@ -288,7 +327,7 @@ export const AnushthanaPanel: React.FC<Props> = ({
                       cm.id === activeMantraId ? 'border-dj-accent bg-dj-accent/10 text-dj-text' : 'border-dj-line bg-dj-surface-2 text-dj-text'
                     }`}
                   >
-                    <span className="truncate">{cm.name}</span>
+                    <span className="min-w-0 break-words py-1">{cm.name}</span>
                     {cm.id === activeMantraId && <CheckCircle2 className="h-4 w-4 shrink-0 text-dj-accent" aria-hidden="true" />}
                   </button>
                   {onUpdateCustomMantra && (
@@ -305,15 +344,21 @@ export const AnushthanaPanel: React.FC<Props> = ({
                   )}
                   <button
                     type="button"
-                    onClick={() => {
-                      if (editingId === cm.id) clearForm();
-                      onDeleteCustomMantra(cm.id);
-                    }}
+                    onClick={() => setAskRemove(cm.id)}
                     className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-dj-muted hover:text-dj-bad"
                     aria-label={L('ମନ୍ତ୍ର ହଟାନ୍ତୁ', 'मंत्र हटाएँ', 'Delete mantra')}
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
+                  </div>
+                  {askBox(
+                    cm.id,
+                    L('ଏହି ମନ୍ତ୍ର ଓ ଏହାର ରେକର୍ଡ କରା ସ୍ୱର ହଟାଇବେ? ପୁଣି ଆଣି ହେବ ନାହିଁ।', 'यह मंत्र और इसकी रिकॉर्ड की हुई आवाज़ हटाएँ? वापस नहीं आएगा।', 'Remove this mantra and your voice recorded for it? It cannot be brought back.'),
+                    () => {
+                      if (editingId === cm.id) clearForm();
+                      onDeleteCustomMantra(cm.id);
+                    }
+                  )}
                 </li>
               ))}
             </ul>

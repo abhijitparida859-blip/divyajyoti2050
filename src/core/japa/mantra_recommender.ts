@@ -78,15 +78,19 @@ export function computeCurrentHoraSignal(
   horaKey: string;
   name: { or: string; hi: string; en: string };
   horaIndex: number;
+  /** Weekday of the Vedic day, sunrise to sunrise: 0=Sun … 6=Sat. */
+  weekdayIdx: number;
 } {
   const nowMin = date.getHours() * 60 + date.getMinutes();
   const todayCarrier = civilDate(date.getFullYear(), date.getMonth(), date.getDate());
   const todaySun = calculateSunTimes(todayCarrier, lat, lon, IST_OFFSET_MINUTES);
 
   let horas;
+  let weekdayIdx = date.getDay();
   if (nowMin < todaySun.sunriseMinutes) {
     const prevDate = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1);
     const prevCarrier = civilDate(prevDate.getFullYear(), prevDate.getMonth(), prevDate.getDate());
+    weekdayIdx = prevDate.getDay();
     const prevSun = calculateSunTimes(prevCarrier, lat, lon, IST_OFFSET_MINUTES);
     horas = calculatePlanetaryHoras(
       prevSun.sunriseMinutes,
@@ -111,6 +115,7 @@ export function computeCurrentHoraSignal(
     horaKey,
     name: GRAHA_NAMES[planet],
     horaIndex: active?.hourOfSunrise || 1,
+    weekdayIdx,
   };
 }
 
