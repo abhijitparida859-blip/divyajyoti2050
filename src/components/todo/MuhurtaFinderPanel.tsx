@@ -171,6 +171,23 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   const [shown, setShown] = useState(FIRST_DAYS);
   useEffect(() => setShown(FIRST_DAYS), [result]);
 
+  /** Where the days come from; above the list for gold, travel and savings. */
+  const listNote = (
+    <p data-testid="muhurta-finder-note" className="text-xs leading-snug text-dj-muted">
+      {isTraditionEvent(eventType)
+        ? L(
+            'ଏହା ପରମ୍ପରାର ନକ୍ଷତ୍ର, ତିଥି ଓ ବାରରୁ ବାହାରିଛି; ଏପରି ଦିନର କୌଣସି ଛପା ତାଲିକା ସହ ମିଳାଯାଇ ନାହିଁ। ଲାଭ-କ୍ଷତିର ନିଷ୍ପତ୍ତି ଏହା ଦେଖି ନିଅନ୍ତୁ ନାହିଁ।',
+            'ये दिन परंपरा के नक्षत्र, तिथि और वार से निकले हैं; ऐसे दिनों की किसी छपी सूची से मिलाए नहीं गए। पैसे का फ़ैसला इन्हें देखकर न करें।',
+            'These days come from the traditional nakshatras, Tithis and weekdays; they were not compared with any printed list. Do not base a money decision on them.'
+          )
+        : L(
+            'ଏହି ଦିନ “ମାସର ଶୁଭ ଦିନ” ତାଲିକାର; ଜନ୍ମ ରାଶି ବା ନକ୍ଷତ୍ର ଦେଲେ ଖରାପ ତାରା ଏବଂ ୪, ୮, ୧୨ ଚନ୍ଦ୍ରର ଦିନ ହଟିଯାଏ।',
+            'ये दिन “महीने के शुभ दिन” वाली सूची के हैं; जन्म राशि या नक्षत्र देने पर बुरे तारा और चौथे, आठवें, बारहवें चंद्र के दिन हट जाते हैं।',
+            'These are days of the “Good days of the month” list; once you give your birth Rashi or Nakshatra, days of a bad Tara or the 4th, 8th or 12th Moon are left out.'
+          )}
+    </p>
+  );
+
   /** Odisha: no wedding day while Guru is in Simha, so a short or empty list says why. */
   const simhastha = useMemo(
     () =>
@@ -379,22 +396,6 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   const buyCleanCert19 = async () => {
     await entitlementService.purchasePlan('muhurta_cert_19', certKey);
   };
-
-  const listNote = (
-    <p data-testid="muhurta-finder-note" className="text-xs leading-snug text-dj-muted">
-      {isTraditionEvent(eventType)
-        ? L(
-            'ଏହା ପରମ୍ପରାର ନକ୍ଷତ୍ର, ତିଥି ଓ ବାରରୁ ବାହାରିଛି; ଏପରି ଦିନର କୌଣସି ଛପା ତାଲିକା ସହ ମିଳାଯାଇ ନାହିଁ। ଲାଭ-କ୍ଷତିର ନିଷ୍ପତ୍ତି ଏହା ଦେଖି ନିଅନ୍ତୁ ନାହିଁ।',
-            'ये दिन परंपरा के नक्षत्र, तिथि और वार से निकले हैं; ऐसे दिनों की किसी छपी सूची से मिलाए नहीं गए। पैसे का फ़ैसला इन्हें देखकर न करें।',
-            'These days come from the traditional nakshatras, Tithis and weekdays; they were not compared with any printed list. Do not base a money decision on them.'
-          )
-        : L(
-            'ଏହି ଦିନ “ମାସର ଶୁଭ ଦିନ” ତାଲିକାର; ଜନ୍ମ ରାଶି ବା ନକ୍ଷତ୍ର ଦେଲେ ଖରାପ ତାରା ଏବଂ ୪, ୮, ୧୨ ଚନ୍ଦ୍ରର ଦିନ ହଟିଯାଏ।',
-            'ये दिन “महीने के शुभ दिन” वाली सूची के हैं; जन्म राशि या नक्षत्र देने पर बुरे तारा और चौथे, आठवें, बारहवें चंद्र के दिन हट जाते हैं।',
-            'These are days of the “Good days of the month” list; once you give your birth Rashi or Nakshatra, days of a bad Tara or the 4th, 8th or 12th Moon are left out.'
-          )}
-    </p>
-  );
 
   const selectClass = 'mt-1 min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-2.5 text-base font-semibold text-dj-text';
   return (
