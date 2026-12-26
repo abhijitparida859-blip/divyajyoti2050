@@ -8,6 +8,7 @@ import { CalendarDayCard } from '../components/calendar/CalendarDayCard';
 import { CalendarMuhurtaScreen } from '../components/calendar/CalendarMuhurtaScreen';
 import { CalendarSankalpa } from '../components/calendar/CalendarPujaScreens';
 import { buildMonth, monthIndex } from '../components/calendar/calendarShared';
+import { ruleNoteFor } from '../core/panjika/ruleNote';
 import { MuhurtaFinderPanel } from '../components/todo/MuhurtaFinderPanel';
 import { calculateOdiaCalendarDay, ODISHA_CITIES, SRIMANDIR_32_BESHAS, SRIMANDIR_DAILY_NITI } from '../core/panjika/odia_calendar_engine';
 import { localizeSrimandirBesha, localizeSrimandirNiti } from '../core/panjika/srimandirLocalization';
@@ -71,6 +72,11 @@ describe('Good days', () => {
       expect(out).toContain('muhurta-card');
       expect(out).toContain(word);
     }
+  });
+
+  it('housewarming: Kharmas is named where its days are shown, not where the rule leaves them out', () => {
+    expect(ruleNoteFor('gruhapravesha', 'Delhi')?.en).toContain('Kharmas');
+    for (const state of ['Odisha', 'Tamil Nadu', 'Kerala']) expect(ruleNoteFor('gruhapravesha', state)?.en).not.toContain('Kharmas');
   });
 
   it('the finder gives dates in order with no points or "Very good"', () => {

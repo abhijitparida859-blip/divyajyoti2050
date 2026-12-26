@@ -17,6 +17,7 @@ Branch: `cloud/audit-calendar`, draft PR #61. Design waisa hi hai, koi feature h
 | Din ka card | khaane mein Purnima, card par Pratipada, koi wajah nahi | "suryoday par ... thi" ki line |
 | Sankalpa | gotra khali to apne aap Kashyapa | "Amuka", aur note ki tithi suryoday ki hai; "maas" do baar likha tha, ek baar |
 | Subah, dopahar, shaam ke shabd | 4 alag table | ek table (Srimandir ke samay bhi) |
+| "Mo rashi" ka samay aadhi raat ke paar | "09:21 - 06:47 AM" | "09:21 AM - 06:47 AM (3 tareekh ko khatam)" |
 | Poore din ka muhurat | "06:23 - 06:23" | "saara din aur raat, 27 tareekh 06:23 tak" |
 
 ## Data: kis list se milaya
@@ -37,6 +38,7 @@ Hamare din list se zyada bhi hain (jaise Odisha 2027 mein 89), kyunki listein kh
 - Odisha vivah 2027: ek list mein 38 din, ek mein 63, ek mein 76.
 - Odisha griha pratishtha: chhapi panji ke 19 din mein se app mein sirf 3. Unka niyam alag hai (Punarvasu, Pushya, Swati, Shravana jaise nakshatra). Do saal ki list se niyam pakka nahi nikla, isliye nahi badla; page par saaf likha hai.
 - Odisha brata ghara: chhapi 26 mein se app mein 6. Bhoomi puja (gruharambha): 9 mein se 3.
+- Griha pravesh, baaki rajya: Drik Panchang aur VedicFeed Kharmas ke din dete hain (18, 19, 30 Dec 2026), KundliGPT Kharmas mein shuruaat rok deta hai. Din rakhe hain, page par likha hai.
 - Tamil griha pravesh: list ke 24 mein se 10; Aavani aur Aippasi ke din app mein nahi.
 - Kerala vivah: app uttar Bharat ka niyam leta hai, chhapi list se 14 mein 4 milte hain.
 - Janeu aur vyapar: chhapi listein aapas mein 2 se 4 guna alag.

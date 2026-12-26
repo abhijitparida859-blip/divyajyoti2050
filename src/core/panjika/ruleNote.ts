@@ -36,6 +36,13 @@ export function ruleNoteFor(kind: 'all' | ShubhaMuhurta['type'], stateEn: string
       en: 'These days follow the common (north Indian) rule. The Gruha Pratistha days of the printed Odia almanac are mostly different, so check with your own almanac or priest.',
     };
   }
+  if (kind === 'gruhapravesha' && !local) {
+    return {
+      or: 'ଛପା ତାଲିକା ସବୁ ଏକା ନୁହେଁ: କିଛି ତାଲିକା ଧନୁ ମାସ (ଖରମାସ, ଡିସେମ୍ବର ମଝିରୁ ଜାନୁଆରୀ ମଝି) ଛାଡ଼ିଦିଏ, କିଛି ତାହାର ଦିନ ଦିଏ। ଏଠାରେ ସେହି ଦିନ ଅଛି; ଘରେ ଖରମାସ ମାନୁଥିଲେ ଛାଡ଼ନ୍ତୁ।',
+      hi: 'छपी सूचियाँ एक जैसी नहीं हैं: कुछ खरमास (धनु मास, मध्य दिसंबर से मध्य जनवरी) छोड़ देती हैं, कुछ उसके दिन देती हैं। यहाँ वे दिन शामिल हैं; घर में खरमास मानते हों तो उन्हें छोड़ दें।',
+      en: 'Printed lists differ: some leave out Kharmas (Sun in Dhanu, mid December to mid January), some give days in it. Those days are shown here; leave them out if your family keeps Kharmas.',
+    };
+  }
   if (kind === 'vivaha' || kind === 'gruhapravesha') {
     return {
       or: 'ରାଜ୍ୟର ଛପା ପାଞ୍ଜିରେ କିଛି ଦିନ ଅଲଗା ହୋଇପାରେ, କାରଣ ନିୟମ ସବୁଠି ଏକା ନୁହେଁ।',
