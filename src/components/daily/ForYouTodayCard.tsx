@@ -168,7 +168,7 @@ export const ForYouTodayCard: React.FC<{
               <span className="block font-semibold">{L('ମୋ ଯାତ୍ରା', 'मेरा सफ़र', 'My journey')}</span>
               {journey.streaks.current > 0 ? (
                 <span className="block text-xs text-dj-muted" data-testid="for-you-streak">
-                  {L(`${n(journey.streaks.current)} ଦିନ ଲଗାତାର`, `${n(journey.streaks.current)} दिन लगातार`, `${n(journey.streaks.current)} days in a row`)}
+                  {L(`${n(journey.streaks.current)} ଦିନ ଲଗାତାର`, `${n(journey.streaks.current)} दिन लगातार`, journey.streaks.current === 1 ? '1 day so far' : `${n(journey.streaks.current)} days in a row`)}
                 </span>
               ) : todayRec && todayRec.japa > 0 ? (
                 <span className="block text-xs text-dj-muted">{L(`ଆଜି ${n(todayRec.japa)} ଜପ`, `आज ${n(todayRec.japa)} जप`, `${n(todayRec.japa)} chants today`)}</span>

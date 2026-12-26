@@ -54,6 +54,7 @@ import { capturePage } from '../../core/ui/capturePage';
 import { fitMilanPages } from '../../core/ui/sheetFit';
 import { BirthClockChoice } from '../jataka/BirthClockChoice';
 import { BookScreen, bookActionClass } from '../book/BookScreen';
+import { readBookChoice, saveBookChoice } from '../book/bookChoice';
 import { bigStoreReady, loadBigList, saveBigList } from '../../core/storage/bigStore';
 import { Lock,
   Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
@@ -587,10 +588,10 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
   // ---- Interactive Chakra, PDF Edition, Theme & Modal states ----
   const [chakraMode, setChakraMode] = useState<'D1' | 'Chandra' | 'D9'>('D1');
   const [pdfEdition, setPdfEdition] = useState<MilanPdfEdition>(() =>
-    matchMode === 'love' ? 'love_2p' : 'grantha_4p'
+    readBookChoice(`milan_${matchMode}`, MILAN_PDF_EDITIONS.map((ed) => ed.id), matchMode === 'love' ? 'love_2p' : 'grantha_4p')
   );
   const [pdfTheme, setPdfTheme] = useState<MilanPdfTheme>(() =>
-    matchMode === 'love' ? 'rose_prem' : 'sindoor_gold'
+    matchMode === 'love' || pdfEdition === 'love_2p' ? 'rose_prem' : 'sindoor_gold'
   );
 
   // ---- Share, Viral Couple Card, Rewarded Ad & Pandit Pack states ----
@@ -1076,6 +1077,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
 
   const pickEdition = (id: MilanPdfEdition) => {
     setPdfEdition(id);
+    saveBookChoice(`milan_${matchMode}`, id);
     if (id === 'love_2p') setPdfTheme('rose_prem');
   };
   const passFrom = priceOf('milan_pass_1m_51', (v) => formatNumber(v));
@@ -2597,6 +2599,16 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
         }
         pageSelector=".milan-sheet-page"
         headingSelector=".milan-sec-head > span"
+        books={{
+          label: T3('କେଉଁ ମେଳକ ପୁସ୍ତକ', 'कौन सी मिलान किताब', 'Which match book'),
+          value: pdfEdition,
+          items: MILAN_PDF_EDITIONS.map((ed) => ({
+            id: ed.id,
+            label: pick(ed.title),
+            sub: T3(`ମଲାଟ + ${formatNumber(ed.pages)} ପୃଷ୍ଠା`, `कवर + ${formatNumber(ed.pages)} पृष्ठ`, `Cover + ${ed.pages}`),
+          })),
+          onPick: (id) => pickEdition(id as MilanPdfEdition),
+        }}
         notice={toastMsg ? { good: !toastMsg.startsWith('⚠'), text: toastMsg } : null}
         source={
           isPrintOpen ? (
@@ -2637,19 +2649,6 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
         panelLabel={language === 'or' ? 'ରଙ୍ଗ, ପ୍ରିଣ୍ଟ' : language === 'hi' ? 'रंग, प्रिंट' : 'Colour, print'}
         panel={
           <div className="space-y-3">
-            <div className="grid gap-2 sm:grid-cols-3">
-              {MILAN_PDF_EDITIONS.map(ed => (
-                <button
-                  key={ed.id}
-                  type="button"
-                  aria-pressed={pdfEdition === ed.id}
-                  onClick={() => pickEdition(ed.id)}
-                  className={`min-h-[3rem] rounded-2xl border-2 px-3 text-left text-sm font-semibold cursor-pointer ${pdfEdition === ed.id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'}`}
-                >
-                  {pick(ed.title)}
-                </button>
-              ))}
-            </div>
             <div className="grid grid-cols-2 gap-2">
               {PDF_THEME_SWATCHES.map(sw => (
                 <button

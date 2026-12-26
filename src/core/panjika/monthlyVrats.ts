@@ -9,7 +9,7 @@
 //  the first day, the others the second); when it covers neither, the day whose sunrise has the tithi.
 //  Checked against the dates published for New Delhi 2026 (see src/tests/panchangFinal.test.tsx).
 // ============================================================================
-import { calculateSiderealLongitudes, normalizeDegrees } from '../astronomy/ephemeris';
+import { calculateSunMoonSidereal, normalizeDegrees } from '../astronomy/ephemeris';
 import { IST_OFFSET_MINUTES, addCivilDays, civilDate, istInstantFromTotalMinutes, type CivilDateParts } from '../astronomy/istTime';
 import { calculateSunTimes } from '../astronomy/solar_lunar';
 import { calculatePanjika } from './panjika_engine';
@@ -29,7 +29,7 @@ export interface MonthlyVrat {
 
 /** Running tithi 1…30 at an instant. */
 export function tithiNumberAt(at: Date): number {
-  const p = calculateSiderealLongitudes(at);
+  const p = calculateSunMoonSidereal(at);
   return Math.floor(normalizeDegrees(p.moon - p.sun) / 12) + 1;
 }
 
@@ -48,8 +48,8 @@ interface DayBounds {
 
 function boundsOf(parts: CivilDateParts, lat: number, lon: number): DayBounds {
   const s = calculateSunTimes(civilDate(parts.year, parts.month, parts.day), lat, lon, IST_OFFSET_MINUTES);
-  const sunrise = clockMin(s.sunrise);
-  const sunset = clockMin(s.sunset);
+  const sunrise = s.sunriseMinutes; // the exact moment, as in the calendar engine
+  const sunset = s.sunsetMinutes;
   return { parts, sunrise, sunset, night: 1440 - (sunset - sunrise) };
 }
 
@@ -93,14 +93,25 @@ export function monthlyVratsOf(day: DynamicOdiaDayInfo, lat: number, lon: number
   const b = boundsOf(parts, lat, lon);
 
   if (day.isEkadashi) {
+    // Ekadashi at sunrise and Dwadashi over before the next one: Puri and the Vaishnavas fast on this day (2 Nov 2025),
+    // the Smarta lists of the north name the day before (1 Nov 2025, 18 Jan 2027). Both are said.
+    const tomorrow = boundsOf(addCivilDays(parts, 1), lat, lon);
+    const smartaBefore =
+      (at === 11 || at === 26) && tithiNumberAt(istInstantFromTotalMinutes(tomorrow.parts, tomorrow.sunrise)) === at + 2;
     out.push({
       id: 'ekadashi',
       name: day.ekadashiName ?? { or: 'ଏକାଦଶୀ ବ୍ରତ', hi: 'एकादशी व्रत', en: 'Ekadashi Vrat' },
-      note: {
-        or: 'ଭଗବାନ ବିଷ୍ଣୁଙ୍କ ଉପବାସ; ପରଦିନ ସକାଳେ ପାରଣ।',
-        hi: 'भगवान विष्णु का उपवास; अगले दिन सुबह पारण।',
-        en: 'Fast for Lord Vishnu; it is broken the next morning.',
-      },
+      note: smartaBefore
+        ? {
+            or: 'ବିଷ୍ଣୁ ଉପବାସ, ପରଦିନ ପାରଣ। ସ୍ମାର୍ତ୍ତ ପଞ୍ଜିରେ ଗୋଟିଏ ଦିନ ଆଗରୁ।',
+            hi: 'विष्णु का उपवास, अगले दिन पारण। स्मार्त पंचांग में एक दिन पहले।',
+            en: 'Vishnu fast, broken the next morning. Smarta almanacs give the day before.',
+          }
+        : {
+            or: 'ଭଗବାନ ବିଷ୍ଣୁଙ୍କ ଉପବାସ; ପରଦିନ ସକାଳେ ପାରଣ।',
+            hi: 'भगवान विष्णु का उपवास; अगले दिन सुबह पारण।',
+            en: 'Fast for Lord Vishnu; it is broken the next morning.',
+          },
     });
   }
   if ([12, 13, 27, 28].includes(at)) {

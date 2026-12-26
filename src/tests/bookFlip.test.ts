@@ -93,6 +93,25 @@ describe('flipPose — the swing', () => {
     expect(flipPose(0.8, 'next', false).landOpacity).toBe(0);
   });
 
+  it('the shadow starts at the edge of the swinging page as the eye sees it', () => {
+    // One page, perspective 3.65 page widths: the edge of a page that is nearly upright is seen
+    // further to the left than it lies, because it stands nearer to the eye.
+    const depth = 3.65;
+    const flat = flipPose(0, 'next', false, depth);
+    expect(flat.castX).toBeCloseTo(1);
+    for (const p of [0.1, 0.25, 0.4, 0.45]) {
+      const rad = Math.PI * p;
+      const edge = 0.5 + (Math.cos(rad) - 0.5) * (depth / (depth - Math.sin(rad)));
+      expect(flipPose(p, 'next', false, depth).castX).toBeCloseTo(edge, 6);
+    }
+    // No jump when the page passes upright.
+    expect(Math.abs(flipPose(0.4999, 'next', false, depth).castX - flipPose(0.5, 'next', false, depth).castX)).toBeLessThan(0.002);
+    // Two pages: the eye looks at the spine, so both shadows meet there.
+    expect(flipPose(0.5, 'next', true, depth).castX).toBeCloseTo(0);
+    expect(flipPose(0.5001, 'next', true, depth).landX).toBeCloseTo(0, 2);
+    expect(flipPose(1, 'next', true, depth).landX).toBeCloseTo(1);
+  });
+
   it('progress outside 0–1 is clamped', () => {
     expect(flipPose(-1, 'next', false).rotateDeg).toBeCloseTo(0);
     expect(flipPose(2, 'next', false).rotateDeg).toBeCloseTo(-180);

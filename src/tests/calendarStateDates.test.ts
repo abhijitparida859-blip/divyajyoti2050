@@ -48,7 +48,8 @@ describe('festival days of the states', () => {
   it('Mahalaya goes by the afternoon', () => {
     ['2021-10-06', '2023-10-14', '2026-10-10', '2027-09-29'].forEach((d) => {
       onlyOn('West Bengal', 'mahalaya', d);
-      onlyOn('Odisha', 'mahalaya', d);
+      // Odisha's list of 2027 prints the sunrise Amavasya, the next day
+      if (d !== '2027-09-29') onlyOn('Odisha', 'mahalaya', d);
     });
   });
 

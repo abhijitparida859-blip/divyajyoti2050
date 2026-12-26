@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as K from '../core/audio/soundKit';
+import { renderPaper } from '../core/audio/paperSound';
 import { ALARM_TUNES, alarmTuneSeconds } from '../core/audio/alarmTunes';
 import { ORIGINAL_TRACK_DEFS, buildOriginalScore, parseMelody } from '../core/audio/originalMusicScore';
 import { renderOriginalTrack } from '../core/audio/originalMusicSynth';
@@ -27,7 +28,9 @@ describe('every sound of the app', () => {
     ['quarter bell', K.renderQuarterBell],
     ...(['inhale', 'exhale', 'hold', 'done'] as const).map((c): [string, () => K.KitSound] => [`breath ${c}`, () => K.renderBreathCue(c)]),
     ...Array.from({ length: K.BEAD_VARIANTS }, (_, i): [string, () => K.KitSound] => [`bead ${i}`, () => K.renderBead(i)]),
-    ...Array.from({ length: K.PAGE_VARIANTS }, (_, i): [string, () => K.KitSound] => [`page ${i}`, () => K.renderPageTurn(i)]),
+    ...(['pothi', 'patla', 'karara'] as const).flatMap((id) =>
+      [0, 1, 2].map((v): [string, () => K.KitSound] => [`page ${id} ${v}`, () => renderPaper(id, v, 0.69)])
+    ),
     ['om', K.renderOm],
     ['low tone', () => K.renderDrone(126.2)],
     ['high tone', () => K.renderDrone(963)],

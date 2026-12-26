@@ -104,7 +104,7 @@ describe('Divya Nagari, the facts', () => {
   it('5. says the next good time, the festival and the moonrise of the Panchang page', () => {
     const f = nagariFacts(at, delhi);
     expect(f.good).toEqual({ now: false, clock: '04:13 PM' });
-    expect(f.moonrise).toBe('04:36 PM');
+    expect(f.moonrise).toBe('04:37 PM');
     expect(f.today?.en).toContain('Dattatreya');
   });
 

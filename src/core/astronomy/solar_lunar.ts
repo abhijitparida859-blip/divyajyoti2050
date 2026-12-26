@@ -1,4 +1,5 @@
-﻿import { toRadians, toDegrees, normalizeDegrees } from './ephemeris';
+﻿import { toRadians, toDegrees, sunDeclinationAndEquationOfTime } from './ephemeris';
+import { getDeltaTSeconds } from './julian';
 import { getCivilDateParts, getCivilDatePartsIn, getClockMinutesIn, isDateCarrier } from './istTime';
 
 export interface SunTimes {
@@ -12,7 +13,8 @@ export interface SunTimes {
 }
 
 /**
- * Accurate Sunrise / Sunset Calculation using NOAA Solar Formulas
+ * Sunrise and sunset (upper edge of the Sun, 34' of refraction) from the app's own Sun position,
+ * within a few seconds of Swiss Ephemeris in India (`sunAccuracy.test.ts`).
  *
  * `timezoneOffsetMinutes` is the civil timezone the returned clock strings are
  * expressed in. It defaults to the host offset for backward compatibility, but
@@ -35,46 +37,32 @@ export function calculateSunTimes(
   const civil = isDateCarrier(date)
     ? getCivilDateParts(date)
     : getCivilDatePartsIn(date, timezoneOffsetMinutes);
-  // Exact 1-based day-of-year (1 on Jan 1 ... 365/366 on Dec 31) in civil calendar,
-  // avoiding negative timezone shift against UTC start-of-year.
-  const isLeapYear = (civil.year % 4 === 0 && civil.year % 100 !== 0) || civil.year % 400 === 0;
-  const daysInYear = isLeapYear ? 366 : 365;
-  const civilUtcMs = Date.UTC(civil.year, civil.month, civil.day);
-  const startOfYearMs = Date.UTC(civil.year, 0, 1);
-  const dayOfYear = Math.floor((civilUtcMs - startOfYearMs) / 86400000) + 1;
-
-  // Fractional year in radians, always at noon of the civil day, so one date has one sunrise
-  // whatever moment of that day is passed in.
-  const gamma = (2 * Math.PI / daysInYear) * (dayOfYear - 1);
-
-  // Equation of time in minutes
-  const eqtime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
-    - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
-
-  // Solar declination angle in radians
-  const decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
-    - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma);
-
-  // Hour angle for sunrise/sunset (solar zenith = 90.833° for atmospheric refraction)
-  const zenithRad = toRadians(90.833);
+  // Everything is counted from 0h UT of the civil day, so one date has one sunrise whatever moment is passed in.
+  const jd0 = Date.UTC(civil.year, civil.month, civil.day) / 86400000 + 2440587.5;
+  const deltaT = getDeltaTSeconds(civil.year + (civil.month + 0.5) / 12);
+  const zenithCos = Math.cos(toRadians(90.833)); // upper edge of the Sun, 34' of refraction
   const latRad = toRadians(latitude);
 
-  const cosHA = (Math.cos(zenithRad) / (Math.cos(latRad) * Math.cos(decl))) - (Math.tan(latRad) * Math.tan(decl));
+  const noonAt = (utMin: number) => 720 - 4 * longitude - sunDeclinationAndEquationOfTime(jd0 + utMin / 1440, deltaT).equationOfTime;
+  const solarNoonUTC = noonAt(720 - 4 * longitude);
 
-  let haDeg = 90;
-  if (cosHA >= 1) {
-    haDeg = 0; // Polar night
-  } else if (cosHA <= -1) {
-    haDeg = 180; // Midnight sun
-  } else {
-    haDeg = toDegrees(Math.acos(cosHA));
-  }
+  /** Half of the day's arc in degrees for the declination at that moment; 0 = Sun never rises, 180 = never sets. */
+  const halfArcAt = (utMin: number) => {
+    const decl = toRadians(sunDeclinationAndEquationOfTime(jd0 + utMin / 1440, deltaT).declination);
+    const cosHA = zenithCos / (Math.cos(latRad) * Math.cos(decl)) - Math.tan(latRad) * Math.tan(decl);
+    return cosHA >= 1 ? 0 : cosHA <= -1 ? 180 : toDegrees(Math.acos(cosHA));
+  };
+  /** The Sun moves while the day goes on, so sunrise and sunset are each worked out at their own moment. */
+  const edgeOfDay = (side: -1 | 1) => {
+    const noonArc = halfArcAt(solarNoonUTC);
+    let at = solarNoonUTC + side * noonArc * 4;
+    if (noonArc === 0 || noonArc === 180) return at;
+    for (let i = 0; i < 3; i++) at = noonAt(at) + side * halfArcAt(at) * 4;
+    return at;
+  };
 
-  // Solar noon in UTC minutes
-  const solarNoonUTC = 720 - 4 * longitude - eqtime;
-
-  const sunriseMinutes = solarNoonUTC - haDeg * 4 + timezoneOffsetMinutes;
-  const sunsetMinutes = solarNoonUTC + haDeg * 4 + timezoneOffsetMinutes;
+  const sunriseMinutes = edgeOfDay(-1) + timezoneOffsetMinutes;
+  const sunsetMinutes = edgeOfDay(1) + timezoneOffsetMinutes;
   const noonMinutes = solarNoonUTC + timezoneOffsetMinutes;
 
   function minutesToTimeString(totalMinutes: number): string {
@@ -93,7 +81,7 @@ export function calculateSunTimes(
     sunrise: minutesToTimeString(sunriseMinutes),
     sunset: minutesToTimeString(sunsetMinutes),
     solarNoon: minutesToTimeString(noonMinutes),
-    dayLengthMinutes: Math.round(haDeg * 8),
+    dayLengthMinutes: Math.round(sunsetMinutes - sunriseMinutes),
     sunriseMinutes: normMod(sunriseMinutes),
     sunsetMinutes: normMod(sunsetMinutes),
     solarNoonMinutes: normMod(noonMinutes)

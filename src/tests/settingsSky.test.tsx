@@ -43,7 +43,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('nothing of the old Settings is lost', () => {
   it('every old tool still has its button or its page', () => {
-    const all = files.sheet + files.home + read('src/components/settings/ThemeMirror.tsx') + read('src/components/settings/BellPicker.tsx') + read('src/components/settings/AboutAppSheet.tsx');
+    const all = files.sheet + files.home + read('src/components/settings/ThemeMirror.tsx') + read('src/components/settings/BellPicker.tsx') + read('src/components/settings/AboutAppSheet.tsx') + read('src/components/book/BookSettings.tsx');
     for (const id of [
       'settings-profile', 'settings-search', 'settings-language-${', 'settings-city-btn', 'settings-gps-btn', 'settings-theme-${', 'settings-text-${',
       'settings-zoom-lens', 'settings-page-turn-${', 'settings-page-turn-speed', 'settings-notify-web', 'settings-morning', 'settings-family-dates',

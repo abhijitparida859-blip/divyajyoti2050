@@ -1,6 +1,7 @@
 // The open book: the pages lying flat and the page that is being turned (see useBookTurn).
 import React from 'react';
-import { type SheetPage, flipLayout } from '../panjika/bookFlip';
+import { type SheetPage, flipLayout, slideLayout } from '../panjika/bookFlip';
+import { isBookMotionCalm } from './BookOpening';
 import type { BookTurn } from './useBookTurn';
 
 /** Half the gap between the two pages of a spread (gap-1.5 = 0.375rem): the spine runs through it. */
@@ -42,10 +43,13 @@ interface Props {
 }
 
 export const BookStage: React.FC<Props> = ({ turn, total, testId, sizer, renderSheet, className = '', style, onClick, depth = 1 }) => {
-  const { isSpread, viewStart, flip, bookRef, leafRef, frontShadeRef, backShadeRef, castRef, landRef, curl, faceRef, flapRef, flapShadeRef, foldShadeRef } = turn;
+  const { isSpread, viewStart, flip, bookRef, leafRef, frontShadeRef, backShadeRef, castRef, landRef, curl, slide, faceRef, flapRef, flapShadeRef, foldShadeRef } = turn;
   const columns = isSpread ? 'grid-cols-2 gap-1.5' : 'grid-cols-1';
-  const layout = flip ? flipLayout(flip, total, isSpread) : null;
-  const baseSheets: SheetPage[] = layout ? layout.base : isSpread ? [viewStart, viewStart + 1 < total ? viewStart + 1 : null] : [viewStart];
+  const sliding = flip && slide ? slideLayout(flip, total, isSpread) : null;
+  const layout = flip && !slide ? flipLayout(flip, total, isSpread) : null;
+  /** Weak phone or calm motion: the curl without its soft shadow and the print showing through. */
+  const light = !!flip && isBookMotionCalm();
+  const baseSheets: SheetPage[] = sliding ? sliding.base : layout ? layout.base : isSpread ? [viewStart, viewStart + 1 < total ? viewStart + 1 : null] : [viewStart];
   return (
     <div ref={bookRef} className={`mx-auto grid ${className}`} style={style} onClick={onClick}>
       {/* Every page, stacked invisibly in one cell: the book keeps the height of its
@@ -78,6 +82,20 @@ export const BookStage: React.FC<Props> = ({ turn, total, testId, sizer, renderS
         })}
       </div>
 
+      {/* The sliding sheet: only one flat layer moves, the lightest turn there is */}
+      {sliding && flip && (
+        <div key={flip.id} aria-hidden="true" data-testid={`${testId}-slide`} className="pointer-events-none [grid-area:1/1] grid grid-cols-1 overflow-hidden rounded-[0.5rem]">
+          <div ref={leafRef} className={`grid min-w-0 items-stretch ${columns}`} style={{ willChange: 'transform' }}>
+            {sliding.moving.map((pg, col) => (
+              <div key={col} className="relative grid min-w-0 grid-cols-1 items-stretch">
+                {renderSheet(pg, false)}
+                <LeafGutter spineOnRight={isSpread && col === 0} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* The turning leaf: a sheet with a page on each side, swinging round the spine */}
       {layout && flip && (
         <div
@@ -105,7 +123,7 @@ export const BookStage: React.FC<Props> = ({ turn, total, testId, sizer, renderS
             {curl && (
               <div
                 className="relative grid min-w-0 grid-cols-1 items-stretch [grid-area:1/1]"
-                style={{ transformStyle: 'flat', filter: 'drop-shadow(-5px 6px 9px rgb(40 25 10 / 0.38))', zIndex: 2 }}
+                style={{ transformStyle: 'flat', filter: light ? undefined : 'drop-shadow(-5px 6px 9px rgb(40 25 10 / 0.38))', zIndex: 2 }}
               >
                 {/* The folded-over corner: the back of the paper, mirrored across the fold. */}
                 <div
@@ -114,7 +132,7 @@ export const BookStage: React.FC<Props> = ({ turn, total, testId, sizer, renderS
                   className="absolute inset-0 overflow-hidden rounded-[0.5rem]"
                   style={{ transformOrigin: '0 0', visibility: 'hidden', background: '#f7eedb', willChange: 'transform, clip-path' }}
                 >
-                  <div className="grid h-full opacity-[0.12]">{renderSheet(layout.front, false)}</div>
+                  {!light && <div className="grid h-full opacity-[0.12]">{renderSheet(layout.front, false)}</div>}
                   <div ref={flapShadeRef} className="absolute inset-0" />
                 </div>
               </div>

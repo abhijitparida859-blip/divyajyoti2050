@@ -240,7 +240,7 @@ export const FestivalVratList: React.FC<Props> = React.memo(({
                         {L('ସରକାରୀ ଛୁଟି', 'सरकारी छुट्टी', 'Govt holiday')}
                       </span>
                     )}
-                    {e.note[language] && <span className="text-sm text-dj-muted leading-snug line-clamp-2">{e.note[language]}</span>}
+                    {e.note[language] && <span className={`text-sm text-dj-muted leading-snug whitespace-pre-line ${e.note[language].includes('\n') ? 'line-clamp-3' : 'line-clamp-2'}`}>{e.note[language]}</span>}
                     {e.moonrise && (
                       <span className="block text-sm leading-snug tabular-nums">
                         {L('ଚନ୍ଦ୍ରୋଦୟ', 'चंद्रोदय', 'Moonrise')}: {formatTime(e.moonrise)}

@@ -8,7 +8,7 @@
 //  with calculateSiderealLongitudes (Lahiri sidereal) and refined by bisection.
 // ============================================================================
 
-import { calculateLunarNodesSidereal, calculateSiderealLongitudes, normalizeDegrees } from './ephemeris';
+import { calculateLunarNodesSidereal, calculateSiderealLongitudes, calculateSunMoonSidereal, normalizeDegrees } from './ephemeris';
 
 export type GrahaField = 'sun' | 'moon' | 'mars' | 'mercury' | 'jupiter' | 'venus' | 'saturn' | 'rahu' | 'ketu';
 
@@ -21,6 +21,7 @@ export const rashiIndexOf = (lon: number): number => Math.floor(normalizeDegrees
 
 export function longitudeAt(field: GrahaField, at: Date | number): number {
   const d = typeof at === 'number' ? new Date(at) : at;
+  if (field === 'sun' || field === 'moon') return calculateSunMoonSidereal(d)[field];
   return normalizeDegrees(calculateSiderealLongitudes(d)[field]);
 }
 
@@ -58,10 +59,9 @@ const SIGN_SCAN: Record<GrahaField, { step: number; horizon: number }> = {
 /**
  * How precisely a Rashi-change moment may be shown, from checks against published Panchang
  * dates and NASA/JPL Horizons (src/tests/grahaGochar.test.ts, src/tests/ephemerisJpl.test.ts):
- * Sun / Moon / Venus to the minute; the others by date. Guru and Shani now follow JPL DE441
- * closely: their 220 Rashi changes of 1990–2080 come within 3.5 h (median 11 / 23 min), and the
- * IST date matches in 217 of them — only changes within a few hours of midnight can land a day
- * off, so no clock time is shown for them.
+ * Sun / Moon / Venus with the time; the others by date (Swiss Ephemeris, 23 Dec 2026: Sun and Moon within
+ * a minute, Venus, Mars and Mercury within 3 minutes; Guru and Shani move so slowly that a second of arc
+ * is some minutes, so no clock time is shown for them).
  */
 export const INGRESS_PRECISION: Record<GrahaField, 'time' | 'date'> = {
   sun: 'time',
@@ -103,7 +103,8 @@ function scanSignChange(lonAt: (t: number) => number, step: number, horizon: num
     }
     let lo = inside;
     let hi = t;
-    while (Math.abs(hi - lo) > MINUTE_MS) {
+    // To 50 ms, so that two cards that start from different moments show the same minute
+    while (Math.abs(hi - lo) > 50) {
       const mid = (lo + hi) / 2;
       if (rashiIndexOf(lonAt(mid)) === r0) lo = mid;
       else hi = mid;
@@ -145,7 +146,7 @@ const STATION_SCAN: Record<StationGraha, { step: number; horizon: number }> = {
 export const isStationGraha = (field: GrahaField): field is StationGraha => field in STATION_SCAN;
 
 export interface Station {
-  /** Day the graha stands still and turns (to the hour). */
+  /** The moment the graha stands still and turns. */
   at: Date;
   becomes: 'retro' | 'direct';
 }
@@ -165,7 +166,7 @@ export function findNextStation(field: GrahaField, from: Date): Station | null {
     }
     let lo = same;
     let hi = t;
-    while (hi - lo > 3600000) {
+    while (hi - lo > MINUTE_MS) {
       const mid = (lo + hi) / 2;
       if (dailyMotion(field, mid) < 0 === retro0) lo = mid;
       else hi = mid;

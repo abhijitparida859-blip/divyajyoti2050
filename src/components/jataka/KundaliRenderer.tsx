@@ -55,6 +55,8 @@ import { KundaliPdfTheme, KundaliPrintView, PrintOrientation } from './KundaliPr
 import { BookScreen } from '../book/BookScreen';
 import { BookCover } from '../book/BookCover';
 import { PrintControls, PrintMode, ShareProfileMeta } from './PrintControls';
+import { KUNDALI_BOOK_IDS, kundaliBookChoices } from './kundaliBooks';
+import { readBookChoice, saveBookChoice } from '../book/bookChoice';
 import { ViralKundaliCardModal } from './ViralKundaliCardModal';
 import { KundaliChartsView } from './KundaliChartsView';
 import { VargottamaPowerMatrixView } from './VargottamaPowerMatrixView';
@@ -333,7 +335,11 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
   const [isViralCardOpen, setIsViralCardOpen] = useState(false);
   const [isSampleActive, setIsSampleActive] = useState(false);
   // 4 print editions: short (essentials) • full (whole life book) • year (chosen year, day-by-day) • maha (great book, every reading with its source)
-  const [printMode, setPrintMode] = useState<PrintMode>('short');
+  const [printMode, setPrintMode] = useState<PrintMode>(() => readBookChoice('kundali', KUNDALI_BOOK_IDS, 'short'));
+  const pickBook = (m: PrintMode) => {
+    setPrintMode(m);
+    saveBookChoice('kundali', m);
+  };
   const [printYear, setPrintYear] = useState<number>(new Date().getFullYear());
   const [printOrientation, setPrintOrientation] = useState<PrintOrientation>('portrait');
   const [pdfTheme, setPdfTheme] = useState<KundaliPdfTheme>(() => {
@@ -1377,7 +1383,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
               year={printYear}
               orientation={printOrientation}
               pdfTheme={pdfTheme}
-              onModeChange={setPrintMode}
+              onModeChange={pickBook}
               onYearChange={setPrintYear}
               onOrientationChange={setPrintOrientation}
               onPdfThemeChange={handlePdfThemeChange}
@@ -1974,6 +1980,12 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
         rememberKey={`kundali|${nativeName.trim()}|${effectiveBirthDateStr}|${birthTimeStr}|${printMode}|${printMode === 'year' ? printYear : ''}|${printOrientation}`}
         pageSelector=".kundali-sheet-page"
         headingSelector="[data-book-head]"
+        books={{
+          label: language === 'or' ? 'କେଉଁ କୁଣ୍ଡଳୀ ପୁସ୍ତକ' : language === 'hi' ? 'कौन सी कुण्डली पुस्तक' : 'Which Kundali book',
+          value: printMode,
+          items: kundaliBookChoices({ language, num: (v) => formatNumber(v), year: printYear, birthYear: Number(effectiveBirthDateStr.slice(0, 4)), onYear: setPrintYear }),
+          onPick: (id) => pickBook(id as PrintMode),
+        }}
         wall={
           bookClosed
             ? {
@@ -2025,7 +2037,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                 year={printYear}
                 orientation={printOrientation}
                 pdfTheme={pdfTheme}
-                onModeChange={setPrintMode}
+                onModeChange={pickBook}
                 onYearChange={setPrintYear}
                 onOrientationChange={setPrintOrientation}
                 onPdfThemeChange={handlePdfThemeChange}
@@ -2035,6 +2047,7 @@ export const KundaliRenderer: React.FC<{ onNavigate?: (tab: NavTab) => void }> =
                 }}
                 onPrint={executePrint}
                 isPreviewModal
+                hideBooks
                 isSample={isSampleActive}
                 shareProfile={shareProfileMeta}
                 ensureOffscreenSheet={ensureOffscreenSheet}

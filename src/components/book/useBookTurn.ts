@@ -5,9 +5,9 @@
 //  BookStage draws it. Refs only, so 60 fps updates never re-render React.
 // ============================================================================
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type BookFlip, type FlipDir, flipDurationMs, flipEase, flipPose, shouldCompleteDrag } from '../panjika/bookFlip';
-import { applyCurl, curlEase, turnMs, usePageTurn } from '../../core/ui/pageTurn';
-import { playPageTurnSound } from '../../core/audio/pageTurnSound';
+import { type BookFlip, type FlipDir, flipDurationMs, flipEase, flipPose, shouldCompleteDrag, slideAt } from '../panjika/bookFlip';
+import { type CurlGrip, applyCurl, curlEase, curlHold, restMs, styleMs, turnMs, usePageTurn } from '../../core/ui/pageTurn';
+import { playPageTurnSound, warmPageSound } from '../../core/audio/pageTurnSound';
 
 type TurnRequest = { step: FlipDir } | { jump: number };
 interface DragState {
@@ -19,6 +19,11 @@ interface DragState {
   dir: FlipDir;
   /** Finger travel (px) that turns the page fully. */
   span: number;
+  /** The page on the screen when it was picked up. */
+  left: number;
+  top: number;
+  w: number;
+  h: number;
   lastX: number;
   lastT: number;
   /** Speed towards the turn, px per ms (smoothed). */
@@ -31,6 +36,8 @@ const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Share of the width at each side that answers a tap. */
+const EDGE_TAP = 0.17;
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
 interface Options {
@@ -44,9 +51,11 @@ interface Options {
   bookKey?: string;
   /** False while a drag must move an enlarged page instead of turning it. */
   canDrag?: () => boolean;
+  /** A full-screen book: its sound is made ready as it opens (a book on a page waits for the first touch). */
+  warm?: boolean;
 }
 
-export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', startAt = 0, bookKey = '', canDrag }: Options) {
+export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', startAt = 0, bookKey = '', canDrag, warm }: Options) {
   const [isSpread, setIsSpread] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(spreadQuery).matches : false
   );
@@ -87,6 +96,18 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
   const flapShadeRef = useRef<HTMLDivElement | null>(null);
   const foldShadeRef = useRef<HTMLDivElement | null>(null);
   const curlSizeRef = useRef({ id: -1, w: 320, h: 480 });
+  /** The stage's perspective in page widths, measured once per turn (offsetWidth ignores the swing). */
+  const swingDepthRef = useRef({ id: -1, depth: Infinity });
+  /** Where the finger holds a curling page; after it lets go the hold fades out on the way to `to`. */
+  const gripRef = useRef<{ grip: CurlGrip; from: number | null; to: number } | null>(null);
+  const slideOn = turnPref.style === 'slide';
+  const slideRef = useRef(slideOn);
+  slideRef.current = slideOn;
+  const styleRef = useRef(turnPref.style);
+  // Two pages side by side have no room for the curl: they swing.
+  styleRef.current = turnPref.style === 'curl' && isSpread ? 'swing' : turnPref.style;
+  /** How long a page turned by a button moves. */
+  const autoMs = useCallback((quick?: boolean) => turnMs(styleMs(flipDurationMs(liveRef.current.spread, quick), styleRef.current)), []);
 
   const paint = useCallback((p: number) => {
     const f = flipRef.current;
@@ -98,12 +119,28 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
         curlSizeRef.current = { id: f.id, w: box.width || 320, h: box.height || 480 };
       }
       const { w, h } = curlSizeRef.current;
+      const held = gripRef.current;
+      const hold = !held || held.from === null || held.from === held.to ? 1 : Math.min(1, Math.max(0, (held.to - p) / (held.to - held.from)));
       leaf.style.transform = 'none';
-      applyCurl({ keep: faceRef.current, flap: flapRef.current, flapShade: flapShadeRef.current, foldShade: foldShadeRef.current }, f.dir === 'next' ? p : 1 - p, w, h);
+      applyCurl(
+        { keep: faceRef.current, flap: flapRef.current, flapShade: flapShadeRef.current, foldShade: foldShadeRef.current },
+        f.dir === 'next' ? p : 1 - p,
+        w,
+        h,
+        held ? { ...held.grip, dy: held.grip.dy * hold } : undefined
+      );
       if (castRef.current) castRef.current.style.opacity = '0';
       return;
     }
-    const pose = flipPose(p, f.dir, liveRef.current.spread);
+    if (slideRef.current) {
+      leaf.style.transform = `translate3d(${(slideAt(p, f.dir) * 100).toFixed(2)}%, 0, 0)`;
+      return;
+    }
+    if (swingDepthRef.current.id !== f.id) {
+      const px = parseFloat(leaf.parentElement?.style.perspective ?? '');
+      swingDepthRef.current = { id: f.id, depth: px > 0 && leaf.offsetWidth > 0 ? px / leaf.offsetWidth : Infinity };
+    }
+    const pose = flipPose(p, f.dir, liveRef.current.spread, swingDepthRef.current.depth);
     leaf.style.transform = `rotateY(${pose.rotateDeg.toFixed(2)}deg)`;
     const shade = pose.leafShade.toFixed(3);
     if (frontShadeRef.current) frontShadeRef.current.style.opacity = shade;
@@ -168,9 +205,11 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
     const f: BookFlip = { id: ++flipIdRef.current, dir, from, to, mode, quick };
     flipRef.current = f;
     progressRef.current = 0;
+    gripRef.current = null;
     setFlip(f);
-    playPageTurnSound();
-  }, []);
+    if (mode === 'auto') playPageTurnSound(autoMs(quick));
+    else playPageTurnSound(undefined, 'lift');
+  }, [autoMs]);
 
   /** Next queued turn (as the first page of its view), or null. */
   const takeQueued = useCallback((): number | null => {
@@ -242,7 +281,7 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
     paint(progressRef.current);
     if (f.mode === 'auto') {
       const spread = liveRef.current.spread;
-      animateTo(1, turnMs(flipDurationMs(spread, f.quick) * (curlRef.current ? 1.15 : 1)), curlRef.current ? curlEase : (t) => flipEase(t, f.dir, spread), finishFlip);
+      animateTo(1, autoMs(f.quick), styleRef.current === 'swing' ? (t) => flipEase(t, f.dir, spread) : curlEase, finishFlip);
     }
   }, [flip?.id]);
 
@@ -305,6 +344,12 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
     };
   }, [open, settleNow, spreadQuery]);
 
+  // The full-screen books ask for the paper sound early, so that their first page already has it.
+  const manyPages = total > 1;
+  useEffect(() => {
+    if (open && warm && manyPages) warmPageSound(autoMs());
+  }, [open, warm, manyPages, turnPref, autoMs]);
+
   // A fresh book opens on its first page (or where the reader stopped).
   const startRef = useRef(startAt);
   startRef.current = startAt;
@@ -319,6 +364,7 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (dragRef.current?.state === 'drag') return;
     if (canDrag && !canDrag()) return;
+    if (liveRef.current.total > 1) warmPageSound(autoMs());
     dragRef.current = {
       id: e.pointerId,
       x0: e.clientX,
@@ -326,6 +372,10 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
       state: 'pending',
       dir: 'next',
       span: 1,
+      left: 0,
+      top: 0,
+      w: 1,
+      h: 1,
       lastX: e.clientX,
       lastT: e.timeStamp,
       v: 0,
@@ -359,8 +409,10 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
         d.state = 'off';
         return;
       }
-      const width = bookRef.current?.getBoundingClientRect().width || 320;
-      d.span = live.spread ? width * 0.7 : width;
+      const box = bookRef.current?.getBoundingClientRect();
+      const width = box?.width || 320;
+      d.span = live.spread && !slideRef.current ? width * 0.7 : width;
+      Object.assign(d, { left: box?.left ?? 0, top: box?.top ?? 0, w: width, h: box?.height || 480 });
       d.state = 'drag';
       d.dir = dir;
       d.lastX = e.clientX;
@@ -378,7 +430,13 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
       if (dt > 0) d.v = d.v * 0.6 + (toward(e.clientX - d.lastX) / dt) * 0.4;
       d.lastX = e.clientX;
       d.lastT = e.timeStamp;
-      const p = Math.max(0, Math.min(1, toward(dx) / d.span));
+      let p = Math.max(0, Math.min(1, toward(dx) / d.span));
+      if (curlRef.current) {
+        // Bent paper lies under the finger, lifted where it is held.
+        const held = curlHold({ dir: d.dir, w: d.w, h: d.h, x0: d.x0 - d.left, y0: d.y0 - d.top, x: d.x0 + (toward(dx) > 0 ? dx : 0) - d.left, y: e.clientY - d.top });
+        p = held.p;
+        gripRef.current = { grip: held.grip, from: null, to: 1 };
+      }
       progressRef.current = p;
       paint(p);
     }
@@ -394,10 +452,15 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
         suppressClickRef.current = false;
       }, 0);
       const p = progressRef.current;
-      const done = !cancelled && shouldCompleteDrag(p, d.v);
-      const rest = done ? 1 - p : p;
-      const ms = Math.max(140, rest * (liveRef.current.spread ? 620 : 480));
-      animateTo(done ? 1 : 0, turnMs(ms), easeOutCubic, done ? finishFlip : cancelFlip);
+      const gone = (d.dir === 'next' ? d.x0 - e.clientX : e.clientX - d.x0) / d.span;
+      const done = !cancelled && shouldCompleteDrag(gone, d.v);
+      const to = done ? 1 : 0;
+      const rest = Math.abs(to - p);
+      if (gripRef.current) Object.assign(gripRef.current, { from: p, to });
+      const ms = turnMs(restMs(rest * d.span, liveRef.current.spread ? 620 : curlRef.current ? 560 : 480, d.span, done ? d.v : 0));
+      // Eased out, the page lies almost still a little before the end: that is when it is heard to land.
+      if (rest > 0.03) playPageTurnSound(ms * 0.8, 'fall', done ? 1 : 0.5);
+      animateTo(to, ms, easeOutCubic, done ? finishFlip : cancelFlip);
       return;
     }
     if (d.state === 'pending' && !d.animate && !cancelled) {
@@ -407,10 +470,24 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
     }
   };
 
+  /** A tap near the left or right edge of the reading area turns the page (Settings → Page turn). True when it did. */
+  const edgeTap = (e: React.MouseEvent<HTMLElement>): boolean => {
+    if (!turnPref.edgeTap || e.defaultPrevented || (canDrag && !canDrag())) return false;
+    if ((e.target as Element | null)?.closest?.('button, a, input, select, textarea, label, summary, [role="button"]')) return false;
+    const box = (scrollRef.current ?? bookRef.current)?.getBoundingClientRect();
+    if (!box || box.width < 1) return false;
+    const at = (e.clientX - box.left) / box.width;
+    if (at > EDGE_TAP && at < 1 - EDGE_TAP) return false;
+    if (at <= EDGE_TAP ? !canPrev && !flip : !canNext && !flip) return false;
+    requestTurn({ step: at <= EDGE_TAP ? 'prev' : 'next' });
+    return true;
+  };
+
   return {
     isSpread,
     viewStart,
     flip,
+    edgeTap,
     canPrev,
     canNext,
     goNext,
@@ -425,6 +502,7 @@ export function useBookTurn({ open, total, spreadQuery = '(min-width: 768px)', s
     castRef,
     landRef,
     curl: curlOn,
+    slide: slideOn,
     faceRef,
     flapRef,
     flapShadeRef,

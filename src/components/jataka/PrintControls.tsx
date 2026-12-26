@@ -11,6 +11,7 @@ import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { fitKundaliPages } from '../../core/ui/sheetFit';
+import { KUNDALI_BOOK_NAME, kundaliBookYears } from './kundaliBooks';
 import {
   FileText,
   BookOpen,
@@ -57,6 +58,8 @@ interface Props {
   onOpenViralCard?: () => void;
   onPrint: () => void;
   isPreviewModal?: boolean;
+  /** The open book already shows its four books above the page: no second row of them here. */
+  hideBooks?: boolean;
   /** The sample chart: its books can be read but are never sold. */
   isSample?: boolean;
   shareProfile?: ShareProfileMeta;
@@ -110,6 +113,7 @@ export const PrintControls: React.FC<Props> = ({
   onOpenViralCard,
   onPrint,
   isPreviewModal = false,
+  hideBooks = false,
   isSample = false,
   shareProfile,
   ensureOffscreenSheet,
@@ -156,10 +160,7 @@ export const PrintControls: React.FC<Props> = ({
   const openExternal = (u: string) => window.open(u, '_blank', 'noopener,noreferrer');
 
   const birthYear = Number(chartData.dateTime.slice(0, 4)) || 1990;
-  const years: number[] = [];
-  const startYear = Math.min(1900, birthYear);
-  const endYear = 2150;
-  for (let y = startYear; y <= endYear; y++) years.push(y);
+  const years = kundaliBookYears(birthYear);
 
   const findBookEl = async (): Promise<HTMLElement | null> => {
     if (ensureOffscreenSheet) {
@@ -472,10 +473,10 @@ export const PrintControls: React.FC<Props> = ({
   const sharePdf = () => guardExportAction('share');
 
   const T = {
-    maha: L('ମହା ଗ୍ରନ୍ଥ', 'महा ग्रंथ', 'Great Book'),
-    short: L('ସଂକ୍ଷିପ୍ତ', 'संक्षिप्त', 'Short'),
-    full: L('ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ', 'संपूर्ण जीवन', 'Full Life'),
-    year: L('ବର୍ଷ', 'वर्ष', 'Year'),
+    maha: KUNDALI_BOOK_NAME.maha[language],
+    short: KUNDALI_BOOK_NAME.short[language],
+    full: KUNDALI_BOOK_NAME.full[language],
+    year: KUNDALI_BOOK_NAME.year[language],
     portrait: L('ଭୂଲମ୍ବ (Portrait)', 'ऊर्ध्वाधर (Portrait)', 'Portrait'),
     landscape: L('ଭୂସମାନ୍ତର (Landscape)', 'क्षैतिज (Landscape)', 'Landscape'),
     shortHint: L('୬ଟି A4 ପୃଷ୍ଠା: କବର, ପଞ୍ଚାଙ୍ଗ, D1/D9, ଦଶା, ଯୋଗ, ବଳ ଓ ଜୀବନର କ୍ଷେତ୍ର', '६ A4 पृष्ठ: कवर, पंचांग, D1/D9, दशा, योग, बल व जीवन के क्षेत्र', '6 A4 pages: cover, Panchang, D1/D9, dasha, yogas, strength and areas of life'),
@@ -514,7 +515,7 @@ export const PrintControls: React.FC<Props> = ({
       {/* Row 1: Edition Switcher + A4 Orientation + Primary Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl overflow-hidden border border-dj-accent/40">
+          {!hideBooks && <div className="flex rounded-xl overflow-hidden border border-dj-accent/40">
             {modes.map(m => (
               <button
                 key={m.id}
@@ -529,9 +530,9 @@ export const PrintControls: React.FC<Props> = ({
                 <span>{m.label}</span>
               </button>
             ))}
-          </div>
+          </div>}
 
-          {mode === 'year' && (
+          {!hideBooks && mode === 'year' && (
             <select
               value={year}
               onChange={e => onYearChange(Number(e.target.value))}

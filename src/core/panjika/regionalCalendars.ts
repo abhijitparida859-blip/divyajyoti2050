@@ -1,4 +1,4 @@
-import { calculatePlanetaryPositions, normalizeDegrees } from '../astronomy/ephemeris';
+import { calculateSunMoonSidereal, normalizeDegrees } from '../astronomy/ephemeris';
 import { timeRange } from '../ui/timeRange';
 import { calculateSunTimes } from '../astronomy/solar_lunar';
 import {
@@ -339,7 +339,7 @@ export function findExactSankrantiInstant(year: number, rashiIdx: number): Date 
   const targetDeg = normRashi * 30;
 
   for (let i = 0; i < 10; i++) {
-    const sunDeg = normalizeDegrees(calculatePlanetaryPositions(new Date(t)).sun);
+    const sunDeg = normalizeDegrees(calculateSunMoonSidereal(new Date(t)).sun);
     const diff = wrapSigned180(sunDeg - targetDeg);
     t -= (diff / 0.98564736) * 86400000;
   }
@@ -389,7 +389,7 @@ export function computeMonthStartForSankranti(
   if (rule === 'odisha_sunrise') {
     const srInstant = istInstantFromMinutes(dSank, srMin);
     const sunRashiAtSunrise =
-      Math.floor(normalizeDegrees(calculatePlanetaryPositions(srInstant).sun) / 30) % 12;
+      Math.floor(normalizeDegrees(calculateSunMoonSidereal(srInstant).sun) / 30) % 12;
     return sunRashiAtSunrise === rashiIdx ? dSank : addCivilDays(dSank, 1);
   }
 
@@ -420,7 +420,7 @@ export function computeMonthStartForSankranti(
  */
 export interface SankrantiObservanceRule {
   rule: RegionalSankrantiRule;
-  offsetDays: 0 | -1;
+  offsetDays: 0 | -1 | 1;
 }
 
 export interface ObservedSankrantiWindow {
@@ -434,7 +434,7 @@ export interface ObservedSankrantiWindow {
 }
 
 const sunRashiAt = (instant: Date): number =>
-  Math.floor(normalizeDegrees(calculatePlanetaryPositions(instant).sun) / 30) % 12;
+  Math.floor(normalizeDegrees(calculateSunMoonSidereal(instant).sun) / 30) % 12;
 
 /**
  * Finds which Sankranti (if any) is kept on the day before yesterday, yesterday, today and tomorrow,
@@ -611,7 +611,7 @@ export const GOWRI_NIGHT: readonly (readonly GowriId[])[] = [
   [u, a, r, l, d, s, o, v],
   [a, v, r, l, d, s, o, u],
   [r, l, d, s, o, u, v, a],
-  [l, d, s, o, u, v, a, o],
+  [l, d, s, o, u, v, a, r],
 ];
 const GOWRI_NAME: Partial<Record<GowriId, TrilingualText>> = {
   uthi: { or: 'ଉତ୍ତି', hi: 'उत्ति', en: 'Uthi' },

@@ -88,9 +88,21 @@ export function litMoonPath(r: number, illum: number, waxing: boolean): string {
   return `M0 ${-r} A${r} ${r} 0 0 ${limb} 0 ${r} A${rx} ${r} 0 0 ${back} 0 ${-r} Z`;
 }
 
-export const MoonPhaseDisc: React.FC<{ illum: number; waxing: boolean; ariaLabel: string }> = ({ illum, waxing, ariaLabel }) => (
-  <svg data-testid="moon-phase-disc" viewBox="-40 -40 80 80" role="img" aria-label={ariaLabel} className="h-[4.5rem] w-[4.5rem] shrink-0 rounded-2xl">
-    <rect x="-40" y="-40" width="80" height="80" fill="#0b1030" />
+/** `large`: without its own sky, for the place of the 3D Moon on a phone that cannot draw 3D. */
+export const MoonPhaseDisc: React.FC<{ illum: number; waxing: boolean; ariaLabel: string; large?: boolean }> = ({
+  illum,
+  waxing,
+  ariaLabel,
+  large = false,
+}) => (
+  <svg
+    data-testid="moon-phase-disc"
+    viewBox="-40 -40 80 80"
+    role="img"
+    aria-label={ariaLabel}
+    className={large ? 'h-full w-full' : 'h-[4.5rem] w-[4.5rem] shrink-0 rounded-2xl'}
+  >
+    {!large && <rect x="-40" y="-40" width="80" height="80" fill="#0b1030" />}
     <circle r="27" fill="#2a2f4d" />
     <path d={litMoonPath(27, illum, waxing)} fill="#f4eed8" />
     <g fill="#8d8a86" opacity="0.28">
