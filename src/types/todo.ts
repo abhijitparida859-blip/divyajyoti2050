@@ -11,6 +11,8 @@ export interface TaskSubtask {
   text: string;
   textI18n?: { or: string; hi: string; en: string };
   done: boolean;
+  /** Day (YYYY-MM-DD) of the tick: the steps of a repeating task are open again on the next day. */
+  doneOn?: string;
 }
 
 export interface VedicTask {

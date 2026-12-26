@@ -38,3 +38,18 @@ Har page ki jaanch apna hissa jodti hai. Kuch bhi yahan se aapki haan ke bina na
 - Rashifal ki suchna ka switch Settings → Suchna mein bhi.
 - Backup wapas lane ke baad pooche ki aage bhi apne aap chale ya nahi.
 - Pehli baar phone ki apni bhasha pehle se chuni hui.
+
+## Planner aur alarm (26 Dec 2026)
+
+### Launch se pehle zaroori
+
+| Kya baaki | Kyun | Kya karna hai | Kaun | Mehnat |
+|---|---|---|---|---|
+| Asli phone par alarm: app band, phone lock, restart ke baad, "5 minute baad", ek saath do alarm | cloud mein sirf nakli Android tha | ek phone par paanchon aazmana | local, aap | low |
+
+### Sirf idea
+
+- Kal ka chhoota hua kaam aaj ke page par ek line mein.
+- Kaam ka din, tareekh aur prakaar bhi badal sakein.
+- Panchang ke Muhurat aur Calendar ke shubh din se "is samay kaam rakhein".
+- Jap ya dhyan wale kaam par "shuru karein" button.
