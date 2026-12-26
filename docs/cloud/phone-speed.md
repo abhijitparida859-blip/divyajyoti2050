@@ -57,7 +57,7 @@ aur saans ka chitra user dekh raha hota hai.
 | Jaanch | Natija |
 |---|---|
 | Calendar aur Panchang ka data | 6 shehar (Puri, Delhi, Chennai, Kolkata, Ahmedabad, Guwahati), 3 bhasha, Calendar ke 5 mahine, Panchang ke 15 screen 2 din: 82,329 tukde, **0 alag**. Panchang ke naye sudhaar milane ke baad phir 11,305 tukde, 0 alag |
-| Save kiya hua | Kaam, sankalp, focus ka hisaab, jap, mala, mala ka roop, settings: 8 page 3 baar kholne aur reload ke baad poora, main jaisa. Kundali vault, print dukaan aur parivar ki tithi alag se bharkar nahi parkhi; un files ko chhua nahi gaya |
+| Save kiya hua | Kaam, sankalp, focus ka hisaab, jap, mala, mala ka roop, din ka sankalp (vow), khud jodi jagah, parivar ki tithi, 2 save Kundali (ek photo ke saath), apna profile, settings: 8 page 3 baar kholne aur reload ke baad poora, main jaisa. Print dukaan aur save kiye jode (Milan) alag se bharkar nahi parkhe |
 | Alarm | Apne minute par bajta hai, 1-2 s ke andar, main jaisa. Phone ko di jaane wali alarm list ek akshar bhi nahi badli |
 | Reminder aur home widget | Phone ko di jaane wali list bilkul wahi (3,751 aur 1,999 akshar) |
 | Jap | Apni awaaz ka 108 loop doosre page par bhi chalta aur ginta hai (5 s mein 3 se 9). Main par ruk jata tha |
