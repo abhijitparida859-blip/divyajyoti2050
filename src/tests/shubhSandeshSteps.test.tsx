@@ -4,6 +4,7 @@ import path from 'path';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
+import { setStudioBack, studioStepBack } from '../core/ui/studioBack';
 import { StatusStudio } from '../components/studio/StatusStudio';
 import { calculateOdiaCalendarDay } from '../core/panjika/odia_calendar_engine';
 
@@ -54,17 +55,18 @@ function tagOf(html: string, id: string): string {
 describe('Shubh Sandesh steps', () => {
   beforeEach(() => installMemoryStorage());
 
-  it('1. A fresh open asks for the occasion first; only that step is shown', () => {
+  it('1. A fresh open asks for the occasion first; nothing else is on the screen', () => {
     const html = render('hi');
     expect(html).toContain('किस मौके के लिए भेजना है?');
-    for (const n of [1, 2, 3, 4]) expect(html).toContain(`data-testid="studio-step-${n}"`);
-    expect(tagOf(html, 'studio-step-1')).toContain('aria-current="step"');
     expect(tagOf(html, 'studio-step-occasion')).not.toContain('hidden');
-    for (const id of ['studio-step-design', 'studio-step-details', 'studio-step-send']) expect(tagOf(html, id)).toContain('hidden');
-    // Phones: no preview while the occasion is picked; the send bar waits for step 4
-    expect(tagOf(html, 'studio-preview-col')).toContain('hidden md:block');
-    expect(tagOf(html, 'studio-send-bar')).toContain('hidden');
-    expect(tagOf(html, 'studio-next-bar')).toContain('flex');
+    expect(tagOf(html, 'studio-preview-col')).toContain('class="hidden"');
+    expect(tagOf(html, 'studio-send-bar')).toContain('hidden=""');
+    for (const id of ['names', 'design', 'scene', 'size']) expect(tagOf(html, `studio-panel-${id}`), id).toMatch(/class="[^"]*hidden"/);
+    // No "Next" button and no row of four steps any more
+    expect(html).not.toContain('studio-next-btn');
+    expect(html).not.toContain('studio-steps');
+    // Nothing was made yet, so there is no card to go back to
+    expect(html).not.toContain('studio-resume-btn');
   });
 
   it('2. Every tile of the old strips is still there, now with a picture', () => {
@@ -90,25 +92,47 @@ describe('Shubh Sandesh steps', () => {
     }
   });
 
-  it('3. A page that already chose something opens at the design step', () => {
+  it('3. A page that already chose something opens with the card, its four parts and the Send button', () => {
     for (const extra of [{ initialLayout: 'verse' as const }, { initialFormat: 'royal_video_916' as const }, { initialOccasion: 'festival' as const }]) {
       const html = render('or', extra);
-      expect(tagOf(html, 'studio-step-2')).toContain('aria-current="step"');
-      expect(tagOf(html, 'studio-step-design')).not.toContain('hidden');
+      const video = 'initialFormat' in extra;
       expect(tagOf(html, 'studio-step-occasion')).toContain('hidden');
+      expect(tagOf(html, 'studio-preview-col')).not.toContain('class="hidden"');
+      expect(tagOf(html, 'studio-send-bar')).not.toContain('hidden=""');
+      for (const id of ['names', 'design', 'scene', video ? 'music' : 'size']) expect(html).toContain(`data-testid="studio-panel-tab-${id}"`);
+      expect(html).not.toContain(`data-testid="studio-panel-tab-${video ? 'size' : 'music'}"`);
+      // Phones: the card alone until a part is opened; wide screens show the designs beside it
+      expect(tagOf(html, 'studio-panel-design')).toContain('hidden md:block');
     }
   });
 
-  it('4. Step names and buttons in all three languages; never "Status Studio" on screen', () => {
+  it('4. The parts and buttons in all three languages; never "Status Studio" on screen', () => {
     const want = {
-      or: ['ଅବସର', 'ଡିଜାଇନ୍', 'ନାମ ଓ ଫଟୋ', 'ପଠାନ୍ତୁ', 'ଆଗକୁ: ଡିଜାଇନ୍'],
-      hi: ['मौका', 'डिज़ाइन', 'नाम और फ़ोटो', 'भेजें', 'आगे: डिज़ाइन'],
-      en: ['Occasion', 'Design', 'Name &amp; photo', 'Send', 'Next: design'],
+      or: ['ନାମ-ଫଟୋ', 'ଡିଜାଇନ୍', 'ଦୃଶ୍ୟ-ରଙ୍ଗ', 'ଆକାର', 'ଅନ୍ୟ ଅବସର', 'ଫଟୋ ପଠାନ୍ତୁ'],
+      hi: ['नाम-फ़ोटो', 'डिज़ाइन', 'दृश्य-रंग', 'आकार', 'दूसरा मौका', 'फ़ोटो भेजें'],
+      en: ['Name &amp; photo', 'Design', 'Scene', 'Size', 'Other occasion', 'Send the photo'],
     } as const;
     for (const lang of ['or', 'hi', 'en'] as const) {
-      const html = render(lang);
-      for (const w of want[lang]) expect(html).toContain(w);
+      const html = render(lang, { initialOccasion: 'festival' });
+      for (const w of want[lang]) expect(html, w).toContain(w);
       expect(html).not.toContain('Status Studio');
+    }
+    expect(render('en', { initialOccasion: 'griha_pravesh' })).toContain('Time &amp; place');
+  });
+
+  it('7. Names come first where the card needs them, and the arrow goes from the card to the occasions', () => {
+    const src = fs.readFileSync(path.resolve(__dirname, '../components/studio/StatusStudio.tsx'), 'utf8');
+    expect(src).toContain("m.needsCouple || m.needsRecipient || m.needsVenueTime ? 'names' : null");
+    expect(src).toContain("useBackToClose(canStepBack, 'djStudioMake', toOccasions)");
+    let went = 0;
+    expect(studioStepBack()).toBe(false);
+    setStudioBack(() => void went++);
+    expect(studioStepBack()).toBe(true);
+    setStudioBack(null);
+    expect(studioStepBack()).toBe(false);
+    expect(went).toBe(1);
+    for (const f of ['../components/panjika/ViralPanchangCardModal.tsx', '../components/calendar/OdiaCalendarView.tsx']) {
+      expect(fs.readFileSync(path.resolve(__dirname, f), 'utf8'), f).toContain('if (!studioStepBack())');
     }
   });
 

@@ -34,5 +34,13 @@ Naya test: `src/tests/greetingsAudit.test.tsx` (6 jaanch).
 - Kaan se kuch nahi suna: dhunein sirf naapi hain.
 
 ## Aapse sawal
-Kadam badalne ki tasveer bheji hai: 4 kadam ki jagah 2 (mauka chuno, phir usi panne par naam, design, drishya aur bhejna).
+Kadam badalne ki tasveer par aapne haan kaha, aur wo ban gaya (26 Dec 2026):
+
+- Pehla panna: mauka chuno. Ek touch, aur card khul jata hai. "Aage" button aur 4 kadam ki patti hat gayi.
+- Doosra panna: card hamesha saamne, neeche naam-photo, design, drishya-rang, aakar (video mein sangeet). "Bhejein" aur "Save" hamesha neeche.
+- Janmdin, saalgirah, shraddhanjali aur nyote mein naam ka hissa apne aap khulta hai. Naam bache hon to "Bhejein" pehle wahi maangta hai.
+- Wapas ka teer aur phone ka back button card se mauke par le jate hain, poora panna band nahi karte. Bana hua card "Apne card par lautein" se wapas khulta hai.
+- Koi feature hata nahi.
+
+Jaancha: 360, 390, 800 px, Odia bade akshar, Hindi, English, light aur dark, Panchang aur Calendar dono se. Asli phone par nahi jaancha.
 Abhi bana nahi hai; aapki haan ke baad hi banega.
