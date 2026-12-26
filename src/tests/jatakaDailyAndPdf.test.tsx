@@ -17,7 +17,7 @@ import {
   savePrimaryDailyProfile,
   shouldFireTodayNotification,
 } from '../core/jataka/daily_horoscope_service';
-import { rashifalReminders } from '../core/daily/dailyReminders';
+import { rashifalReminders } from '../core/daily/rashifalReminders';
 import { I18nProvider } from '../localization/i18n';
 import { KundaliPrintView, PrintChartStyle } from '../components/jataka/KundaliPrintView';
 import { PrintControls } from '../components/jataka/PrintControls';

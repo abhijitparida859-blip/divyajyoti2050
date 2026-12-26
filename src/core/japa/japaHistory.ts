@@ -1,7 +1,7 @@
 // Japa history from the real day-by-day counts that the Mala keeps (anushthanaEngine
 // `loadJapaDailyHistory`: { 'YYYY-MM-DD': chants }). Nothing here is made up: a day with no
 // entry counts as 0, and every total is a plain sum of what was tapped on the phone.
-import { formatLocalDateKey } from './anushthanaEngine';
+import { formatLocalDateKey } from './japaDays';
 
 export interface JapaHistoryDay {
   key: string;

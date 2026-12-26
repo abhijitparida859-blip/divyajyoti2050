@@ -9,7 +9,7 @@ import { getBellRingtoneSettings } from '../audio/sacredRingtoneEngine';
 import { loadTithiYaad, tithiYaadReminders, type PlannedReminder } from '../family/tithiYaad';
 import { vratsOfDay } from './sadhanaJourney';
 import { splashDayLine } from '../ui/welcomeSplash';
-import { buildBriefingFromSavedProfile, buildDailyDestinyBriefing, dailyNoteText, loadDailyNotifPrefs, loadPrimaryDailyProfile } from '../jataka/daily_horoscope_service';
+import { loadDailyNotifPrefs, loadPrimaryDailyProfile } from '../jataka/dailyProfile';
 import { type DailyPlace, type Lang, addDays, dateKey, dailyPlace, fromKey, localDigits, readJson, writeJson, announceDailyChange } from './dailyCommon';
 
 export const DAILY_REMINDER_KEY = 'divyajyoti_daily_reminder_v1';
@@ -70,29 +70,12 @@ export function morningReminders(lang: Lang, now: Date, place: DailyPlace, time:
   return out;
 }
 
-/** The daily Rashifal of the saved Kundali at the time the user set, for the coming `MORNING_DAYS` days. */
-export function rashifalReminders(lang: Lang, now: Date): PlannedReminder[] {
-  const prefs = loadDailyNotifPrefs();
-  const profile = prefs.enabled ? loadPrimaryDailyProfile() : null;
-  if (!profile) return [];
-  const [h, m] = prefs.timeHHMM.split(':').map(Number);
-  const { chartData } = buildBriefingFromSavedProfile(profile, now);
-  const out: PlannedReminder[] = [];
-  for (let i = 0; i <= MORNING_DAYS; i++) {
-    const d = addDays(now, i);
-    const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, 0);
-    if (at.getTime() <= now.getTime()) continue;
-    out.push({ id: `rashifal:${dateKey(d)}`, at: at.getTime(), ...dailyNoteText(buildDailyDestinyBriefing(chartData, at), profile.nativeName, lang) });
-  }
-  return out;
-}
-
-/** Everything to send: Family Tithi dates plus the morning notes when turned on. */
-export function buildDailyReminders(lang: Lang, now: Date, place: DailyPlace = dailyPlace()): PlannedReminder[] {
+/** Everything to send: Family Tithi dates, the morning notes when turned on, and the Rashifal notes that were worked out. */
+export function buildDailyReminders(lang: Lang, now: Date, place: DailyPlace = dailyPlace(), rashifal: PlannedReminder[] = []): PlannedReminder[] {
   const s = loadDailyReminderSettings();
   const list = s.family ? [...tithiYaadReminders(lang, loadTithiYaad(), now, place)] : [];
   if (s.morning) list.push(...morningReminders(lang, now, place, s.morningTime));
-  list.push(...rashifalReminders(lang, now));
+  list.push(...rashifal);
   return list.sort((a, b) => a.at - b.at).slice(0, 120);
 }
 
@@ -132,12 +115,25 @@ const LABELS: Record<Lang, { reminderChannel: string; reminderChannelDesc: strin
   en: { reminderChannel: 'Reminders', reminderChannelDesc: 'Family Tithi dates, the morning note and the Rashifal' },
 };
 
-/** Sends the list to the phone. Returns how many were planned (0 in a browser). */
-export function syncDailyReminders(lang: Lang, now: Date = new Date()): number {
+let round = 0;
+
+/**
+ * Sends the list to the phone. Returns how many were planned (0 in a browser). Without a daily
+ * Rashifal the list is sent at once, before the function returns ("Delete all data" reloads the page right after).
+ */
+export async function syncDailyReminders(lang: Lang, now: Date = new Date()): Promise<number> {
   const b = bridge();
   if (!b?.setReminders) return 0;
+  const mine = ++round;
   try {
-    const list = buildDailyReminders(lang, now);
+    let rashifal: PlannedReminder[] = [];
+    if (loadDailyNotifPrefs().enabled && loadPrimaryDailyProfile()) {
+      const engine = await import('./rashifalReminders');
+      // A newer call has the newer language, place and data.
+      if (mine !== round) return 0;
+      rashifal = engine.rashifalReminders(lang, now);
+    }
+    const list = buildDailyReminders(lang, now, dailyPlace(), rashifal);
     const { activeToneId: sound } = getBellRingtoneSettings();
     b.setReminders(JSON.stringify({ labels: LABELS[lang], reminders: list.map((r) => ({ ...r, tab: r.id.startsWith('rashifal:') ? 'jataka' : 'panjika', sound })) }));
     return list.length;

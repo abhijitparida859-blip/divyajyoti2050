@@ -32,7 +32,7 @@ export function useDailyReminderSync(language: Lang): void {
         return;
       }
       lastDay = today;
-      syncDailyReminders(langRef.current);
+      void syncDailyReminders(langRef.current);
     };
     const later = (ms: number) => {
       window.clearTimeout(timer);
@@ -65,6 +65,6 @@ export function useDailyReminderSync(language: Lang): void {
       first.current = false;
       return;
     }
-    if (hasNativeReminders()) window.setTimeout(() => syncDailyReminders(language), 500);
+    if (hasNativeReminders()) window.setTimeout(() => void syncDailyReminders(language), 500);
   }, [language]);
 }

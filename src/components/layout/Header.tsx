@@ -12,7 +12,7 @@ import {
 import { ODISHA_CITIES, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
 import { DivyaJyotiBrandLogo } from '../common/DivyaJyotiBrandLogo';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
-import { cityLabel } from '../settings/SettingsSheet';
+import { cityLabel } from '../settings/placeAndLanguage';
 import type { NavTab } from './navTab';
 
 export const PANJIKA_DATE_CHANGED_EVENT = 'divyajyoti-panjika-date-changed';

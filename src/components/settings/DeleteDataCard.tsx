@@ -27,7 +27,7 @@ export function deleteEverything(language: Language): void {
   } catch {
     /* an older app build */
   }
-  syncDailyReminders(language);
+  void syncDailyReminders(language);
   // The home screen widget keeps the place and the coming days by itself
   widgetBridge()?.clear?.();
 }
