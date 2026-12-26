@@ -15,7 +15,7 @@ import { facePhotoFromFile } from '../common/imageCompress';
 import { shrineOf } from '../home/sky/shrinePicture';
 import { PROFILE_SIGNS, ProfileFace, SIGN_NAME, SignPicture, isUnnamed, signOf, type ProfileSign } from '../settings/ProfileFace';
 import { SkyPage } from '../settings/SkyPage';
-import { stateLabel, useSettingsSky } from '../settings/settingsSky';
+import { placeLine, stateLabel, useSettingsSky } from '../settings/settingsSky';
 
 interface Props {
   open: boolean;
@@ -98,7 +98,7 @@ const ProfilePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <button type="button" data-testid="profile-place" onClick={() => setPicking(true)} className="flex min-h-[3.75rem] w-full cursor-pointer items-center gap-3 rounded-2xl border border-dj-line bg-dj-surface px-3.5 py-2.5 text-left">
               <MapPin className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="block text-base font-semibold leading-snug">{place ? [placeName, state].filter((x, i, all) => x && all.indexOf(x) === i).join(', ') : L('ସହର ବାଛନ୍ତୁ', 'शहर चुनें', 'Choose a city')}</span>
+                <span className="block text-base font-semibold leading-snug">{place ? placeLine(placeName, state) : L('ସହର ବାଛନ୍ତୁ', 'शहर चुनें', 'Choose a city')}</span>
                 <span className="block text-sm leading-snug text-dj-muted">
                   {place
                     ? L(`ସୂର୍ଯ୍ୟୋଦୟ ${formatTime(sky.sunrise)} · ଉପର ମନ୍ଦିର ଏହି ରାଜ୍ୟର`, `सूर्योदय ${formatTime(sky.sunrise)} · ऊपर का मंदिर इसी राज्य का`, `Sunrise ${sky.sunrise} · the shrine above is of this state`)
@@ -151,6 +151,7 @@ const ProfilePage: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         onClose={() => setPicking(false)}
         language={language}
         currentLocation={place || ODISHA_CITIES[0]}
+        showCurrent={!!place}
         onSelectLocation={(loc) => {
           saveUserLocation(loc);
           setPicking(false);

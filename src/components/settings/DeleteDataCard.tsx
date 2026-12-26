@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Language } from '../../localization/i18n';
 import { getPlanBySku } from '../../core/commerce/plans';
 import { saveAll } from '../../core/storage/bigStore';
 import { entitlementService } from '../../core/commerce/entitlementService';
-import { sendNativeAlarms } from '../../core/todo/nativeAlarms';
+import { getAndroidAlarmBridge, sendNativeAlarms, takeNativeAlarmActions } from '../../core/todo/nativeAlarms';
 import { syncDailyReminders } from '../../core/daily/dailyReminders';
 
 /** Removes everything, then the planned alarms and reminders of the phone, and opens the app afresh. */
@@ -19,6 +19,13 @@ export function deleteEverything(language: Language): void {
     channelDesc: L('କାମର ଆଲାର୍ମ', 'काम का अलार्म', 'Alarms for tasks'),
     alarmTitle: L('ପ୍ଲାନର ଆଲାର୍ମ', 'प्लानर अलार्म', 'Planner alarm'),
   });
+  // Presses made with the app closed and the note about a missed alarm belong to the old tasks
+  takeNativeAlarmActions();
+  try {
+    getAndroidAlarmBridge()?.clearMissed?.();
+  } catch {
+    /* an older app build */
+  }
   syncDailyReminders(language);
 }
 
@@ -28,6 +35,11 @@ const losesPurchase = () => entitlementService.getState().orders.some((o) => get
 /** Two steps: what goes, then a clear yes. The Drive backup is not touched. */
 export const DeleteDataCard: React.FC<{ language: Language; onBackup: () => void }> = ({ language, onBackup }) => {
   const [asking, setAsking] = useState(false);
+  const ask = useRef<HTMLDivElement | null>(null);
+  // The question opens at the foot of the page: bring its two answers into view
+  useEffect(() => {
+    if (asking) ask.current?.scrollIntoView({ block: 'end' });
+  }, [asking]);
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   if (!asking) {
     return (
@@ -46,7 +58,7 @@ export const DeleteDataCard: React.FC<{ language: Language; onBackup: () => void
     );
   }
   return (
-    <div data-testid="delete-local-data-ask" className="space-y-3">
+    <div ref={ask} data-testid="delete-local-data-ask" className="space-y-3">
       <p className="text-base font-semibold text-dj-bad">{L('ସବୁ ହଟାଇଦେବେ?', 'सब कुछ हटा दें?', 'Delete everything?')}</p>
       <p className="text-sm leading-relaxed">
         {L(

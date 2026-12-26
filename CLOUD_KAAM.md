@@ -14,7 +14,7 @@ is lost when the limit ends; after a break go on where the branch stands. The ow
 | 5 | Planner, alarms, reminders, widget (web side) | high | `cloud/audit-planner` | open |
 | 6 | Jap Mala and Dhyan | medium | `cloud/audit-mala-dhyan` | open |
 | 7 | Palm, Services, search, Compass, Journey, Family Tithi | medium | `cloud/audit-palm` | ready, report `docs/cloud/audit-palm-services.md`; open there: the verse and chapter numbers of the two palm books could not be read again |
-| 8 | Greetings, sounds, first launch, Settings, location, backup | high | `cloud/audit-settings` | open |
+| 8 | Greetings, sounds, first launch, Settings, location, backup | high | `cloud/audit-settings` | ready except Greetings and sounds, report `docs/cloud/audit-settings.md`; Greetings and sounds come with the Shubh Sandesh check |
 | 9 | Whole app: speed, memory, old phones, offline, safety, left-over code | high | `cloud/audit-whole-app` | open, last |
 | 10 | All prices, ads and the Google Play purchase path | high | `feature/prices` | **in `main` since 26 Dec 2026 (PR 62)**; asleep while the app is free. Open: a real purchase, real ads, the items in Play Console |
 
