@@ -81,6 +81,7 @@ import { JapaCertificateModal } from './JapaCertificateModal';
 import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import { DetailScreen } from '../ui/DetailScreen';
 import { useBackToClose } from '../../core/ui/useBackToClose';
+import { useKeepsRunning, usePageUnseen } from '../../core/ui/keepRunning';
 import { JapaHistoryCard } from './JapaHistoryCard';
 import {
   MALA_HUBS,
@@ -769,6 +770,33 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
     return () => window.clearInterval(timer);
   }, [pacerRunning, advanceOneBead, cycleTiming.totalCycleSeconds]);
+
+  // Another page is opened: a japa that plays and counts goes on, and so do the tanpura and the hum. The
+  // silent scroll stops, as nobody reads along any more.
+  const unseen = usePageUnseen();
+  useEffect(() => {
+    if (!unseen) return;
+    setPacerRunning(false);
+    setPhoneTool(null);
+    setEyesClosedMode(false);
+  }, [unseen]);
+  useKeepsRunning(
+    'mala',
+    loopAudioRunning
+      ? { title: tr('ଜପ ଚାଲିଛି', 'जप चल रहा है', 'Japa is running'), note: `${formatNumber(beadCount)}/${formatNumber(japaTarget)}` }
+      : omDroneOn
+      ? { title: tr('ତାନପୁରା ବାଜୁଛି', 'तानपुरा बज रहा है', 'Tanpura is playing'), note: '' }
+      : bowl432On
+      ? { title: tr('ଗୁଞ୍ଜନ ବାଜୁଛି', 'गूँज बज रही है', 'Soft hum is playing'), note: '' }
+      : null,
+    () => {
+      japaEngineRef.current?.stop(true);
+      setLoopAudioRunning(false);
+      audioSynth.stopAll();
+      setOmDroneOn(false);
+      setBowl432On(false);
+    }
+  );
 
   const handleReset = () => {
     setPacerRunning(false);

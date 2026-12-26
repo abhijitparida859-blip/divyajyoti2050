@@ -1,9 +1,14 @@
+import './core/perf/oldPhones';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 import { installDesktopRowScrolling } from './core/ui/desktopScroll';
 import { finishWelcomeSplash } from './core/ui/welcomeSplash';
+import { installGlossSheen } from './core/ui/glossSheen';
+import { loadAppearance } from './core/ui/appearance';
+import { measurePace } from './core/perf/phonePace';
+import { whenQuiet } from './core/perf/whenQuiet';
 import { installWelcomeMemory } from './components/onboarding/welcomeMemory';
 import { installCrashReporting } from './core/crash/crashReports';
 import { openBigStore } from './core/storage/bigStore';
@@ -13,6 +18,9 @@ import { reloadCommerceState } from './core/commerce/entitlementService';
 
 // PC / mouse: the wheel and a mouse drag scroll the sideways chip rows (phones swipe them).
 installDesktopRowScrolling();
+
+// The light over the cards: only on cards that are seen, and still on a weak phone.
+installGlossSheen();
 
 // Android app: uncaught errors go to crash reports (cleaned; off until Firebase is set up or when the user says no).
 installCrashReporting();
@@ -35,6 +43,8 @@ function start() {
   requestAnimationFrame(() => requestAnimationFrame(() => finishWelcomeSplash()));
   // The shrine and the sky it shows next time are noted once the app stands still.
   installWelcomeMemory();
+  // "Auto" learns in the first openings whether this phone keeps up.
+  if (loadAppearance().threeD === 'auto') whenQuiet(measurePace, 7000);
 }
 
 // Photos and saved Kundalis are read first (the welcome screen is up meanwhile), then the app is drawn.

@@ -230,7 +230,7 @@ export const BigView: React.FC<{
   }, [open, isVideo, onClose, videoCanvas]);
   if (!open || typeof document === 'undefined') return null;
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title} data-testid="studio-big-view" onClick={onClose} className="fixed inset-0 z-[10045] flex items-center justify-center bg-black p-3">
+    <div role="dialog" aria-modal="true" aria-label={title} data-testid="studio-big-view" data-dj-live={isVideo ? '' : undefined} onClick={onClose} className="fixed inset-0 z-[10045] flex items-center justify-center bg-black p-3">
       {isVideo ? (
         <canvas ref={ref} width={720} height={1280} className="max-h-full max-w-full rounded-xl object-contain" />
       ) : (

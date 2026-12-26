@@ -47,6 +47,7 @@ import { calculateOdiaCalendarDay, type DynamicOdiaDayInfo } from '../../core/pa
 import { civilDate, getIstCivilDateParts } from '../../core/astronomy/istTime';
 import { formatGitaReference, getDailyGitaShloka } from '../../core/panjika/daily_gita_shlokas';
 import { formatShortDateI18n } from '../../core/perf/useFrameThrottle';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
 import {
   ROYAL_WISH_OCCASIONS,
   type StatusPosterTheme,
@@ -699,7 +700,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   useEffect(() => {
     if (studioFormat !== 'royal_video_916' || typeof document === 'undefined') return;
     let cancelled = false;
-    let rafId = 0;
+    let endLoop: (() => void) | null = null;
     let lastTs = performance.now();
     const spec: RoyalVideoSpec = { ...videoBase, showPreviewWatermark: needsStudioUnlock };
 
@@ -719,15 +720,14 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         const act = t < 2.8 ? 1 : t < 6.5 ? 2 : 3;
         setVideoActLabel((prev) => (prev === act ? prev : act));
         renderRoyalVideoFrame(ctx, canvas.width, canvas.height, t, spec, loadedImagesRef.current);
-        rafId = requestAnimationFrame(drawFrame);
       };
       renderRoyalVideoFrame(ctx, canvas.width, canvas.height, videoTimeRef.current, spec, imgs);
-      rafId = requestAnimationFrame(drawFrame);
+      endLoop = loopWhileSeen(canvas, drawFrame, 1000 / 30);
     });
 
     return () => {
       cancelled = true;
-      if (rafId) cancelAnimationFrame(rafId);
+      endLoop?.();
     };
   }, [studioFormat, videoBase, needsStudioUnlock, videoPlaying]);
 

@@ -353,54 +353,23 @@ html[lang]:not([lang='en']) .dj-page [class*='tracking-'] {
    Live glaze: the streak's position is the registered property --dj-sheen-x, so the streak can
    glide across the card without touching layout, size, overflow or stacking (no pseudo-element,
    no position change). Cards sweep at staggered times, so a slow wave of light runs down the page.
+   core/ui/glossSheen.ts lets it glide, only over the cards that are seen and only while it moves:
+   an endless CSS animation painted every card of the page at every frame, all the time.
    It holds still (streak at 30%, the old static look) for reduced motion and calm/Lite phones. */
 @property --dj-sheen-x {
   syntax: '<percentage>';
   inherits: false;
   initial-value: 30%;
 }
-@keyframes djGlossSheen {
-  0% {
-    --dj-sheen-x: -30%;
-  }
-  40%,
-  100% {
-    --dj-sheen-x: 130%;
-  }
-}
-.dj-gloss {
-  animation: djGlossSheen 7.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
-}
-.dj-gloss:nth-child(3n + 2) {
-  animation-delay: -2.5s;
-}
-.dj-gloss:nth-child(3n + 3) {
-  animation-delay: -5s;
-}
-/* Auto on a low-end phone: the glaze still lives, just half as often (fewer repaints). */
-html[data-dj-motion='calm'] .dj-gloss {
-  animation-duration: 15s;
-}
-html[data-dj-motion='calm'] .dj-gloss:nth-child(3n + 2) {
-  animation-delay: -5s;
-}
-html[data-dj-motion='calm'] .dj-gloss:nth-child(3n + 3) {
-  animation-delay: -10s;
+/* Between two sweeps the streak waits beside the card. */
+html[data-dj-sheen] .dj-gloss {
+  --dj-sheen-x: 130%;
 }
 /* A card that holds a heavy picture (a 108-bead SVG ring, a 3D canvas) keeps the glaze but never
    sweeps it: every sweep frame repaints the whole card and everything inside it, and on Android
    Chrome / WebView that repaint over a heavy ring blanked the screen in a loop (Mala, Dec 2026). */
-.dj-gloss.dj-gloss-still {
-  animation: none;
-}
-/* The user chose 3D "Lite" (battery saver): the glaze holds still. */
-html[data-dj-3d='lite'] .dj-gloss {
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .dj-gloss {
-    animation: none;
-  }
+html[data-dj-sheen] .dj-gloss.dj-gloss-still {
+  --dj-sheen-x: 30%;
 }
 .dj-gloss {
   background-image:
@@ -1715,6 +1684,14 @@ html.dj-lens-hold, html.dj-lens-hold * { -webkit-user-select: none !important; u
   html[data-dj-book-open] main *,
   html[data-dj-book-open] main *::before,
   html[data-dj-book-open] main *::after { animation-play-state: paused !important; }
+}
+
+/* A full window (a tool screen, Settings, Services) lies over the page: what moves below it rests
+   (core/perf/pageLife.ts sets the mark). Not while a page is drawn for a PDF or picture: its fade-in must run. */
+@media screen {
+  html[data-dj-covered]:not(.dj-page-capture) main *,
+  html[data-dj-covered]:not(.dj-page-capture) main *::before,
+  html[data-dj-covered]:not(.dj-page-capture) main *::after { animation-play-state: paused !important; }
 }
 
 /* The desk the open book lies on: a soft pool of light round the book. */

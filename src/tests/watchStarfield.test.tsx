@@ -107,9 +107,10 @@ describe('watch card', () => {
     const canvas = readFileSync('src/components/common/StarfieldCanvas.tsx', 'utf8');
     expect(canvas).toContain('aria-hidden="true"');
     expect(canvas).toContain('pointer-events-none');
-    // battery: stops off screen / in the background, holds still for Lite and reduced motion
-    expect(canvas).toContain('IntersectionObserver');
-    expect(canvas).toContain("addEventListener('visibilitychange'");
+    // battery: stops off screen, in the background and under a full window (pageLife.ts, phoneSpeed.test.tsx),
+    // holds still for Lite and reduced motion
+    expect(canvas).toContain('frameLoop(');
+    expect(canvas).toContain('watchSeen(canvas');
     expect(canvas).toContain("'data-dj-motion') === 'calm'");
     expect(canvas).toContain('prefers-reduced-motion');
     expect(canvas).toContain("getPropertyValue('--dj-star')");
