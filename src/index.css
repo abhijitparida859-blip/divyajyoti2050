@@ -2260,26 +2260,46 @@ select {
 :root[data-dj-mode='light'] .dj-tag-rose { color: rgb(190 18 60); }
 :root[data-dj-mode='light'] .dj-tag-teal { color: rgb(15 118 110); }
 
-/* Palm scan (PalmScanScreen): a glowing line that runs down the dashed hand outline while the
+/* Palm scan (PalmScanScreen): a glowing line that runs down the drawn hand while the
    hand holds still and while the photo is read. Still for reduced motion and 3D Lite. */
 .dj-palm-scanline {
   position: absolute;
-  left: -4%;
-  right: -4%;
+  inset-inline: 0;
   top: 0;
-  height: 18%;
-  background: linear-gradient(to bottom, rgba(251, 191, 36, 0) 0%, rgba(251, 191, 36, 0.22) 70%, rgba(253, 230, 138, 0.95) 96%, rgba(251, 191, 36, 0) 100%);
-  animation: dj-palm-scan 1.1s ease-in-out infinite alternate;
+  height: 25%;
+  background: linear-gradient(to bottom, rgb(var(--scan-light) / 0) 0%, rgb(var(--scan-light) / 0.5) 97%, #fff 97.5%);
+  animation: dj-palm-scan 1.4s ease-in-out infinite alternate;
   pointer-events: none;
 }
 @keyframes dj-palm-scan {
-  from { transform: translateY(-10%); }
-  to { transform: translateY(470%); }
+  from { transform: translateY(-40%); }
+  to { transform: translateY(300%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .dj-palm-scanline { animation: none; top: 41%; }
 }
-html[data-dj-motion='calm'] .dj-palm-scanline { animation-duration: 1.8s; }
+html[data-dj-motion='calm'] .dj-palm-scanline { animation-duration: 2.2s; }
+/* The scan screen in the look of the page: camera above, panel below (beside it on a phone held sideways) */
+.dj-scan { --scan-light: 141 243 255; flex-direction: column; }
+.dj-scan.dj-palm-graha { --scan-light: 255 217 138; }
+.dj-scan.dj-palm-pothi { --scan-light: 255 215 126; }
+.dj-scan-panel { max-height: 60%; background: linear-gradient(rgb(var(--dj-surface)), rgb(var(--dj-bg))); border-top: 1px solid rgb(var(--dj-line)); border-radius: 1.5rem 1.5rem 0 0; }
+.dj-scan.dj-palm-pothi .dj-scan-panel { background: linear-gradient(#fbeac3, #edcf97); }
+.dj-scan-frame { inset: calc(max(0.5rem, env(safe-area-inset-top)) + 3.25rem) 0.75rem 1.75rem; border: 8px solid #f0d49c; border-radius: 1.25rem; box-shadow: 0 0 0 2px #a32016, 0 6px 16px rgb(74 28 12 / 0.4); }
+.dj-scan-round { background: var(--palm-glass); border: 1px solid rgb(var(--dj-line)); color: rgb(var(--dj-text)); }
+.dj-scan.dj-palm-pothi .dj-scan-round { background: #fff6de; }
+.dj-scan-side { background: var(--palm-fig); border: 1px solid rgb(var(--dj-line)); }
+.dj-scan-over { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
+.dj-scan-tick { background: #2fbf74; color: #06301b; }
+.dj-scan-sun { background: radial-gradient(circle at 35% 30%, #fff3cf, #ffc55f 55%, #f39a2e); }
+.dj-scan-planet { background: radial-gradient(circle at 34% 28%, #fff, #ffd98a 35%, #ff9fc0 70%, #8f7be8); }
+.dj-scan-found { animation: dj-scan-found 0.45s ease-out both; }
+@keyframes dj-scan-found { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dj-scan-found { animation: none; } }
+@media (orientation: landscape) and (max-height: 540px) {
+  .dj-scan { flex-direction: row; }
+  .dj-scan-panel { width: 44%; max-width: 24rem; max-height: none; border-top: 0; border-left: 1px solid rgb(var(--dj-line)); border-radius: 1.5rem 0 0 1.5rem; }
+}
 
 /* Palm page: the reading glows once when it arrives from the scan. */
 @keyframes dj-palm-arrive {
