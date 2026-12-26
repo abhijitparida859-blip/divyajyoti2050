@@ -119,7 +119,7 @@ export const YogasAndPredictions: React.FC<Props> = ({
                   onClick={() => onNavigate('milan')}
                   className="mt-3 w-full px-3 py-2 rounded-xl bg-dj-bad/20 border border-dj-bad/45 text-dj-bad hover:bg-dj-bad/30 font-bold text-xs transition-all cursor-pointer"
                 >
-                  {pick({ en: 'Check 36-Guna Compatibility →', hi: '३६-गुण विवाह मिलान जाँचें →', or: '୩୬-ଗୁଣ ବିବାହ ମିଳନ ଯାଞ୍ଚ କରନ୍ତୁ →' })}
+                  {pick({ en: 'Check 36-Guna Compatibility →', hi: '३६-गुण विवाह मिलान जाँचें →', or: '୩୬-ଗୁଣ ବିବାହ ମେଳକ ଯାଞ୍ଚ କରନ୍ତୁ →' })}
                 </button>
               )}
             </div>

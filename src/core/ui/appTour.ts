@@ -83,10 +83,10 @@ export const APP_TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'kundali',
     target: '[data-tour="nav-jataka"]',
-    title: { or: 'କୁଣ୍ଡଳୀ', hi: 'कुंडली', en: 'Kundali' },
+    title: { or: 'କୁଣ୍ଡଳୀ', hi: 'कुण्डली', en: 'Kundali' },
     body: {
-      or: 'ଜନ୍ମ ତାରିଖ, ସମୟ ଓ ସ୍ଥାନରୁ ନିଜ ଜନ୍ମ-କୁଣ୍ଡଳୀ ତିଆରି କରନ୍ତୁ। ବିବାହ ମିଳନର ବଟନ୍ ମଧ୍ୟ ଏହି ପୃଷ୍ଠାରେ ଅଛି।',
-      hi: 'जन्म की तारीख़, समय और जगह से अपनी जन्म-कुंडली बनाएँ। विवाह मिलान का बटन भी इसी पेज पर है।',
+      or: 'ଜନ୍ମ ତାରିଖ, ସମୟ ଓ ସ୍ଥାନରୁ ନିଜ ଜନ୍ମ-କୁଣ୍ଡଳୀ ତିଆରି କରନ୍ତୁ। ବିବାହ ମେଳକର ବଟନ୍ ମଧ୍ୟ ଏହି ପୃଷ୍ଠାରେ ଅଛି।',
+      hi: 'जन्म की तारीख़, समय और जगह से अपनी जन्म-कुण्डली बनाएँ। विवाह मिलान का बटन भी इसी पेज पर है।',
       en: 'Make your birth chart from your date, time and place of birth. The marriage match button is on this page too.',
     },
   },
@@ -95,7 +95,7 @@ export const APP_TOUR_STEPS: readonly TourStep[] = [
     target: '[data-tour="nav-more"]',
     title: { or: 'ସେବା ମେନୁ', hi: 'सेवा मेनू', en: 'Services menu' },
     body: {
-      or: 'ବିବାହ ମିଳନ, ଜପ ମାଳା, ଧ୍ୟାନ, ହସ୍ତରେଖା ଓ ଅନ୍ୟ ସେବା ଏଠାରେ।',
+      or: 'ବିବାହ ମେଳକ, ଜପ ମାଳା, ଧ୍ୟାନ, ହସ୍ତରେଖା ଓ ଅନ୍ୟ ସେବା ଏଠାରେ।',
       hi: 'विवाह मिलान, जप माला, ध्यान, हस्तरेखा और बाकी सेवाएँ यहाँ हैं।',
       en: 'Marriage match, Japa Mala, Meditation, Palm Reading and more are here.',
     },

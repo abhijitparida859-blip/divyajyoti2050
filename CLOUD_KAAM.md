@@ -12,7 +12,7 @@ The older tasks (Mala, Meditation, Palm, Compass, Journey, Family Tithi, Milan, 
 | 4 | Calendar page and print studio | high | `cloud/audit-calendar` | open |
 | 5 | Planner, alarms, reminders, widget (web side) | high | `cloud/audit-planner` | open |
 | 6 | Jap Mala and Dhyan | medium | `cloud/audit-mala-dhyan` | open |
-| 7 | Palm, Services, search, Compass, Journey, Family Tithi | medium | `cloud/audit-palm-services` | open |
+| 7 | Palm, Services, search, Compass, Journey, Family Tithi | medium | `cloud/audit-palm-services` | begun 26 Dec 2026: moonrise of Services, Odia name of the match, one Hindi spelling of Kundali in menus, state written twice in Settings are mended; the audit itself is still open |
 | 8 | Greetings, sounds, first launch, Settings, location, backup | high | `cloud/audit-settings` | open |
 | 9 | Whole app: speed, memory, old phones, offline, safety, left-over code | high | `cloud/audit-whole-app` | open, last |
 | 10 | All prices, ads and the Google Play purchase path | high | `cloud/prices` | **waits: only when the owner says so in plain words** |

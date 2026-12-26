@@ -484,7 +484,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           testId="settings-acharya-btn"
           icon={<Award className="h-6 w-6" />}
           label={pick({ or: 'ଆଚାର୍ଯ୍ୟ ଷ୍ଟୁଡିଓ', hi: 'आचार्य स्टूडियो', en: 'Acharya Studio' })}
-          note={pick({ or: 'ପଣ୍ଡିତଙ୍କ ପାଇଁ: ମିଳନ PDF ରେ ନିଜ ନାମ', hi: 'पंडित जी के लिए: मिलान PDF में अपना नाम', en: 'For priests: your own name in the matching PDF' })}
+          note={pick({ or: 'ପଣ୍ଡିତଙ୍କ ପାଇଁ: ମେଳକ PDF ରେ ନିଜ ନାମ', hi: 'पंडित जी के लिए: मिलान PDF में अपना नाम', en: 'For priests: your own name in the matching PDF' })}
           onClick={() => entitlementService.openModal({ tab: 'acharya' })}
         />
         <div data-setting="delete" className={`rounded-2xl border bg-dj-surface px-4 py-3 ${focus === 'delete' ? 'border-dj-accent ring-2 ring-dj-accent/60' : 'border-dj-line'}`}>
