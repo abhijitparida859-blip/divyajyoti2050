@@ -3768,6 +3768,8 @@ export interface ShubhaMuhurta {
   timeWindowEn?: string;
   /** Minutes from 00:00 IST of `date` at which the shown time ends (over 1440: after midnight). */
   endMinutes?: number;
+  /** Minutes from 00:00 IST of `date` at which it starts. */
+  startMinutes?: number;
   significanceOr: string;
   significanceHi: string;
   significanceEn: string;
@@ -3791,7 +3793,8 @@ function findAuspiciousLagnaWindow(
   to: number,
   nextDayOfMonth: number
 ): {
-  /** Minutes of the IST day at which the shown time ends. */
+  /** Minutes of the IST day at which the shown time starts and ends. */
+  startMinutes: number;
   endMinutes: number;
   shubhaLagna: string;
   shubhaLagnaHi: string;
@@ -3811,8 +3814,10 @@ function findAuspiciousLagnaWindow(
   // After midnight it is the next date: say which one, and whether the whole time or only its end is there.
   const endMinutes = practical ? practical.end : to;
   const late = endMinutes > 1440;
-  const whole = (practical ? practical.start : from) >= 1440;
+  const startMinutes = practical ? practical.start : from;
+  const whole = startMinutes >= 1440;
   const times = {
+    startMinutes,
     endMinutes,
     timeWindow: late ? `${time.or} (${formatOdiaNum(nextDayOfMonth)} ତାରିଖ${whole ? '' : 'ରେ ଶେଷ'})` : time.or,
     timeWindowHi: late ? `${time.hi} (${formatDevanagariNum(nextDayOfMonth)} तारीख${whole ? '' : ' को समाप्त'})` : time.hi,

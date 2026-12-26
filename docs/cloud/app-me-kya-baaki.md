@@ -49,10 +49,8 @@ Har page ki jaanch apna hissa jodti hai. Kuch bhi yahan se aapki haan ke bina na
 
 ### Sirf idea
 
-- Kal ka chhoota hua kaam aaj ke page par ek line mein.
-- Kaam ka din, tareekh aur prakaar bhi badal sakein.
-- Panchang ke Muhurat aur Calendar ke shubh din se "is samay kaam rakhein".
-- Jap ya dhyan wale kaam par "shuru karein" button.
+- Jap ya dhyan poora hote hi uska kaam apne aap tick ho jaaye.
+- Shahar na chuna ho to Panchang aur Planner dono ek hi shahar ka samay dikhayein (abhi Puri aur Dilli).
 
 ## Jap Mala aur Dhyan (26 Dec 2026)
 

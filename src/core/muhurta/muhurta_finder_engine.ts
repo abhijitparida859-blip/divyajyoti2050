@@ -45,6 +45,8 @@ export interface MuhurtaRecommendation {
   /** 1..12; left out when the birth Rashi is not known. */
   chandrabalaHouse?: number;
   auspiciousWindow: string; // from the local sunrise: Choghadiya / Abhijit outside Rahu Kaal and Yamaganda, or the ceremony window
+  /** The same window in minutes from 00:00 IST of the day (over 1440: after midnight). */
+  windowMinutes: [number, number];
   /** Epoch ms at which the good time is over. */
   endsAt: number;
   /** Day of the month on which the window ends, when it runs past midnight. */
@@ -343,6 +345,7 @@ export function findPersonalMuhurtas(options: {
       tarabalaGroup,
       chandrabalaHouse,
       auspiciousWindow: `${fmtMins12h(win[0])} – ${fmtMins12h(win[1])}`,
+      windowMinutes: win,
       endsAt: midnight + win[1] * 60000,
       windowEndDate,
       windowAfterMidnight,

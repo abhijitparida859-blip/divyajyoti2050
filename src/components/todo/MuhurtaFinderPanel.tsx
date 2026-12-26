@@ -25,6 +25,7 @@ import { hasSavedUserRashi, loadSavedUserRashiIndex } from '../../core/panjika/d
 import { resolveStateFromCoordinatesSync } from '../../core/panjika/indianStateFestivals';
 import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
 import { ruleNoteFor } from '../../core/panjika/ruleNote';
+import { KeepTaskButton } from '../common/KeepTaskButton';
 import { timeRange } from '../../core/ui/timeRange';
 import { BookScreen } from '../book/BookScreen';
 import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
@@ -80,6 +81,9 @@ const MONTHS_TRILINGUAL = {
   hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
   or: ['ଜାନୁଆରୀ', 'ଫେବୃଆରୀ', 'ମାର୍ଚ୍ଚ', 'ଏପ୍ରିଲ', 'ମେ', 'ଜୁନ୍', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେମ୍ବର', 'ଅକ୍ଟୋବର', 'ନଭେମ୍ବର', 'ଡିସେମ୍ବର'],
 };
+
+/** Kinds of work that stand under Money in the Planner. */
+const MONEY_EVENTS: ReadonlySet<MuhurtaEventType> = new Set<MuhurtaEventType>(['vehicle', 'gold', 'property', 'finance']);
 
 export const MuhurtaFinderPanel: React.FC<Props> = ({
   lat,
@@ -438,10 +442,17 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
               </p>
               {item.rahuInside && <p className="text-sm leading-snug text-dj-bad">{leaveOutText(item)}</p>}
               <p className="text-sm leading-snug text-dj-muted">{formatNumber(item.reasons[language])}</p>
+              <KeepTaskButton
+                language={language}
+                testId="muhurta-finder-keep-task"
+                name={formatIsoDateLocalized(item.dateStr)}
+                start={{ date: item.dateStr, from: item.windowMinutes[0], to: item.windowMinutes[1], title: activeEventCard.label[language], category: MONEY_EVENTS.has(eventType) ? 'finance' : eventType === 'business' ? 'work' : 'family' }}
+                className="mt-auto"
+              />
               <button
                 type="button"
                 onClick={() => setCertificateItem(item)}
-                className="mt-auto inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-2xl border border-dj-line bg-dj-surface px-3 text-sm font-semibold cursor-pointer"
+                className="inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-2xl border border-dj-line bg-dj-surface px-3 text-sm font-semibold cursor-pointer"
               >
                 <Printer className="h-4 w-4 text-dj-info" aria-hidden="true" />
                 {L('ମୁହୂର୍ତ୍ତ ପତ୍ର', 'मुहूर्त पत्र', 'Muhurta sheet')}

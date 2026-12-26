@@ -438,11 +438,11 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     setLiveNow(new Date());
   }, [selectedDate]);
 
-  const isViewingToday = useMemo(() => {
+  const todayIso = useMemo(() => {
     const istToday = getIstCivilDateParts(liveNow);
-    const todayIso = `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
-    return selectedDate === todayIso;
-  }, [selectedDate, liveNow]);
+    return `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
+  }, [liveNow]);
+  const isViewingToday = selectedDate === todayIso;
 
   useVisibilitySafeInterval(() => {
     const now = new Date();
@@ -1133,6 +1133,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
       nowIstMinutes={nowIstMinutes}
       onSeeAll={isMobileViewport ? undefined : () => handleSelectMobileSection('timings')}
       showFinished={isMobileViewport}
+      planDate={selectedDate >= todayIso ? selectedDate : undefined}
       onNextDay={() => {
         const [y, m, d] = selectedDate.split('-').map(Number);
         const n = addCivilDays({ year: y, month: m - 1, day: d }, 1);
