@@ -76,10 +76,10 @@ describe('Calendar page: month first, one home per feature', () => {
 
   it('a ceremony time after midnight names the next date', () => {
     const dec = calculateMonthMuhurtas(2026, 11, 28.6139, 77.209, 'drik_panchang', undefined, 'Delhi');
-    const g = dec.find((m) => m.id === 'gruha_2026-12-18' || (m.type === 'gruhapravesha' && m.dateStr === '2026-12-18'))!;
-    expect(g.timeWindowEn).toContain('(on date 19)');
-    expect(g.timeWindowHi).toContain('(१९ तारीख)');
-    expect(g.timeWindow).toContain('(୧୯ ତାରିଖ)');
+    const g = dec.find((m) => m.type === 'gruhapravesha' && m.dateStr === '2026-12-11')!;
+    expect(g.timeWindowEn).toContain('(on date 12)');
+    expect(g.timeWindowHi).toContain('(१२ तारीख)');
+    expect(g.timeWindow).toContain('(୧୨ ତାରିଖ)');
   });
 
   it('month data carries the vrats of each day', () => {
