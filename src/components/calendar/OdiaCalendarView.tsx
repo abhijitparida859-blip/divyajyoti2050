@@ -40,6 +40,7 @@ import { TwinkleStars } from '../common/TwinkleStars';
 import type { NavTab } from '../layout/navTab';
 import { SevaBadge, SevaIcon, type SevaIconId } from '../layout/SevaIcons';
 import { BottomSheet } from '../ui/BottomSheet';
+import { studioStepBack } from '../../core/ui/studioBack';
 import { DetailScreen } from '../ui/DetailScreen';
 import { CalendarDayCard } from './CalendarDayCard';
 import { CalendarDayRows, daysFrom, type DayRow } from './CalendarDayRows';
@@ -659,7 +660,9 @@ export const OdiaCalendarView: React.FC<OdiaCalendarViewProps> = ({ onNavigate }
           language={language}
           title={screenTitle[screen]}
           subtitle={screenOfDay.has(screen) || (screen === 'puja' && pujaPart === 'sankalpa') ? `${dateLabel} · ${cityLabel}` : placeLabel}
-          onClose={closeScreen}
+          onClose={() => {
+            if (!studioStepBack()) closeScreen();
+          }}
           testId={`calendar-screen-${screen}`}
         >
           <Suspense fallback={<p className="animate-pulse rounded-2xl bg-dj-surface-2 p-4 text-center text-sm text-dj-muted">{L('ଖୋଲୁଛି…', 'खुल रहा है…', 'Opening…')}</p>}>

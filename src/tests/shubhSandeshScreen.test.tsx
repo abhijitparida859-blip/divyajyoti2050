@@ -112,9 +112,9 @@ describe('Shubh Sandesh inner screen', () => {
     }
   });
 
-  it('7. The last step has a way back, one Send button and the word Save', () => {
-    const html = studio('en');
-    expect(html).toContain('data-testid="studio-send-back-btn"');
+  it('7. The card has a way back to the occasions, one Send button and the word Save', () => {
+    const html = studio('en', undefined, { initialOccasion: 'festival' });
+    expect(html).toContain('data-testid="studio-change-occasion"');
     const bar = html.slice(html.indexOf('data-testid="studio-send-bar"'));
     expect(bar).toContain('Send the photo');
     expect(bar).toContain('Save');

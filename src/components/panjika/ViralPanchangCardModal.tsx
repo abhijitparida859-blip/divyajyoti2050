@@ -14,6 +14,7 @@ import { savePosterImage, sharePosterImage } from '../../core/share/mobilePoster
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 
 import type { DynamicOdiaDayInfo } from '../../core/panjika/odia_calendar_engine';
+import { studioStepBack } from '../../core/ui/studioBack';
 import { StatusStudio } from '../studio/StatusStudio';
 import type { PosterLayoutId } from '../../core/social/posterLayouts';
 import { SHUBH_SANDESH_NAME } from '../../core/social/studioName';
@@ -154,7 +155,7 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
     if (!open || typeof window === 'undefined') return;
     closeBtnRef.current?.focus?.();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !studioStepBack()) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -517,7 +518,9 @@ export const ViralPanchangCardModal: React.FC<Props> = ({
               ref={closeBtnRef}
               type="button"
               data-testid="viral-studio-modal-close-btn"
-              onClick={onClose}
+              onClick={() => {
+                if (!studioStepBack()) onClose();
+              }}
               aria-label={L('ପଛକୁ ଯାଆନ୍ତୁ', 'वापस जाएँ', 'Go back')}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-dj-surface-2 cursor-pointer active:scale-95"
             >

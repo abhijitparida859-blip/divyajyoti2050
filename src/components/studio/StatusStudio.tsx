@@ -10,22 +10,26 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
   Check,
-  ChevronLeft,
   ChevronRight,
   Crown,
   Download,
   Film,
   Image as ImageIcon,
   ImagePlus,
+  LayoutGrid,
   Lock,
   MapPin,
   Maximize2,
+  Mountain,
   Music,
+  Palette,
   PauseCircle,
   PlayCircle,
   RotateCcw,
+  Scaling,
   Share2,
   Sparkles,
+  UserPen,
   Volume2,
   VolumeX,
   X,
@@ -105,6 +109,8 @@ import { ScenicThumb } from './ScenicThumb';
 import { FestivalPickerSheet, type FestivalPick } from './FestivalPickerSheet';
 import { OccasionEmblem, type EmblemKind } from './OccasionEmblem';
 import { BigView, Labelled, NamedPerson, ReadyRow, VideoStyleStrip, type ReadyCard } from './StudioParts';
+import { useBackToClose } from '../../core/ui/useBackToClose';
+import { setStudioBack } from '../../core/ui/studioBack';
 import { bigStore } from '../../core/storage/bigStore';
 
 export type StudioFormat = 'poster_png' | 'royal_video_916';
@@ -182,6 +188,8 @@ function parseIsoDate(iso: string): { y: number; m: number; d: number } | null {
   return m ? { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) } : null;
 }
 
+const isWideScreen = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(min-width: 768px)').matches);
+
 function isTodayInIndia(d: DynamicOdiaDayInfo): boolean {
   const now = getIstCivilDateParts(new Date());
   return d.gregorianYear === now.year && d.gregorianMonth === now.month && d.dayOfMonth === now.day;
@@ -213,8 +221,11 @@ const THEME_SWATCHES: readonly {
   { id: 'temple_emerald', photoId: 'photo_05_peacock_garden', videoId: 'video_05_peacock_garden', dot: 'linear-gradient(135deg,#065f46,#fcd34d)', label: { or: 'ମନ୍ଦିର', hi: 'मंदिर', en: 'Emerald' } },
 ];
 
-/** The four steps of the screen (owner, 21 Dec 2026): occasion → design → name & photo → send. */
-export type StudioStep = 1 | 2 | 3 | 4;
+/** Two steps (owner, 26 Dec 2026): pick the occasion → the card is there, change it and send it on the same page. */
+export type StudioStep = 1 | 2;
+
+/** What can be changed on the card; each opens under it, one at a time. */
+export type StudioPanel = 'names' | 'design' | 'scene' | 'size' | 'music';
 
 /** The picture each occasion tile shows; picking the tile gives the poster and video the same scene. */
 const OCCASION_SCENE: Partial<Record<WishOccasionId, string>> = {
@@ -334,8 +345,6 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const [festivalNameEn, setFestivalNameEn] = useState('');
   const [festivalSheetOpen, setFestivalSheetOpen] = useState(false);
   const [bigViewOpen, setBigViewOpen] = useState(false);
-  /** Phones show the designs and the scenes in turn, so step 2 fits one screen. */
-  const [designTab, setDesignTab] = useState<'design' | 'scene'>('design');
   const [askNames, setAskNames] = useState(false);
   /** Whose picture could not be read (a broken file, or a kind this phone cannot open). */
   const [photoProblem, setPhotoProblem] = useState<'' | 'sender' | 'recipient'>('');
@@ -345,6 +354,23 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const [step, setStep] = useState<StudioStep>(() =>
     initialLayout || initialFormat || (initialOccasion && initialOccasion !== 'panchang') ? 2 : 1
   );
+  /** Which part of the card is being changed (phones: none = the card alone, large). */
+  const [openPanel, setOpenPanel] = useState<StudioPanel | null>(null);
+  /** The first step was seen or a card was made: the arrow then goes between the two steps. */
+  const [seenFirst, setSeenFirst] = useState(step === 1);
+  const [cardMade, setCardMade] = useState(step === 2);
+  const toOccasions = useCallback(() => {
+    setSeenFirst(true);
+    setOpenPanel(null);
+    setStep(1);
+  }, []);
+  const canStepBack = step === 2 && seenFirst;
+  useBackToClose(canStepBack, 'djStudioMake', toOccasions);
+  useEffect(() => {
+    if (!canStepBack) return;
+    setStudioBack(toOccasions);
+    return () => setStudioBack(null);
+  }, [canStepBack, toOccasions]);
   const studioTopRef = useRef<HTMLDivElement | null>(null);
   /** The empty space some screens keep at their bottom: the action bar covers it. */
   const [hostPadBottom, setHostPadBottom] = useState(0);
@@ -365,6 +391,12 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     }
     studioTopRef.current?.scrollIntoView?.({ block: 'start' });
   }, [step]);
+  const cardTopRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    // Phones: the card and what is being changed come to the top of the screen together
+    if (!stepMountedRef.current || isWideScreen()) return;
+    (openPanel ? cardTopRef : studioTopRef).current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }, [openPanel]);
 
   const [musicCategory, setMusicCategory] = useState<MusicCategoryId>('all');
   const [selectedTrackId, setSelectedTrackId] = useState('dj_orig_prabhat_bansuri');
@@ -681,6 +713,10 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
 
   // Small pictures of every design with the words of this poster, drawn one by one in the pauses
   // while the design step is open; they are kept until the words, the scene or the day change.
+  /** A part that belongs to the other kind (size: photo, music: video) counts as closed. */
+  const isVideoFormat = studioFormat !== 'poster_png';
+  const panel: StudioPanel | null = (openPanel === 'size' && isVideoFormat) || (openPanel === 'music' && !isVideoFormat) ? null : openPanel;
+  const designsSeen = step === 2 && (panel === 'design' || (panel === null && isWideScreen()));
   const thumbKey = [
     scenicPhotoFrameId, posterTheme, occasion, posterGreeting ?? '', customGreetingTitle, customGreetingBlessing, recipientName, partnerOneName, partnerTwoName,
     posterProfile.senderName, posterProfile.senderSubtitle, posterProfile.photoDataUrl.length, recipientPhotoDataUrl.length,
@@ -690,7 +726,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const thumbBaseRef = useRef(cardBase);
   thumbBaseRef.current = cardBase;
   useEffect(() => {
-    if (studioFormat !== 'poster_png' || step !== 2 || typeof document === 'undefined' || thumbsDrawnFor.current === thumbKey) return;
+    if (studioFormat !== 'poster_png' || !designsSeen || typeof document === 'undefined' || thumbsDrawnFor.current === thumbKey) return;
     let cancelled = false;
     let timer = 0;
     const draw = (i: number) => {
@@ -715,7 +751,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [studioFormat, step, thumbKey]);
+  }, [studioFormat, designsSeen, thumbKey]);
 
   // Live video preview (canvas loop).
   useEffect(() => {
@@ -822,18 +858,26 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     setScenicPhotoFrameId(photoId);
     setScenicVideoFrameId(photoId.replace('photo_', 'video_'));
   };
-  const pickOccasionTile = (id: WishOccasionId, nextStep: StudioStep = 2) => {
+  /** Opens the card. Where a name, a time or a place belongs on it, that is asked first. */
+  const openCard = (panel: StudioPanel | null) => {
+    setStatusFeedback('');
+    setOpenPanel(panel);
+    setCardMade(true);
+    setStep(2);
+  };
+  const pickOccasionTile = (id: WishOccasionId, panel?: StudioPanel | null) => {
     handleSelectOccasion(id);
     const scene = OCCASION_SCENE[id];
     if (scene) useScene(`photo_${scene}`);
     else if (id === 'panchang') useScene(frameOfScene(greetingScene(dailyGreeting, stateEn)).id);
-    setStep(nextStep);
+    const m = getWishOccasionMeta(id);
+    openCard(panel !== undefined ? panel : m.needsCouple || m.needsRecipient || m.needsVenueTime ? 'names' : null);
   };
   const festivalFrame = (f: FestivalPick) => frameOfScene(festivalScene(f.nameEn, stateEn, Number(f.iso.slice(5, 7)) - 1));
-  const pickFestivalTile = (f: FestivalPick, nextStep: StudioStep = 2) => {
+  const pickFestivalTile = (f: FestivalPick, panel: StudioPanel | null = null) => {
     handlePickFestival(f);
     useScene(festivalFrame(f).id);
-    setStep(nextStep);
+    openCard(panel);
   };
   const toPick = (f: UpcomingFestivalCard): FestivalPick => ({
     iso: f.iso,
@@ -980,7 +1024,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const namesReady = (): boolean => {
     if (!namesMissing) return true;
     setAskNames(true);
-    setStep(3);
+    setOpenPanel('names');
     return false;
   };
 
@@ -1261,12 +1305,12 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
     if (isVideoMode) handleSelectFormat('poster_png');
     // Only for this card: the size the user chose stays chosen for the next one
     setPosterShapeState('post');
-    const next: StudioStep = action === 'send' ? 4 : 2;
-    if (id === 'festival' && readyFest) pickFestivalTile(readyFest, next);
+    const panel: StudioPanel | null = action === 'send' ? null : 'design';
+    if (id === 'festival' && readyFest) pickFestivalTile(readyFest, panel);
     else if (id === 'greeting') {
       handleSelectDailyGreeting(nowGreeting);
-      setStep(next);
-    } else pickOccasionTile(id === 'gita' ? 'gita_suvichar' : 'panchang', next);
+      openCard(panel);
+    } else pickOccasionTile(id === 'gita' ? 'gita_suvichar' : 'panchang', panel);
     setPosterLayout(id === 'gita' ? 'verse' : 'bold');
   };
 
@@ -1327,12 +1371,48 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   const visibleFrames = scenicFilter === 'all' ? orderedFrames : orderedFrames.filter((f) => f.category === scenicFilter);
   const setActiveFrameId = isVideoMode ? setScenicVideoFrameId : setScenicPhotoFrameId;
 
-  const stepNames = [
-    L('ଅବସର', 'मौका', 'Occasion'),
-    L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design'),
-    L('ନାମ ଓ ଫଟୋ', 'नाम और फ़ोटो', 'Name & photo'),
-    L('ପଠାନ୍ତୁ', 'भेजें', 'Send'),
+  /** Phones show nothing under the card until a part is opened; wide screens start with the designs. */
+  const panelCls = (id: StudioPanel) => (step === 2 && panel === id ? '' : step === 2 && panel === null && id === 'design' ? 'hidden md:block' : 'hidden');
+  const panelTabs: { id: StudioPanel; name: string; icon: React.ReactNode }[] = [
+    {
+      id: 'names',
+      name: activeMeta.needsVenueTime ? L('ସମୟ-ସ୍ଥାନ', 'समय-जगह', 'Time & place') : L('ନାମ-ଫଟୋ', 'नाम-फ़ोटो', 'Name & photo'),
+      icon: <UserPen className="h-6 w-6" aria-hidden="true" />,
+    },
+    { id: 'design', name: L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design'), icon: <Palette className="h-6 w-6" aria-hidden="true" /> },
+    { id: 'scene', name: L('ଦୃଶ୍ୟ-ରଙ୍ଗ', 'दृश्य-रंग', 'Scene'), icon: <Mountain className="h-6 w-6" aria-hidden="true" /> },
+    isVideoMode
+      ? { id: 'music', name: L('ସଙ୍ଗୀତ', 'संगीत', 'Music'), icon: <Music className="h-6 w-6" aria-hidden="true" /> }
+      : { id: 'size', name: L('ଆକାର', 'आकार', 'Size'), icon: <Scaling className="h-6 w-6" aria-hidden="true" /> },
   ];
+  /** Title of an opened part; "Done" (phones) closes it and shows the card large again. */
+  const panelHead = (title: React.ReactNode, extra?: React.ReactNode) => (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className={sectionTitle}>{title}</h3>
+      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+        {extra}
+        {panel && (
+          <button
+            type="button"
+            data-testid="studio-panel-done"
+            onClick={() => setOpenPanel(null)}
+            className="-my-1.5 inline-flex min-h-[2.75rem] cursor-pointer items-center gap-1 rounded-full px-2.5 text-[0.9375rem] font-bold text-dj-accent active:scale-95 md:hidden"
+          >
+            <Check className="h-5 w-5" aria-hidden="true" />
+            {L('ହୋଇଗଲା', 'हो गया', 'Done')}
+          </button>
+        )}
+      </span>
+    </div>
+  );
+  const cardName =
+    occasion === 'festival'
+      ? L('ପର୍ବ', 'त्योहार', 'Festival')
+      : occasion === 'panchang'
+      ? L('ପଞ୍ଚାଙ୍ଗ', 'पंचांग', 'Panchang')
+      : occasion === 'gita_suvichar' && greetingPicked
+      ? getDailyGreetingPreset(dailyGreeting).shortLabel[language]
+      : TILE_NAME[occasion]?.[language] ?? (occasion === 'gita_suvichar' ? L('ଗୀତା ଶ୍ଳୋକ', 'गीता श्लोक', 'Gita verse') : activeMeta.label[language]);
 
   const chip = (active: boolean) =>
     `shrink-0 inline-flex items-center gap-1.5 min-h-[2.75rem] px-3.5 rounded-full border text-sm font-medium cursor-pointer transition-colors active:scale-95 ${
@@ -1370,43 +1450,22 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
   return (
     <div data-testid="photo-poster-studio" className="flex min-h-full flex-col text-dj-text">
       <div ref={studioTopRef} className="scroll-mt-2" />
-      {/* ── Steps: occasion → design → name & photo → send ── */}
-      <nav
-        data-testid="studio-steps"
-        aria-label={L('ପାହାଚ', 'कदम', 'Steps')}
-        className="sticky -top-3 z-10 -mx-3 sm:-mx-4 -mt-3 mb-3 border-b border-dj-line bg-dj-bg px-1 sm:px-4 pt-2 pb-1.5 grid grid-cols-4"
-      >
-        {stepNames.map((name, i) => {
-          const n = (i + 1) as StudioStep;
-          const past = n < step;
-          return (
+      <div className={step === 1 ? 'pb-3' : 'pb-3 md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-5 md:items-start'}>
+        {/* ── The card: always in sight while it is being changed ── */}
+        <div data-testid="studio-preview-col" className={step === 1 ? 'hidden' : 'contents md:sticky md:top-0 md:block md:space-y-3'}>
+          <div className="mb-2 flex items-center justify-between gap-2 md:mb-0">
+            <h2 data-testid="studio-card-name" className="min-w-0 text-[1.125rem] font-bold leading-snug text-dj-text">{cardName}</h2>
             <button
-              key={n}
               type="button"
-              data-testid={`studio-step-${n}`}
-              aria-current={step === n ? 'step' : undefined}
-              onClick={() => setStep(n)}
-              className="relative flex min-h-[2.75rem] cursor-pointer flex-col items-center gap-0.5 px-0.5 text-center"
+              data-testid="studio-change-occasion"
+              onClick={toOccasions}
+              className="inline-flex min-h-[2.75rem] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-dj-line bg-dj-surface px-3.5 text-[0.875rem] font-semibold text-dj-text active:scale-95"
             >
-              {i > 0 && (
-                <span aria-hidden="true" className={`absolute left-[calc(-50%+1.1rem)] right-[calc(50%+1.1rem)] top-[0.75rem] h-0.5 rounded ${n <= step ? 'bg-dj-accent' : 'bg-dj-line'}`} />
-              )}
-              <span
-                className={`flex h-[1.6rem] w-[1.6rem] items-center justify-center rounded-full border-2 text-[0.8125rem] font-bold leading-none ${
-                  step === n ? 'border-dj-accent bg-dj-accent text-dj-on-accent' : past ? 'border-dj-accent bg-dj-surface text-dj-accent' : 'border-dj-line bg-dj-surface text-dj-muted'
-                }`}
-              >
-                {past ? <Check className="h-4 w-4" aria-hidden="true" /> : formatNumber(n)}
-              </span>
-              <span className={`text-[min(0.75rem,3.4vw)] leading-tight ${step === n ? 'font-bold text-dj-accent' : 'font-medium text-dj-muted'}`}>{name}</span>
+              <LayoutGrid className="h-4 w-4 text-dj-accent" aria-hidden="true" />
+              {L('ଅନ୍ୟ ଅବସର', 'दूसरा मौका', 'Other occasion')}
             </button>
-          );
-        })}
-      </nav>
-      <div className="pb-3 md:grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-5 md:items-start">
-        {/* ── Preview column (phones: hidden while the occasion is picked) ── */}
-        <div data-testid="studio-preview-col" className={`space-y-3 md:sticky md:top-14 ${step === 1 ? 'hidden md:block' : ''}`}>
-          <div role="tablist" className={`${step === 3 ? 'hidden md:grid' : 'grid'} grid-cols-2 gap-1 p-1 rounded-2xl bg-dj-surface-2 border border-dj-line`}>
+          </div>
+          <div role="tablist" className="mb-2 grid grid-cols-2 gap-1 rounded-2xl border border-dj-line bg-dj-surface-2 p-1 md:mb-0">
             <button
               type="button"
               role="tab"
@@ -1435,12 +1494,12 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             </button>
           </div>
 
-          {/* Phones: a small picture beside its buttons while something is chosen, the large one in the last step */}
-          <div className={step === 4 ? 'space-y-3' : 'grid grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)] items-start gap-3 md:block md:space-y-3'}>
-          <div className="dj-stage dj-no-capture rounded-2xl md:rounded-3xl bg-[#0b1026] p-2 md:p-3 flex flex-col items-center gap-2">
+          <div ref={cardTopRef} className="md:hidden" />
+          <div data-testid="studio-card-stage" className="sticky -top-3 z-[9] -mx-3 bg-dj-bg px-3 pb-2 pt-2 sm:-mx-4 sm:px-4 md:static md:mx-0 md:p-0">
+          <div className="dj-stage dj-no-capture relative rounded-2xl md:rounded-3xl bg-[#0b1026] p-2 md:p-3 flex flex-col items-center gap-2">
             {isVideoMode ? (
               <>
-                <div className={`relative w-full ${step === 4 ? 'max-w-[15rem]' : 'max-w-[8rem] md:max-w-[13.5rem]'} aspect-[9/16] rounded-xl md:rounded-2xl overflow-hidden border border-white/15 bg-[#2d140c] shadow-xl`}>
+                <div className={`relative max-w-full md:w-full ${panel ? 'h-[max(9rem,min(34dvh,17rem,calc(100dvh-28rem)))] md:h-auto' : 'h-[clamp(11rem,calc(100dvh-28rem),25rem)] md:h-auto'} md:max-w-[15rem] aspect-[9/16] rounded-xl md:rounded-2xl overflow-hidden border border-white/15 bg-[#2d140c] shadow-xl`}>
                   <canvas
                     ref={videoCanvasRef}
                     width={720}
@@ -1460,10 +1519,10 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             ) : (
               <div
                 data-testid="poster-preview-frame"
-                className={`w-full rounded-xl md:rounded-2xl overflow-hidden border border-white/15 bg-[#050738] shadow-xl flex items-center justify-center ${
+                className={`max-w-full md:w-full ${panel ? 'h-[max(9rem,min(34dvh,17rem,calc(100dvh-28rem)))] md:h-auto' : 'h-[clamp(11rem,calc(100dvh-24rem),25rem)] md:h-auto'} rounded-xl md:rounded-2xl overflow-hidden border border-white/15 bg-[#050738] shadow-xl flex items-center justify-center ${
                   posterShape === 'status'
-                    ? `${step === 4 ? 'max-w-[15rem]' : 'max-w-[8rem] md:max-w-[13.5rem]'} aspect-[9/16]`
-                    : 'max-w-[19rem] aspect-[4/5]'
+                    ? 'aspect-[9/16] md:max-w-[15rem]'
+                    : 'aspect-[4/5] md:max-w-[21rem]'
                 }`}
               >
                 {previewDataUrl ? (
@@ -1480,11 +1539,18 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                 )}
               </div>
             )}
+            <button
+              type="button"
+              data-testid="studio-big-btn"
+              onClick={() => setBigViewOpen(true)}
+              aria-label={L('ବଡ଼ କରି ଦେଖନ୍ତୁ', 'बड़ा करके देखें', 'See it large')}
+              className="absolute right-2 top-2 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/65 text-white active:scale-95"
+            >
+              <Maximize2 className="h-5 w-5" aria-hidden="true" />
+            </button>
           </div>
-
-          <div className="min-w-0 space-y-2 md:space-y-3">
           {isVideoMode && (
-                <div className={`${step === 3 ? 'hidden md:flex' : 'flex'} flex-wrap items-center gap-2 ${step === 4 ? 'justify-center' : 'md:justify-center'}`}>
+                <div className={`${panel ? 'hidden md:flex' : 'flex'} mt-2 flex-wrap items-center justify-center gap-2`}>
                   <button
                     type="button"
                     onClick={() => setVideoPlaying((p) => !p)}
@@ -1527,46 +1593,32 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   </button>
                 </div>
           )}
-          {!isVideoMode && (
-            <div hidden={step === 3}>
-            <div role="group" aria-label={L('ଫଟୋର ଆକାର', 'फ़ोटो का आकार', 'Photo size')} data-testid="poster-shape" className={`grid gap-2 ${step === 4 ? 'grid-cols-2' : 'grid-cols-1 md:grid-cols-2'}`}>
-              {([
-                ['post', L('ପୋଷ୍ଟ', 'पोस्ट', 'Post'), L('ଚାଟ୍ ଓ ଫିଡ୍ ପାଇଁ', 'चैट व फ़ीड के लिए', 'For chats and feeds')],
-                ['status', L('ଷ୍ଟାଟସ୍', 'स्टेटस', 'Status'), L('ପୂରା ସ୍କ୍ରିନ୍', 'पूरी स्क्रीन', 'Full screen')],
-              ] as const).map(([id, name, note]) => (
+          <div role="tablist" aria-label={L('କାର୍ଡରେ କଣ ବଦଳାଇବେ', 'कार्ड में क्या बदलना है', 'What to change on the card')} data-testid="studio-panel-tabs" className="mt-2 grid grid-cols-4 gap-1.5">
+            {panelTabs.map((t) => {
+              const active = panel === t.id;
+              return (
                 <button
-                  key={id}
+                  key={t.id}
                   type="button"
-                  aria-pressed={posterShape === id}
-                  data-testid={`poster-shape-${id}`}
-                  onClick={() => setPosterShape(id)}
-                  className={`min-h-[2.75rem] rounded-xl border-2 px-2 py-1 text-left cursor-pointer active:scale-[0.98] ${
-                    posterShape === id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`studio-panel-tab-${t.id}`}
+                  onClick={() => setOpenPanel(active ? null : t.id)}
+                  className={`relative flex min-h-[3.5rem] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-0.5 py-1 active:scale-95 ${
+                    active ? 'border-dj-accent bg-dj-accent/15 text-dj-accent ring-1 ring-dj-accent' : `border-dj-line bg-dj-surface text-dj-text ${panel === null && t.id === 'design' ? 'md:border-dj-accent md:text-dj-accent' : ''}`
                   }`}
                 >
-                  <span className="block text-[0.875rem] font-semibold text-dj-text leading-tight">{name}</span>
-                  <span className="block text-[0.75rem] text-dj-muted leading-tight">{note}</span>
+                  {t.icon}
+                  <span className="max-w-full text-center text-[min(0.8125rem,3.3vw)] font-semibold leading-tight">{t.name}</span>
+                  {t.id === 'names' && namesMissing && <span data-testid="studio-names-dot" className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-dj-bad" />}
                 </button>
-              ))}
-            </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <p className="text-[0.875rem] leading-snug text-dj-text md:hidden">
-              {L('ଯାହା ଲେଖିବେ, ତାହା ଏହି କାର୍ଡରେ ଆସିବ।', 'आप जो लिखेंगे, वह इसी कार्ड पर आएगा।', 'What you write appears on this card.')}
-            </p>
-          )}
-          <button
-            type="button"
-            data-testid="studio-big-btn"
-            onClick={() => setBigViewOpen(true)}
-            className={`${step === 4 ? 'hidden' : 'inline-flex'} w-full min-h-[2.75rem] items-center justify-center gap-1.5 rounded-xl border border-dj-line bg-dj-surface px-2 text-[0.875rem] font-semibold text-dj-text cursor-pointer active:scale-95`}
-          >
-            <Maximize2 className="w-4 h-4 shrink-0 text-dj-accent" />
-            {L('ବଡ଼ କରି ଦେଖନ୍ତୁ', 'बड़ा करके देखें', 'See it large')}
-          </button>
-          <div className={`flex gap-2 ${step === 4 ? 'items-center justify-between' : 'flex-col items-start md:flex-row md:items-center md:justify-between'}`}>
+              );
+            })}
+          </div>
+          </div>
+          {(!isAppAllFree() || showsVerse || !isCardViewingToday) && (
+          <div className="flex items-center justify-between gap-2">
+            {!isAppAllFree() && (
             <button
               type="button"
               data-testid="poster-open-gate-btn"
@@ -1576,17 +1628,17 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
               {accessPill.icon}
               <span>{accessPill.text}</span>
             </button>
+            )}
             <p data-testid="studio-caption" className="min-w-0 text-[0.8125rem] text-dj-muted leading-snug">
               {headerDate}
               {showsVerse && <> — {dailyGita.reference}</>}
             </p>
           </div>
-          </div>
-          </div>
+          )}
         </div>
 
         {/* ── Controls column ── */}
-        <div className="space-y-3 mt-3 md:mt-0">
+        <div className="space-y-3 mt-1 md:mt-0">
           <div data-testid="studio-step-occasion" hidden={step !== 1} className="space-y-3">
             <h2 className="text-[1.25rem] font-bold text-dj-text leading-snug px-0.5">
               {L('କେଉଁ ଅବସର ପାଇଁ ପଠାଇବେ?', 'किस मौके के लिए भेजना है?', 'What is the occasion?')}
@@ -1616,11 +1668,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                       aria-pressed={active}
                       onClick={() => {
                         handleSelectDailyGreeting(gp.id);
-                        setStep(2);
+                        openCard(null);
                       }}
                       className="min-w-0 cursor-pointer text-center active:scale-95"
                     >
-                      <span className={`block aspect-square overflow-hidden rounded-full border-2 ${active ? 'border-dj-accent ring-2 ring-dj-accent/50' : 'border-dj-accent/40'}`}>
+                      <span className={`block aspect-square overflow-hidden rounded-full border-2 md:mx-auto md:max-w-[6.5rem] ${active ? 'border-dj-accent ring-2 ring-dj-accent/50' : 'border-dj-accent/40'}`}>
                         <ScenicThumb frame={frameOfScene(greetingScene(gp.id, stateEn))} className="rounded-none object-cover" />
                       </span>
                       <span className={`mt-1 block text-[min(0.8125rem,3.6vw)] font-semibold leading-tight ${active ? 'text-dj-accent' : 'text-dj-text'}`}>{gp.shortLabel[language]}</span>
@@ -1666,7 +1718,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
 
             <section className={sectionCls}>
               <h3 className={sectionTitle}>{L('ବିଶେଷ ଅବସର', 'ख़ास मौके', 'Special occasions')}</h3>
-              <div data-testid="royal-occasion-strip" className="grid grid-cols-3 gap-2">
+              <div data-testid="royal-occasion-strip" className="grid grid-cols-3 gap-2 md:grid-cols-6">
                 {/* No weddings here (owner, 23 Dec 2026): their card and video live on the Marriage Match page */}
                 {ROYAL_WISH_OCCASIONS.filter((item) => TILE_NAME[item.id]).map((item) => {
                   const active = occasion === item.id;
@@ -1693,30 +1745,10 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
               </div>
             </section>
           </div>
-          <div data-testid="studio-step-design" hidden={step !== 2} className="space-y-3">
-          <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl border border-dj-line bg-dj-surface-2 p-1 md:hidden">
-            {([
-              ['design', isVideoMode ? L('ଭିଡିଓ ଶୈଳୀ', 'वीडियो की शैली', 'Video style') : L('ଡିଜାଇନ୍', 'डिज़ाइन', 'Design')],
-              ['scene', L('ଦୃଶ୍ୟ ଓ ରଙ୍ଗ', 'दृश्य और रंग', 'Scene & colour')],
-            ] as const).map(([id, name]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={designTab === id}
-                data-testid={`studio-design-tab-${id}`}
-                onClick={() => setDesignTab(id)}
-                className={`min-h-[2.75rem] cursor-pointer rounded-xl text-[0.9375rem] font-semibold ${designTab === id ? 'bg-dj-surface text-dj-accent shadow-sm' : 'text-dj-muted'}`}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
+          <div data-testid="studio-panel-design" className={`space-y-3 ${panelCls('design')}`}>
           {!isVideoMode && (
-            <section className={`${sectionCls} ${designTab === 'design' ? '' : 'hidden md:block'}`}>
-              <h3 className={sectionTitle}>
-                {L(`ଡିଜାଇନ୍ ବାଛନ୍ତୁ (${formatNumber(layoutList.length)}ଟି)`, `डिज़ाइन चुनें (${formatNumber(layoutList.length)})`, `Choose a design (${layoutList.length})`)}
-              </h3>
+            <section className={sectionCls}>
+              {panelHead(L(`ଡିଜାଇନ୍ ବାଛନ୍ତୁ (${formatNumber(layoutList.length)}ଟି)`, `डिज़ाइन चुनें (${formatNumber(layoutList.length)})`, `Choose a design (${layoutList.length})`))}
               <div
                 data-testid="studio-layout-strip"
                 className="grid grid-flow-col auto-cols-[6.75rem] gap-2.5 overflow-x-auto no-scrollbar -mx-3 px-3 pb-1 [@media(min-height:880px)]:grid-rows-2 md:mx-0 md:px-0 md:grid-flow-row md:!grid-rows-none md:grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))]"
@@ -1758,15 +1790,13 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
 
           {/* The style changes the whole video, not just its colours */}
           {isVideoMode && (
-            <section className={`${sectionCls} ${designTab === 'design' ? '' : 'hidden md:block'}`}>
-              <h3 className={sectionTitle}>
-                {L(`ଭିଡିଓ ଶୈଳୀ ବାଛନ୍ତୁ (${formatNumber(videoStyleList.length)}ଟି)`, `वीडियो की शैली चुनें (${formatNumber(videoStyleList.length)})`, `Choose a video style (${videoStyleList.length})`)}
-              </h3>
+            <section className={sectionCls}>
+              {panelHead(L(`ଭିଡିଓ ଶୈଳୀ ବାଛନ୍ତୁ (${formatNumber(videoStyleList.length)}ଟି)`, `वीडियो की शैली चुनें (${formatNumber(videoStyleList.length)})`, `Choose a video style (${videoStyleList.length})`))}
               <VideoStyleStrip
                 styles={videoStyleList}
                 value={videoStyle}
                 spec={videoBase}
-                visible={step === 2}
+                visible={designsSeen}
                 language={language}
                 onPick={(id) => {
                   setVideoStyle(id);
@@ -1777,8 +1807,10 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             </section>
           )}
 
-          <section className={`${sectionCls} ${designTab === 'scene' ? '' : 'hidden md:block'}`}>
-            <h3 className={sectionTitle}>{L('ଦୃଶ୍ୟ ଓ ରଙ୍ଗ', 'दृश्य और रंग', 'Scene & colour')}</h3>
+          </div>
+          <div data-testid="studio-panel-scene" className={panelCls('scene')}>
+          <section className={sectionCls}>
+            {panelHead(L('ଦୃଶ୍ୟ ଓ ରଙ୍ଗ', 'दृश्य और रंग', 'Scene & colour'))}
             <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
               {(
                 [
@@ -1854,10 +1886,37 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
           </section>
 
           </div>
-          <div data-testid="studio-step-details" hidden={step !== 3} className="space-y-3">
+          {!isVideoMode && (
+            <div data-testid="studio-panel-size" className={panelCls('size')}>
+            <section className={sectionCls}>
+              {panelHead(L('ଫଟୋର ଆକାର', 'फ़ोटो का आकार', 'Photo size'))}
+            <div role="group" aria-label={L('ଫଟୋର ଆକାର', 'फ़ोटो का आकार', 'Photo size')} data-testid="poster-shape" className="grid grid-cols-2 gap-2">
+              {([
+                ['post', L('ପୋଷ୍ଟ', 'पोस्ट', 'Post'), L('ଚାଟ୍ ଓ ଫିଡ୍ ପାଇଁ', 'चैट व फ़ीड के लिए', 'For chats and feeds')],
+                ['status', L('ଷ୍ଟାଟସ୍', 'स्टेटस', 'Status'), L('ପୂରା ସ୍କ୍ରିନ୍', 'पूरी स्क्रीन', 'Full screen')],
+              ] as const).map(([id, name, note]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={posterShape === id}
+                  data-testid={`poster-shape-${id}`}
+                  onClick={() => setPosterShape(id)}
+                  className={`min-h-[2.75rem] rounded-xl border-2 px-2 py-1 text-left cursor-pointer active:scale-[0.98] ${
+                    posterShape === id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface-2'
+                  }`}
+                >
+                  <span className="block text-[0.875rem] font-semibold text-dj-text leading-tight">{name}</span>
+                  <span className="block text-[0.75rem] text-dj-muted leading-tight">{note}</span>
+                </button>
+              ))}
+            </div>
+            </section>
+            </div>
+          )}
+          <div data-testid="studio-panel-names" className={`space-y-3 ${panelCls('names')}`}>
           {occasionNeedsDetails && (
             <section className={sectionCls}>
-              <h3 className={sectionTitle}>{L('ବିବରଣୀ', 'विवरण', 'Details')}</h3>
+              {panelHead(L('ବିବରଣୀ', 'विवरण', 'Details'))}
 
               {askNames && namesMissing && (
                 <p data-testid="studio-names-needed" role="alert" className="rounded-xl border border-dj-bad/50 bg-dj-bad/10 px-3 py-2 text-[0.9375rem] font-semibold text-dj-text">
@@ -2063,7 +2122,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
           )}
 
           <section className={sectionCls}>
-            <h3 className={sectionTitle}>{L('କିଏ ପଠାଉଛନ୍ତି? (ଇଚ୍ଛାଧୀନ)', 'कौन भेज रहा है? (वैकल्पिक)', 'Who is sending it? (optional)')}</h3>
+            {occasionNeedsDetails ? <h3 className={sectionTitle}>{L('କିଏ ପଠାଉଛନ୍ତି? (ଇଚ୍ଛାଧୀନ)', 'कौन भेज रहा है? (वैकल्पिक)', 'Who is sending it? (optional)')}</h3> : panelHead(L('କିଏ ପଠାଉଛନ୍ତି? (ଇଚ୍ଛାଧୀନ)', 'कौन भेज रहा है? (वैकल्पिक)', 'Who is sending it? (optional)'))}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Labelled label={L('ନାମ / ପରିବାର / ଦୋକାନ', 'नाम / परिवार / दुकान', 'Name / family / shop')}>
                 <input
@@ -2119,13 +2178,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             </p>)}
           </section>
 
+          </div>
           {isVideoMode && (
-            <section data-testid="royal-music-picker" className={sectionCls}>
-              <div className="flex items-center justify-between gap-2">
-                <h3 className={`${sectionTitle} inline-flex items-center gap-1.5`}>
-                  <Music className="w-4 h-4 text-dj-accent" />
-                  {L('ସଙ୍ଗୀତ', 'संगीत', 'Music')}
-                </h3>
+            <section data-testid="royal-music-picker" className={`${sectionCls} ${panelCls('music')}`}>
+              {panelHead(
+                L('ସଙ୍ଗୀତ', 'संगीत', 'Music'),
                 <button
                   type="button"
                   data-testid="music-preview-toggle-btn"
@@ -2135,7 +2192,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
                   {musicPreviewPlaying ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                   {musicPreviewPlaying ? L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Stop') : L('ଶୁଣନ୍ତୁ', 'सुनें', 'Listen')}
                 </button>
-              </div>
+              )}
               <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 pb-1">
                 {MUSIC_CATEGORIES.map((cat) => (
                   <button
@@ -2224,8 +2281,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             </section>
           )}
 
-          </div>
-          <div data-testid="studio-step-send" hidden={step !== 4} className="space-y-3">
+          <div data-testid="studio-step-send" hidden={step !== 2 || Boolean(panel)} className="space-y-3">
           {needsStudioUnlock && (
             <section data-testid="poster-unlock-strip" className="rounded-2xl border-2 border-dj-accent/60 bg-dj-accent/10 p-3 space-y-2.5 dj-gloss">
               <p className="text-[0.9375rem] font-semibold text-dj-text inline-flex items-start gap-2">
@@ -2280,6 +2336,30 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
           )}
 
           </div>
+        </div>
+      </div>
+
+      {/* ── Sticky actions ── */}
+      {step === 1 && cardMade && (
+        <div data-testid="studio-resume-bar" className="sticky z-10 -mx-3 sm:-mx-4 mt-auto px-3 sm:px-4 py-3 bg-dj-bg border-t border-dj-line" style={stickyStyle}>
+          <button
+            type="button"
+            data-testid="studio-resume-btn"
+            onClick={() => openCard(null)}
+            className="flex w-full min-h-[3rem] cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-dj-accent bg-dj-surface text-[0.9375rem] font-semibold text-dj-accent active:scale-[0.98]"
+          >
+            {L('ମୋ କାର୍ଡକୁ ଫେରନ୍ତୁ', 'अपने कार्ड पर लौटें', 'Back to my card')}: {cardName}
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <div
+        data-testid="studio-send-bar"
+        hidden={step !== 2}
+        className="sticky z-10 -mx-3 sm:-mx-4 mt-auto space-y-2 px-3 sm:px-4 py-3 bg-dj-bg border-t border-dj-line"
+        style={stickyStyle}
+      >
           {videoExportPct > 0 && (
             <div className="space-y-1" role="progressbar" aria-valuenow={videoExportPct} aria-valuemin={0} aria-valuemax={100}>
               <div className="w-full h-2 rounded-full bg-dj-surface-2 overflow-hidden">
@@ -2292,59 +2372,11 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
           )}
 
           {statusFeedback && (
-            <p role="status" className="text-[0.9375rem] font-semibold text-dj-good">
+            <p role="status" className="text-[0.875rem] font-semibold leading-snug text-dj-good">
               {statusFeedback}
             </p>
           )}
-        </div>
-      </div>
-
-      {/* ── Sticky actions ── */}
-      <div
-        data-testid="studio-next-bar"
-        className={`sticky z-10 -mx-3 sm:-mx-4 mt-auto px-3 sm:px-4 py-3 bg-dj-bg border-t border-dj-line gap-2 ${step === 4 ? 'hidden' : 'flex'}`}
-        style={stickyStyle}
-      >
-        {step > 1 && (
-          <button
-            type="button"
-            data-testid="studio-back-btn"
-            onClick={() => setStep((step - 1) as StudioStep)}
-            className="min-h-[3rem] px-4 rounded-2xl border border-dj-line bg-dj-surface text-dj-text text-[0.9375rem] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer active:scale-[0.98]"
-          >
-            <ChevronLeft className="w-5 h-5" />
-            {L('ପଛକୁ', 'पीछे', 'Back')}
-          </button>
-        )}
-        <button
-          type="button"
-          data-testid="studio-next-btn"
-          onClick={() => setStep((step + 1) as StudioStep)}
-          className="flex-1 min-h-[3rem] rounded-2xl bg-dj-accent text-dj-on-accent text-[0.9375rem] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
-        >
-          {step === 1
-            ? L('ଆଗକୁ: ଡିଜାଇନ୍', 'आगे: डिज़ाइन', 'Next: design')
-            : step === 2
-            ? L('ଆଗକୁ: ନାମ ଓ ଫଟୋ', 'आगे: नाम और फ़ोटो', 'Next: name and photo')
-            : L('ଆଗକୁ: ପଠାନ୍ତୁ', 'आगे: भेजें', 'Next: send')}
-          <ChevronRight className="w-5 h-5" />
-        </button>
-      </div>
-
-      <div
-        data-testid="studio-send-bar"
-        className={`sticky z-10 -mx-3 sm:-mx-4 mt-auto px-3 sm:px-4 py-3 bg-dj-bg border-t border-dj-line gap-2 ${step === 4 ? 'flex' : 'hidden'}`}
-        style={stickyStyle}
-      >
-        <button
-          type="button"
-          data-testid="studio-send-back-btn"
-          onClick={() => setStep(3)}
-          aria-label={L('ପଛକୁ', 'पीछे', 'Back')}
-          className="min-h-[3.25rem] w-12 shrink-0 rounded-2xl border border-dj-line bg-dj-surface text-dj-text inline-flex items-center justify-center cursor-pointer active:scale-[0.98]"
-        >
-          <ChevronLeft className="w-6 h-6" />
-        </button>
+        <div className="flex gap-2">
         {isVideoMode ? (
           <>
             <button
@@ -2404,6 +2436,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
             </button>
           </>
         )}
+        </div>
       </div>
 
       <FestivalPickerSheet
@@ -2411,7 +2444,7 @@ export const StatusStudio: React.FC<StatusStudioProps> = ({
         onClose={() => setFestivalSheetOpen(false)}
         onPick={(f) => {
           setFestivalSheetOpen(false);
-          pickFestivalTile(f, step === 3 ? 3 : 2);
+          pickFestivalTile(f, step === 2 ? openPanel : null);
         }}
         place={{ lat, lon, editionId, stateEn }}
         cityLabel={cityLabel}
