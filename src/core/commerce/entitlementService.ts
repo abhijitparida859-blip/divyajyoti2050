@@ -763,7 +763,8 @@ export const entitlementService = {
       return res;
     }
     const token = res.receiptToken;
-    if (!token || !s.orders.some((o) => o.token === token)) {
+    // Read afresh: coming back from Google Play, restoreFromPlay may have given this very purchase already
+    if (!token || !loadState().orders.some((o) => o.token === token)) {
       this.applyVerifiedPlan(sku, res.orderId || `ORD-${Date.now()}`, res.channel, profileKey, { token });
     }
     if (token) void finishPurchase(token, !keepsAtPlay(sku));

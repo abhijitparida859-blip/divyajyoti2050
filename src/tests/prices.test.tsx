@@ -222,6 +222,40 @@ describe('Google Play', () => {
     }
   });
 
+  it('the same purchase is given once, also when Play is asked while the buyer comes back from paying', async () => {
+    const plan = getPlanBySku('milan_pass_1m_51')!;
+    const paid = { productId: plan.playProductId, token: 'tok-late', time: Date.now(), orderId: 'L' };
+    shop([paid]);
+    const play = (globalThis as unknown as { window: { DivyaJyotiPlayBilling: { purchaseProduct: unknown } } }).window.DivyaJyotiPlayBilling;
+    play.purchaseProduct = async () => {
+      await S.restoreFromPlay();
+      return { success: true, purchaseToken: 'tok-late', orderId: 'L' };
+    };
+    try {
+      expect((await S.purchasePlan('milan_pass_1m_51')).success).toBe(true);
+      expect(S.livePasses().length).toBe(1);
+      expect(S.getState().orders.length).toBe(1);
+      expect(S.livePasses()[0].until).toBeLessThan(Date.now() + 32 * DAY);
+    } finally {
+      close();
+    }
+  });
+
+  it('no answer from Play is never called a failure: the book finds its person when the payment is seen', async () => {
+    const held: Held[] = [];
+    shop(held);
+    const play = (globalThis as unknown as { window: { DivyaJyotiPlayBilling: { purchaseProduct: unknown } } }).window.DivyaJyotiPlayBilling;
+    play.purchaseProduct = async () => ({ success: false, error: 'billing_timeout' });
+    try {
+      expect((await S.purchasePlan('pdf_full_life', person(3))).reason).toBe('pending');
+      held.push({ productId: getPlanBySku('pdf_full_life')!.playProductId, token: 'upi', time: Date.now(), orderId: 'U' });
+      expect((await S.restoreFromPlay()).restored).toEqual(['pdf_full_life']);
+      expect(S.canExportKundaliPdf('full', person(3)).allowed).toBe(true);
+    } finally {
+      close();
+    }
+  });
+
   it('a bought book is consumed at once, a pass is not, and a book is never sold to nobody', async () => {
     const finished = shop([]);
     try {

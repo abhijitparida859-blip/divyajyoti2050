@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import {
@@ -188,6 +188,10 @@ describe('All-India Shubha Karya & Vedic Muhurta Planner (#todo) 1900–2150 Aud
     const open = VEDIC_WATCH_LOGOS.filter((w) => entitlementService.canUseWatchLogo(w.id, FREE_WATCH_LOGO_IDS)).map((w) => w.id);
     expect(open).toHaveLength(7);
     expect(open).toContain('surya_kavach');
+    // The next day the ad is over: the watch on the Planner goes back to a free dial (VedicWatch3D asks at every drawing)
+    vi.useFakeTimers({ now: Date.now() + 25 * 3600 * 1000 });
+    expect(entitlementService.canUseWatchLogo('surya_kavach', FREE_WATCH_LOGO_IDS)).toBe(false);
+    vi.useRealTimers();
     entitlementService.applyVerifiedPlan('planner_pass_3m_51', 'ORD-PL', 'sandbox');
     expect(VEDIC_WATCH_LOGOS.every((w) => entitlementService.canUseWatchLogo(w.id, FREE_WATCH_LOGO_IDS))).toBe(true);
 

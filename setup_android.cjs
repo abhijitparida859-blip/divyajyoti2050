@@ -537,6 +537,11 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     private void initPlayBilling() {
+        if (billingClient != null) {
+            // On a slow phone a second tap must not break off the connection that is being made
+            if (billingClient.getConnectionState() == BillingClient.ConnectionState.CONNECTING) return;
+            billingClient.endConnection();
+        }
         billingClient = BillingClient.newBuilder(this)
             .setListener(this)
             .enablePendingPurchases(
@@ -667,7 +672,13 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                     }
 
                     pendingBillingReqId = requestId;
-                    runOnUiThread(() -> billingClient.launchBillingFlow(MainActivity.this, flowBuilder.build()));
+                    runOnUiThread(() -> {
+                        BillingResult opened = billingClient.launchBillingFlow(MainActivity.this, flowBuilder.build());
+                        if (opened.getResponseCode() == BillingClient.BillingResponseCode.OK) return;
+                        // The window did not open: say so, else the button would wait for ever
+                        if (requestId.equals(pendingBillingReqId)) pendingBillingReqId = null;
+                        sendBillingError(requestId, billingErrorName(opened.getResponseCode()));
+                    });
                 });
             });
         }

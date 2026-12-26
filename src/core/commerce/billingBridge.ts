@@ -81,6 +81,9 @@ declare global {
   }
 }
 
+/** Google Play always answers, also when the buyer closes it. A UPI payment in another app may take many minutes. */
+const PAY_WAIT_MS = 45 * 60 * 1000;
+
 const pendingBillingRequests = new Map<string, (payload: Record<string, unknown>) => void>();
 
 function ensureNativeAndroidBridges(): void {
@@ -149,7 +152,8 @@ function ensureNativeAndroidBridges(): void {
             isSubscription,
             obfuscatedAccountId || '',
             false
-          )
+          ),
+          PAY_WAIT_MS
         );
         return {
           success: Boolean(res.success),
@@ -258,6 +262,8 @@ export function testPurchasesAllowed(env: { DEV?: boolean; MODE?: string } = (im
 
 const REASONS: Record<string, PurchaseFailure> = {
   purchase_pending: 'pending',
+  // No answer is not a no: the money may have gone, so the person of the book is kept (entitlementService)
+  billing_timeout: 'pending',
   billing_connecting: 'connecting',
   product_not_found: 'not_in_shop',
   no_network: 'offline',
