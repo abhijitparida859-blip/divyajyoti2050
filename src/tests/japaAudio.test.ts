@@ -58,7 +58,7 @@ describe('108 Digital Japa Mala — Complete Verses, Timing Buffer (+3s/+5s) & S
     expect(getMantraById('stotra-lingashtakam')?.verses?.length).toBe(9);
     expect(getMantraById('stotra-mahalakshmi')?.verses?.length).toBe(11);
     expect(getMantraById('suktam-shrisuktam')?.verses?.length).toBe(16);
-    expect(getMantraById('suktam-purusha')?.verses?.length).toBe(8);
+    expect(getMantraById('suktam-purusha')?.verses?.length).toBe(16);
   });
 
   it('computes accurate recitation durations with +3s and +5s completion buffers and speed scaling', () => {

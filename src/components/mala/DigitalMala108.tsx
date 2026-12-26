@@ -1377,7 +1377,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
                       </div>
                     )}
                     <p
-                      className={`${fontSizeClass} font-serif text-dj-accent font-semibold leading-relaxed whitespace-pre-line`}
+                      className={`${fontSizeClass} font-serif text-dj-accent font-semibold leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]`}
                     >
                       {toOdiaScript(v.sanskrit, language)}
                     </p>
