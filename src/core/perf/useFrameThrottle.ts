@@ -7,60 +7,6 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Observes whether a canvas mount element is both inside (or near) the viewport
- * AND the browser tab is currently visible. Calls `onChange(isActive)` immediately
- * and on every transition. Returns a cleanup function.
- */
-export function observeCanvasVisibility(
-  el: HTMLElement | null,
-  onChange: (isActive: boolean) => void
-): () => void {
-  if (typeof window === 'undefined' || !el) {
-    onChange(true);
-    return () => {};
-  }
-
-  let inViewport = true;
-  let tabVisible = typeof document === 'undefined' ? true : !document.hidden;
-  let lastEmitted: boolean | null = null;
-
-  const emit = () => {
-    const next = inViewport && tabVisible;
-    if (next !== lastEmitted) {
-      lastEmitted = next;
-      onChange(next);
-    }
-  };
-
-  let observer: IntersectionObserver | null = null;
-  if ('IntersectionObserver' in window) {
-    observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]) {
-          inViewport = entries[0].isIntersecting;
-          emit();
-        }
-      },
-      { rootMargin: '140px 0px 140px 0px', threshold: 0.01 }
-    );
-    observer.observe(el);
-  }
-
-  const onVis = () => {
-    tabVisible = !document.hidden;
-    emit();
-  };
-  document.addEventListener('visibilitychange', onVis);
-
-  emit();
-
-  return () => {
-    observer?.disconnect();
-    document.removeEventListener('visibilitychange', onVis);
-  };
-}
-
-/**
  * Runs a periodic callback only when the tab is visible (`!document.hidden`).
  * Automatically triggers an immediate sync when returning to the tab.
  */

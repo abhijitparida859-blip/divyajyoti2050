@@ -7,6 +7,9 @@
 // ============================================================================
 import * as T from 'three';
 import { getSafePixelRatio } from '../../../core/ui/appearance';
+import { frameLoop } from '../../../core/perf/frameLoop';
+import { watchSeen } from '../../../core/perf/pageLife';
+import { releaseGl } from '../../../core/perf/webgl';
 import { EL, ISLE_R, poseOf, shore, type Box, type Cam, type Plan, type XZ } from './plan';
 import { makeProp, makeThing, Paints, PROP, type ThingId } from './things';
 
@@ -63,9 +66,11 @@ export class City {
   private now: State;
   private from: State;
   private began = -1;
-  private raf = 0;
-  private last = 0;
   private gone = false;
+  private seen = true;
+  private unwatch: (() => void) | null = null;
+  // While the camera flies every frame counts; else about 30 pictures a second
+  private loop = frameLoop((ms) => this.frame(ms), () => (this.began >= 0 ? 0 : 1000 / 30));
 
   constructor(plan: Plan, groups: readonly (readonly ThingId[])[], private night: boolean) {
     this.plan = plan;
@@ -79,7 +84,15 @@ export class City {
     this.canvas.className = 'absolute inset-0 block h-full w-full';
     this.canvas.setAttribute('aria-hidden', 'true');
     this.canvas.addEventListener('webglcontextlost', this.lost);
-    document.addEventListener('visibilitychange', this.wake);
+    // Its page takes the canvas in right after this
+    window.setTimeout(() => {
+      if (this.gone) return;
+      this.unwatch = watchSeen(this.canvas, (seen) => {
+        this.seen = seen;
+        if (seen) this.wake();
+        else this.loop.stop();
+      });
+    }, 0);
 
     lightUp(this.scene, this.sun, night);
     const rnd = dice(7);
@@ -435,9 +448,12 @@ export class City {
     this.renderer.render(this.scene, this.camera);
   }
 
-  private frame = (ms: number) => {
-    this.raf = 0;
-    if (this.gone || document.hidden) return;
+  private wake() {
+    if (!this.gone && this.seen) this.loop.start();
+  }
+
+  private frame(ms: number) {
+    if (this.gone) return;
     if (this.began >= 0) {
       const p = Math.min(1, (ms - this.began) / FLIGHT);
       const t = ease(Math.max(0, p));
@@ -448,17 +464,9 @@ export class City {
       };
       this.place(this.now);
       if (p >= 1) this.began = -1;
-      this.draw(ms);
-    } else if (ms - this.last > 31) {
-      this.last = ms;
-      this.draw(ms);
     }
-    this.raf = requestAnimationFrame(this.frame);
-  };
-
-  private wake = () => {
-    if (!this.raf && !this.gone && !document.hidden) this.raf = requestAnimationFrame(this.frame);
-  };
+    this.draw(ms);
+  }
 
   private lost = (e: Event) => {
     e.preventDefault();
@@ -467,16 +475,14 @@ export class City {
 
   dispose() {
     this.gone = true;
-    cancelAnimationFrame(this.raf);
-    document.removeEventListener('visibilitychange', this.wake);
+    this.loop.stop();
+    this.unwatch?.();
     this.canvas.removeEventListener('webglcontextlost', this.lost);
     this.scene.traverse((o) => (o as T.Mesh).geometry?.dispose());
     this.junk.forEach((x) => x.dispose());
     this.paints.dispose();
     this.sun.shadow.map?.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.canvas.remove();
+    releaseGl(this.renderer);
   }
 }
 

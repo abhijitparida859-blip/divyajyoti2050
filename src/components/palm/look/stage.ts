@@ -4,6 +4,9 @@
 // another app, and for users who want no motion.
 import * as THREE from 'three';
 import { getSafePixelRatio } from '../../../core/ui/appearance';
+import { frameLoop } from '../../../core/perf/frameLoop';
+import { watchSeen } from '../../../core/perf/pageLife';
+import { releaseGl, sceneGapMs } from '../../../core/perf/webgl';
 import type { PalmHand, PalmReading } from '../palmReading';
 import type { ParvatKey, RekhaKey } from '../palmShastra1';
 
@@ -65,7 +68,6 @@ export class PalmStage {
   private renderer: THREE.WebGLRenderer;
   private camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 60);
   private hosts: StageHost[] = [];
-  private raf = 0;
   private last = 0;
   private dirty = true;
   private seen = true;
@@ -78,7 +80,9 @@ export class PalmStage {
   private w = 0;
   private h = 0;
   private sizes: ResizeObserver | null = null;
-  private eyes: IntersectionObserver | null = null;
+  private unwatch: (() => void) | null = null;
+  // about 30 pictures a second are enough for water and light
+  private loop = frameLoop((ms) => this.tick(ms), Math.max(1000 / 30, sceneGapMs()));
   private grab: { id: number; x: number; y: number; yaw: number; moved: boolean } | null = null;
   private gone = false;
   private held = false;
@@ -96,15 +100,7 @@ export class PalmStage {
     this.canvas.addEventListener('pointermove', this.move);
     this.canvas.addEventListener('pointerup', this.up);
     this.canvas.addEventListener('pointercancel', this.lost);
-    document.addEventListener('visibilitychange', this.wake);
     if (typeof ResizeObserver === 'function') this.sizes = new ResizeObserver(() => this.fit());
-    if (typeof IntersectionObserver === 'function') {
-      this.eyes = new IntersectionObserver((list) => {
-        this.seen = list[list.length - 1].isIntersecting;
-        if (this.seen) this.wake();
-      });
-      this.eyes.observe(this.canvas);
-    }
   }
 
   private get host(): StageHost | undefined {
@@ -130,7 +126,12 @@ export class PalmStage {
     if (!el) return this.stop();
     el.prepend(this.canvas);
     this.sizes?.observe(el);
-    this.seen = true;
+    this.unwatch?.();
+    this.unwatch = watchSeen(this.canvas, (seen) => {
+      this.seen = seen;
+      if (seen) this.wake();
+      else this.stop();
+    });
     this.fit();
     this.drawing.look(this.host!.view.focus);
     this.wake();
@@ -173,24 +174,17 @@ export class PalmStage {
 
   wake = () => {
     this.dirty = true;
-    if (!this.raf && !this.gone && this.host && !document.hidden) this.raf = requestAnimationFrame(this.tick);
+    if (!this.gone && this.host && this.seen && !this.held) this.loop.start();
   };
   private stop() {
-    cancelAnimationFrame(this.raf);
-    this.raf = 0;
+    this.loop.stop();
   }
 
-  private tick = (ms: number) => {
-    this.raf = 0;
-    if (this.gone || this.held || !this.host || document.hidden || !this.seen) return;
-    // about 30 pictures a second are enough for water and light
-    if (ms - this.last < 30) {
-      this.raf = requestAnimationFrame(this.tick);
-      return;
-    }
+  private tick(ms: number) {
+    if (this.gone || this.held || !this.host || !this.seen) return this.stop();
     const again = this.paint(ms);
-    if (again || !wantsStill()) this.raf = requestAnimationFrame(this.tick);
-  };
+    if (!again && wantsStill()) this.stop();
+  }
 
   /** Draws one picture; true while something still moves towards its place. */
   private paint(ms: number): boolean {
@@ -294,12 +288,10 @@ export class PalmStage {
     this.gone = true;
     this.stop();
     this.sizes?.disconnect();
-    this.eyes?.disconnect();
-    document.removeEventListener('visibilitychange', this.wake);
+    this.unwatch?.();
     this.canvas.remove();
     this.drawing.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    releaseGl(this.renderer);
   }
 }
 

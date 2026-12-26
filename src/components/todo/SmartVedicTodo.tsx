@@ -103,6 +103,7 @@ import { ViralMuhurtaCardModal } from './ViralMuhurtaCardModal';
 import { TASK_KIND_IDS, kindOf } from './plannerKinds';
 import { LookRows, LookScene, PlannerLookSwitch } from './look/lookParts';
 import type { SceneTask } from './look/lookTypes';
+import { focusTimer, useFocusTimer } from '../../core/todo/focusTimer';
 import { PlannerLookContext, isPaperLook, plannerPageSkin, plannerScreenSkin, plannerSkin } from './plannerSkin';
 
 /** Over the Planner's full-screen tools (z 10030): windows go to <body>, on top. */
@@ -110,7 +111,6 @@ const portalToBody = (node: React.ReactNode) =>
   typeof document !== 'undefined' ? createPortal(node, document.body) : node;
 
 const STORAGE_KEY = 'divyajyoti_vedic_tasks';
-const FOCUS_LOG_KEY = 'divyajyoti_focus_seconds_v1';
 const SANKALPA_KEY = 'divyajyoti_daily_sankalpa_v1';
 
 const LEGACY_SUBTASK_I18N: Record<string, { or: string; hi: string; en: string }> = {
@@ -258,9 +258,9 @@ export const SmartVedicTodo: React.FC = () => {
   useSkyTopBar();
 
   const [tasks, setTasks] = useState<VedicTask[]>(loadTasks);
+  /** This moment, new once a minute: the watch and the ghati card count their seconds themselves. */
   const [now, setNow] = useState(() => new Date());
-  /** The same moment, but a new object only once a minute: for parts that need no seconds. */
-  const minute = useMemo(() => now, [now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes()]);
+  const minute = now;
   const todayKey = dayKey(now);
   const [locationVersion, setLocationVersion] = useState(0);
   const [showShareCard, setShowShareCard] = useState(false);
@@ -305,11 +305,24 @@ export const SmartVedicTodo: React.FC = () => {
     return saved ? inferStateFromLocation(saved) : language === 'or' ? 'Odisha' : 'Delhi';
   }, [locationVersion, language]);
 
-  // Live 1-second clock
+  // Looked at every second, so an alarm rings in the first second of its minute; the page itself is
+  // drawn anew only when the minute changes (before, all of it was drawn again every second).
   useEffect(() => {
-    const iv = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(iv);
-  }, []);
+    const minuteOf = (d: Date) => Math.floor(d.getTime() / 60_000);
+    let shown = minuteOf(now);
+    const look = () => {
+      const d = new Date();
+      if (minuteOf(d) === shown) return;
+      shown = minuteOf(d);
+      setNow(d);
+    };
+    const iv = window.setInterval(look, 1000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.clearInterval(iv);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Good and bad times: today's for the first page, any other day's for the task that belongs to it ──
   const factsCache = useRef(new Map<string, { windows: DayWindows; chronometry: LiveAstroChronometry }>());
@@ -370,22 +383,8 @@ export const SmartVedicTodo: React.FC = () => {
   }, [tasks]);
 
   // ── Focus timer and the log of really focused seconds ──
-  const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
-  const [focusTotalSec, setFocusTotalSec] = useState<number>(24 * 60); // 1 Ghati default
-  const [focusRemainingSec, setFocusRemainingSec] = useState<number>(24 * 60);
-  const [focusRunning, setFocusRunning] = useState(false);
-
-  const [focusSecondsByDay, setFocusSecondsByDay] = useState<Record<string, number>>(() => {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const raw = localStorage.getItem(FOCUS_LOG_KEY);
-        if (raw) return JSON.parse(raw) as Record<string, number>;
-      }
-    } catch {
-      /* ignore */
-    }
-    return {};
-  });
+  // It stands outside this page (focusTimer.ts), so it goes on while another page is open
+  const { taskId: focusTaskId, totalSec: focusTotalSec, leftSec: focusRemainingSec, running: focusRunning, secondsByDay: focusSecondsByDay } = useFocusTimer();
 
   const [dailySankalpaByDay, setDailySankalpaByDay] = useState<Record<string, string>>(() => {
     try {
@@ -414,49 +413,13 @@ export const SmartVedicTodo: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (!focusRunning) return;
-    const iv = window.setInterval(() => {
-      const todayKey = dayKey(new Date());
-      setFocusSecondsByDay(prev => ({ ...prev, [todayKey]: (prev[todayKey] || 0) + 1 }));
-      setFocusRemainingSec(prev => {
-        if (prev <= 1) {
-          setFocusRunning(false);
-          vedicAlarmAudio.playRingtoneOnce('bell');
-          showToast(L('ଫୋକସ୍‌ର ସମୟ ପୂରା ହେଲା', 'फोकस का समय पूरा हुआ', 'Focus time is complete'));
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => {
-      window.clearInterval(iv);
-    };
-  }, [focusRunning, language]);
+  // The bell rings from FocusRunningBar.tsx, on whichever page the user is
+  useEffect(
+    () => focusTimer.onDone(() => showToast(L('ଫୋକସ୍‌ର ସମୟ ପୂରା ହେଲା', 'फोकस का समय पूरा हुआ', 'Focus time is complete'))),
+    [language] // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
-  // Kept every ten seconds while it runs and at once when it stops
-  const focusToday = focusSecondsByDay[todayKey] || 0;
-  useEffect(() => {
-    if ((focusRunning && focusToday % 10 !== 0) || Object.keys(focusSecondsByDay).length === 0) return;
-    try {
-      localStorage.setItem(FOCUS_LOG_KEY, JSON.stringify(focusSecondsByDay));
-    } catch {
-      /* storage is full or off */
-    }
-  }, [focusRunning, focusSecondsByDay]);
-
-  const startFocusDuration = (mins: number, taskId?: string) => {
-    const secs = mins * 60;
-    if (taskId) setFocusTaskId(taskId);
-    setFocusTotalSec(secs);
-    setFocusRemainingSec(secs);
-    setFocusRunning(true);
-  };
-
-  const resetFocusTimer = () => {
-    setFocusRunning(false);
-    setFocusRemainingSec(focusTotalSec);
-  };
+  const startFocusDuration = (mins: number, taskId?: string) => focusTimer.start(mins * 60, taskId ?? focusTaskId);
 
   const focusTask = tasks.find(item => item.id === focusTaskId) || null;
   const focusProgressPct =
@@ -983,10 +946,7 @@ export const SmartVedicTodo: React.FC = () => {
   };
 
   const startGhati = useCallback(() => {
-    setFocusTaskId(null);
-    setFocusTotalSec(24 * 60);
-    setFocusRemainingSec(24 * 60);
-    setFocusRunning(true);
+    focusTimer.start(24 * 60, null);
     setOpenFolds({ focus: true });
   }, []);
   const focusTouched = focusRunning || focusRemainingSec !== focusTotalSec;
@@ -1639,16 +1599,13 @@ export const SmartVedicTodo: React.FC = () => {
             <button
               type="button"
               data-testid="todo-focus-start"
-              onClick={() => {
-                if (focusRemainingSec === 0) startFocusDuration(focusTotalSec / 60);
-                else setFocusRunning(r => !r);
-              }}
+              onClick={focusTimer.toggle}
               className="dj-pl-gold dj-3d-press flex min-h-[3.25rem] min-w-[10rem] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[1.0625rem] font-bold"
             >
               {focusRunning ? <Pause className="h-5 w-5" aria-hidden="true" /> : <Play className="h-5 w-5" aria-hidden="true" />}
               {focusRunning ? L('ଅଟକାନ୍ତୁ', 'रोकें', 'Pause') : L('ଆରମ୍ଭ କରନ୍ତୁ', 'शुरू करें', 'Start')}
             </button>
-            <button type="button" onClick={resetFocusTimer} aria-label={L('ଆରମ୍ଭରୁ', 'शुरू से', 'Reset')} className="dj-pl-coin grid h-[3.25rem] w-[3.25rem] cursor-pointer place-items-center rounded-full text-dj-accent active:scale-95">
+            <button type="button" onClick={focusTimer.reset} aria-label={L('ଆରମ୍ଭରୁ', 'शुरू से', 'Reset')} className="dj-pl-coin grid h-[3.25rem] w-[3.25rem] cursor-pointer place-items-center rounded-full text-dj-accent active:scale-95">
               <RotateCcw className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
@@ -1662,7 +1619,7 @@ export const SmartVedicTodo: React.FC = () => {
                 { mins: 5, label: L('ବିଶ୍ରାମ · ୫ ମି', 'विश्राम · ५ मि', 'Break · 5 min') },
               ]
             ).map(x => (
-              <button key={x.mins} type="button" aria-pressed={focusTotalSec === x.mins * 60} onClick={() => startFocusDuration(x.mins, focusTaskId || undefined)} className="dj-pl-chip">
+              <button key={x.mins} type="button" aria-pressed={focusTotalSec === x.mins * 60} onClick={() => startFocusDuration(x.mins)} className="dj-pl-chip">
                 {x.label}
               </button>
             ))}
@@ -1950,7 +1907,7 @@ export const SmartVedicTodo: React.FC = () => {
             onOpenAll={openAll}
             onOpenRoutines={() => setFold('presets', true)}
           />}
-          <VedicWatchDetails now={now} windows={liveWindows} status={status} chronometry={liveChronometry} smoothSweep={smoothSweep} onToggleSweep={toggleSweep} />
+          <VedicWatchDetails windows={liveWindows} status={status} chronometry={liveChronometry} smoothSweep={smoothSweep} onToggleSweep={toggleSweep} />
 
       {/* Good times and good days have one home each: the Panchang page and the Calendar page */}
       <div data-testid="todo-elsewhere" className="grid grid-cols-2 gap-2.5">

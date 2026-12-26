@@ -44,7 +44,7 @@ import {
 } from '../../core/geo/mobileLocationService';
 import { ODISHA_CITIES, PAN_INDIA_PANCHANG_EDITIONS, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
 import { ODIA_TRADITION } from '../../core/panjika/odiaTradition';
-import { THEMES, THREE_D_QUALITIES, useAppearance } from '../../core/ui/appearance';
+import { THEMES, THREE_D_QUALITIES, isLowEndDevice, useAppearance } from '../../core/ui/appearance';
 import { requestAppTour } from '../../core/ui/appTour';
 import { saveLensSetting, useLensOn } from '../../core/ui/zoomLens';
 import { LensChoices, TurnChoices } from '../book/BookSettings';
@@ -350,7 +350,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           <TurnChoices />
         </Section>
 
-        <Section id="threeD" focus={focus} icon={<Box className="h-5 w-5" />} title={pick({ or: '3D ଗୁଣବତ୍ତା', hi: '3D क्वालिटी', en: '3D quality' })}>
+        <Section id="threeD" focus={focus} icon={<Box className="h-5 w-5" />} title={pick({ or: '3D ଓ ଆନିମେସନ୍', hi: '3D और एनिमेशन', en: '3D and animation' })}>
           <div className="grid grid-cols-3 gap-2">
             {THREE_D_QUALITIES.map((q) => (
               <button
@@ -367,11 +367,18 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           </div>
           <p className="text-sm text-dj-muted">
             {pick({
-              or: 'ଫୋନ୍ ଗରମ ହେଲେ ବା ଅଟକିଲେ "ହାଲୁକା" ବାଛନ୍ତୁ।',
-              hi: 'फ़ोन गरम हो या अटके तो "लाइट" चुनें।',
-              en: 'Pick "Lite" if your phone heats up or lags.',
+              or: 'ଫୋନ୍ ଗରମ ହେଲେ ବା ଅଟକିଲେ "ହାଲୁକା" ବାଛନ୍ତୁ। ସେଥିରେ ସଜାଣିର ଚଳନ ଅଟକେ ଓ 3D ହାଲୁକା ଚାଲେ; କୌଣସି ସୁବିଧା କମେ ନାହିଁ।',
+              hi: 'फ़ोन गरम हो या अटके तो "लाइट" चुनें। उसमें सजावट की हलचल रुकती है और 3D हल्का चलता है; कोई सुविधा कम नहीं होती।',
+              en: 'Pick "Lite" if your phone heats up or lags. It holds the decoration still and draws 3D lighter; no feature goes missing.',
             })}
           </p>
+          {appearance.threeD === 'auto' && (
+            <p data-testid="settings-3d-auto" className="text-sm font-semibold text-dj-text">
+              {isLowEndDevice()
+                ? pick({ or: 'ଏହି ଫୋନ୍ ପାଇଁ ଏବେ "ହାଲୁକା" ଚାଲୁଛି।', hi: 'इस फ़ोन पर अभी "लाइट" चल रहा है।', en: 'On this phone it now runs as "Lite".' })
+                : pick({ or: 'ଏହି ଫୋନ୍ ପାଇଁ ଏବେ "ପୂର୍ଣ୍ଣ" ଚାଲୁଛି।', hi: 'इस फ़ोन पर अभी "फुल" चल रहा है।', en: 'On this phone it now runs as "Full".' })}
+            </p>
+          )}
         </Section>
       </>
     ),

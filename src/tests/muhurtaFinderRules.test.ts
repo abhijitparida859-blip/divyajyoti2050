@@ -24,13 +24,13 @@ describe('Good days for the own Rashi', () => {
     }
   });
 
-  it('offers no bad Tara and no 8th or 12th Moon', () => {
+  it('offers no bad Tara and no 4th, 8th or 12th Moon', () => {
     for (const [nak, sign] of [[0, 0], [13, 5], [26, 11]]) {
-      const found = findPersonalMuhurtas({ eventType: 'business', startDate: civilDate(2027, 0, 1), scanDays: 120, ...PURI, natalNakshatraIndex: nak, natalMoonSignIndex: sign, maxResults: 60 }).candidates;
+      const found = findPersonalMuhurtas({ eventType: 'vehicle', startDate: civilDate(2027, 0, 1), scanDays: 120, ...PURI, natalNakshatraIndex: nak, natalMoonSignIndex: sign, maxResults: 60 }).candidates;
       expect(found.length).toBeGreaterThan(2);
       for (const c of found) {
         expect([3, 5, 7]).not.toContain(c.tarabalaGroup);
-        expect([8, 12]).not.toContain(c.chandrabalaHouse);
+        expect([4, 8, 12]).not.toContain(c.chandrabalaHouse);
       }
     }
   });

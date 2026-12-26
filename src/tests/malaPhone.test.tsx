@@ -139,6 +139,6 @@ describe('Mala phone redesign (Dec 2026)', () => {
     // The phone page draws its looks from ready pictures: no moving gloss, blur or filter over them
     expect(src).toMatch(/data-testid="mala-phone-hero" className="dj-mala-hero relative/);
     expect(src).not.toMatch(/mala-hub-chips[^\n]*backdrop-blur/);
-    expect(read('index.css')).toMatch(/\.dj-gloss\.dj-gloss-still \{\s*animation: none;/);
+    expect(read('core/ui/glossSheen.ts')).toContain("contains('dj-gloss-still')");
   });
 });

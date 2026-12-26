@@ -9,6 +9,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { moonElongationAt, skyBodiesAt, type SkyBodyId } from '../../core/astronomy/skyNow';
 import { getSafePixelRatio } from '../../core/ui/appearance';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
 import { paintCloud, paintLand, paintMotion, paintSky, skyMood, type SkyBox, type SkyScene } from './sky/skyPaint';
 import { festivalDress, stateLook } from './sky/stateLooks';
 
@@ -193,39 +194,8 @@ export const LiveSky: React.FC<Props> = (p) => {
       paintMotion(c, box, scene, calm ? 0 : performance.now() / 1000);
       return;
     }
-    let raf = 0;
-    let last = 0;
-    let onScreen = true;
-    const loop = (t: number) => {
-      raf = requestAnimationFrame(loop);
-      if (t - last < FRAME_MS) return;
-      last = t;
-      paintMotion(c, box, scene, t / 1000);
-    };
-    const sync = () => {
-      const run = onScreen && !document.hidden;
-      if (run && !raf) raf = requestAnimationFrame(loop);
-      if (!run && raf) {
-        cancelAnimationFrame(raf);
-        raf = 0;
-      }
-    };
-    const io =
-      typeof IntersectionObserver === 'undefined'
-        ? null
-        : new IntersectionObserver((e) => {
-            onScreen = e[e.length - 1].isIntersecting;
-            sync();
-          });
-    io?.observe(canvas);
-    document.addEventListener('visibilitychange', sync);
     paintMotion(c, box, scene, performance.now() / 1000);
-    sync();
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      io?.disconnect();
-      document.removeEventListener('visibilitychange', sync);
-    };
+    return loopWhileSeen(canvas, (t) => paintMotion(c, box, scene, t / 1000), FRAME_MS);
   }, [box, scene, calm, p.paused]);
 
   const mood = skyMood({ now: p.now, sunrise: p.sunrise, sunset: p.sunset });

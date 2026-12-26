@@ -98,11 +98,10 @@ describe('Vedic Calendar Deep Audit Fixes (CAL-01 through CAL-36)', () => {
     });
     expect(resA.candidates.length).toBeGreaterThan(0);
     expect(resA.candidates[0].dateStr).toMatch(/^2026-05-/);
-    // All returned dates must be valid YYYY-MM-DD strings with bounded scores
+    // All returned dates must be valid YYYY-MM-DD strings that suit the birth star and sign
     for (const item of [...resA.candidates, ...resB.candidates]) {
       expect(item.dateStr).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(item.score).toBeGreaterThanOrEqual(0);
-      expect(item.score).toBeLessThanOrEqual(100);
+      expect(['good', 'middling']).toContain(item.fit);
     }
   });
 

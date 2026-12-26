@@ -55,7 +55,7 @@ export const SETTING_ENTRIES: ReadonlyArray<SettingEntry> = [
   { id: 'text', page: 'look', label: { or: 'ଅକ୍ଷର ଆକାର', hi: 'अक्षर का आकार', en: 'Text size' }, keys: 'akshar text font size bada chhota letters likhai' },
   { id: 'lens', page: 'look', label: { or: 'ଜୁମ୍ ଲେନ୍ସ', hi: 'ज़ूम लेंस', en: 'Zoom lens' }, keys: 'zoom lens magnify bada karke chashma size' },
   { id: 'pageTurn', page: 'look', label: { or: 'ବହି: ପୃଷ୍ଠା ଓଲଟା ଓ ଶବ୍ଦ', hi: 'किताब: पन्ना पलटना और आवाज़', en: 'Books: page turn and sound' }, keys: 'panna page turn curl speed book kitab pothi awaaz sound volume' },
-  { id: 'threeD', page: 'look', label: { or: '3D ଗୁଣବତ୍ତା', hi: '3D क्वालिटी', en: '3D quality' }, keys: '3d quality lite hang slow garam battery' },
+  { id: 'threeD', page: 'look', label: { or: '3D ଓ ଆନିମେସନ୍', hi: '3D और एनिमेशन', en: '3D and animation' }, keys: '3d quality animation lite halka hang slow atak tez fast garam battery' },
   { id: 'morning', page: 'notify', label: { or: 'ପ୍ରତି ସକାଳର ସୂଚନା', hi: 'हर सुबह की सूचना', en: 'A note every morning' }, keys: 'subah morning note reminder notification daily roz' },
   { id: 'family', page: 'notify', label: { or: 'ପରିବାର ତିଥିର ସୂଚନା', hi: 'परिवार की तिथि की सूचना', en: 'Family Tithi reminders' }, keys: 'family parivar tithi birthday shraddha reminder notification' },
   { id: 'planner', page: 'notify', label: { or: 'କାମର ଆଲାର୍ମ', hi: 'काम का अलार्म', en: 'Alarms for tasks' }, keys: 'alarm planner kaam todo task' },

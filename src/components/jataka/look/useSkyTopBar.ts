@@ -1,8 +1,11 @@
 import React from 'react';
+import { usePageUnseen } from '../../../core/ui/keepRunning';
 
 /** The top bar is see-through while the page is at its top (index.css, as on the Panchang page). */
 export function useSkyTopBar(): void {
+  const unseen = usePageUnseen();
   React.useEffect(() => {
+    if (unseen) return;
     const root = document.documentElement;
     const wide = window.matchMedia('(min-width: 1024px)');
     const sync = () => {
@@ -24,5 +27,5 @@ export function useSkyTopBar(): void {
       root.removeAttribute('data-dj-sky');
       root.style.removeProperty('--dj-head-h');
     };
-  }, []);
+  }, [unseen]);
 }

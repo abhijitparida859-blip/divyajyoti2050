@@ -1,5 +1,6 @@
 // The clock of the breath pictures. The page keeps the practice; a picture only asks where the breath is now.
 import { useEffect, useRef } from 'react';
+import { loopWhileSeen } from '../../../core/perf/frameLoop';
 import type { BreathPhaseKind } from '../../../core/meditation/sadhanaCatalog';
 
 export interface BreathNow {
@@ -59,34 +60,6 @@ export function useBreathLoop(host: React.RefObject<Element | null>, draw: (now:
     };
     one(start);
     if (paused || (still && !live)) return;
-    const gap = 1000 / (still ? 8 : fps);
-    let raf = 0;
-    let last = start;
-    let seen = true;
-    const tick = (at: number) => {
-      raf = requestAnimationFrame(tick);
-      if (at - last < gap - 2) return;
-      last = at;
-      one(at);
-    };
-    const run = () => {
-      cancelAnimationFrame(raf);
-      if (seen && !document.hidden) raf = requestAnimationFrame(tick);
-    };
-    const io =
-      typeof IntersectionObserver === 'function'
-        ? new IntersectionObserver((e) => {
-            seen = e[e.length - 1].isIntersecting;
-            run();
-          })
-        : null;
-    io?.observe(el);
-    document.addEventListener('visibilitychange', run);
-    run();
-    return () => {
-      cancelAnimationFrame(raf);
-      io?.disconnect();
-      document.removeEventListener('visibilitychange', run);
-    };
+    return loopWhileSeen(el, one, 1000 / (still ? 8 : fps));
   }, [host, live, paused, fps, redraw]);
 }
