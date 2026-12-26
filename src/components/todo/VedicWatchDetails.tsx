@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Compass, Gauge, Moon, Orbit, Sparkles, Sun } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
+import { isPhoneOutsideIndianTime, onIndianClock } from '../../core/geo/indianClock';
 import { watchSeen } from '../../core/perf/pageLife';
 import { clockDigits, dayPeriodWord } from '../../core/todo/dayRing';
 import { getVedicGhatiVighati, type DayWindows, type LiveAstroChronometry, type NowStatus } from '../../core/todo/todoPlanner';
@@ -49,7 +50,7 @@ export const VedicWatchDetails: React.FC<VedicWatchDetailsProps> = ({ windows, s
   const now = useCardClock(cardRef, showDetails);
   const { t, formatNumber, formatTime, language } = useI18n();
   const L = (orText: string, hiText: string, enText: string) => (language === 'or' ? orText : language === 'hi' ? hiText : enText);
-  const ghatiData = getVedicGhatiVighati(now, windows.sunrise);
+  const ghatiData = getVedicGhatiVighati(onIndianClock(now), windows.sunrise);
 
   const activeWindowLabel =
     status.windowName === 'brahma'
@@ -89,6 +90,15 @@ export const VedicWatchDetails: React.FC<VedicWatchDetailsProps> = ({ windows, s
           <span className="mt-1 block text-[0.75rem] text-dj-muted">{dayPeriodWord(now.getHours(), language)}</span>
         </p>
       </div>
+      {isPhoneOutsideIndianTime() && (
+        <p data-testid="planner-clock-note" className="text-[0.75rem] leading-snug text-dj-muted">
+          {L(
+            'ଶୁଭ ଓ ଅଶୁଭ ସମୟ ଭାରତୀୟ ଘଡ଼ି ଅନୁସାରେ। କାମ ଓ ଆଲାର୍ମ ଆପଣଙ୍କ ଫୋନ୍‌ର ଘଡ଼ିରେ ଚାଲେ।',
+            'शुभ और अशुभ समय भारतीय घड़ी से हैं। काम और अलार्म आपके फोन की घड़ी से चलते हैं।',
+            'Good and bad times are in Indian time. Tasks and alarms go by the clock of your phone.'
+          )}
+        </p>
+      )}
       <button
         type="button"
         data-testid="vedic-watch-details-btn"

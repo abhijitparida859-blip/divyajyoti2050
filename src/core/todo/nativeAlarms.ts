@@ -9,10 +9,11 @@
  * missing and every function here does nothing.
  *
  * Alarms are planned NATIVE_ALARM_DAYS ahead and the list is sent again whenever the tasks change
- * and whenever the Planner opens, so recurring tasks keep moving forward.
+ * and whenever the app opens, on any page (alarmSync.ts), so recurring tasks keep moving forward.
  */
 import type { VedicTask } from '../../types/todo';
 import {
+  alarmDay,
   dayKey,
   isTaskCompletedOnDate,
   isTaskScheduledForDate,
@@ -122,7 +123,9 @@ export function buildNativeAlarmPlan(
     days?: number;
     max?: number;
     title: (task: VedicTask) => string;
-    body: (task: VedicTask) => string;
+    body: (task: VedicTask, time: string) => string;
+    /** The time of the task on that day; without it every day has `task.dueTime`. */
+    timeOn?: (task: VedicTask, day: Date) => string | undefined;
   }
 ): NativeAlarm[] {
   const days = opts.days ?? NATIVE_ALARM_DAYS;
@@ -132,32 +135,31 @@ export function buildNativeAlarmPlan(
 
   for (const task of tasks) {
     if (!task.alarmEnabled || !task.dueTime) continue;
-    const minutes = timeStrToMinutes(task.dueTime);
-    if (minutes < 0) continue;
+    if (timeStrToMinutes(task.dueTime) < 0) continue;
     const snoozeUntil = typeof task.snoozeUntil === 'number' ? task.snoozeUntil : 0;
     const title = opts.title(task);
-    const body = opts.body(task);
 
-    if (snoozeUntil > nowMs) {
-      const d = new Date(snoozeUntil);
+    const snoozeDay = snoozeUntil > nowMs ? alarmDay(task, new Date(snoozeUntil)) : null;
+    if (snoozeDay && !isTaskCompletedOnDate(task, snoozeDay)) {
       out.push({
         id: `${task.id}@snooze@${snoozeUntil}`,
         taskId: task.id,
-        date: dayKey(d),
+        date: dayKey(snoozeDay),
         at: snoozeUntil,
         title,
-        body,
+        body: opts.body(task, task.dueTime),
       });
     }
 
     for (let i = 0; i <= days; i++) {
       const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      if (!isTaskScheduledForDate(task, day) || isTaskCompletedOnDate(task, day)) continue;
+      const time = opts.timeOn?.(task, day) ?? task.dueTime;
+      const minutes = timeStrToMinutes(time);
       const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60, 0, 0);
       const atMs = at.getTime();
       if (atMs <= nowMs) continue;
       if (snoozeUntil > nowMs && atMs < snoozeUntil) continue;
-      if (!isTaskScheduledForDate(task, day)) continue;
-      if (isTaskCompletedOnDate(task, day)) continue;
       const key = dayKey(day);
       out.push({
         id: `${task.id}@${key}T${pad2(at.getHours())}:${pad2(at.getMinutes())}`,
@@ -165,7 +167,7 @@ export function buildNativeAlarmPlan(
         date: key,
         at: atMs,
         title,
-        body,
+        body: opts.body(task, time),
       });
     }
   }

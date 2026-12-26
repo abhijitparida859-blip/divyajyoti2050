@@ -156,17 +156,4 @@ export function clockDigits(minutes: number): string {
   return `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')}`;
 }
 
-/** The longest part of a good time that lies outside Rahu Kaal and Yamagandam; null when under five minutes are left. */
-export function goodPart(w: DayWindows, from: number, to: number): { from: number; to: number } | null {
-  let parts = [{ from, to }];
-  for (const bad of [w.rahu, w.yamaganda]) {
-    const a = timeStrToMinutes(bad.start);
-    const b = timeStrToMinutes(bad.end);
-    if (a < 0 || b < 0) continue;
-    parts = parts.flatMap((p) =>
-      b <= p.from || a >= p.to ? [p] : [{ from: p.from, to: a }, { from: b, to: p.to }].filter((x) => x.to > x.from)
-    );
-  }
-  const best = parts.sort((x, y) => y.to - y.from - (x.to - x.from))[0];
-  return best && best.to - best.from >= 5 ? best : null;
-}
+export { goodPart } from './todoPlanner';

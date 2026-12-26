@@ -9,6 +9,7 @@ import {
   dayKey,
   evaluateTaskTimeSafety,
   formatMinutesTo12hTime,
+  muhurtaStart,
   timeStrToMinutes,
   type DayWindows,
   type LiveAstroChronometry,
@@ -94,7 +95,8 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
   const segments = useMemo(() => ringSegments(windows, chronometry), [windows, chronometry]);
 
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const minutes = when === 'muhurta' ? timeStrToMinutes(windows[muhurta].start) : ownMinutes ?? firstFreeTime(now);
+  const muhurtaTime = (key: NamedMuhurta) => muhurtaStart(windows, key) ?? windows[key].start;
+  const minutes = when === 'muhurta' ? timeStrToMinutes(muhurtaTime(muhurta)) : ownMinutes ?? firstFreeTime(now);
   const time12 = formatMinutesTo12hTime(minutes);
   const verdict = evaluateTaskTimeSafety(time12, windows, chronometry);
   const avoid = nextAvoidAfter(minutes, windows);
@@ -112,17 +114,16 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
 
   // The day's named good times, only those still ahead when the task is for today
   const quick = useMemo(() => {
-    const all: Array<{ id: string; label: string; time: string }> = [
-      { id: 'brahma', label: L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', 'ब्रह्म मुहूर्त', 'Brahma Muhurta'), time: windows.brahma.start },
+    const all: Array<{ id: string; label: string; time: string | null }> = [
+      { id: 'brahma', label: L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', 'ब्रह्म मुहूर्त', 'Brahma Muhurta'), time: muhurtaStart(windows, 'brahma') },
       { id: 'sunrise', label: L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise'), time: windows.sunrise },
-      { id: 'abhijit', label: L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit'), time: windows.abhijit.start },
-      { id: 'vijaya', label: L('ବିଜୟ', 'विजय', 'Vijaya'), time: windows.vijaya.start },
-      { id: 'godhuli', label: L('ଗୋଧୂଳି', 'गोधूलि', 'Godhuli'), time: windows.godhuli.start },
+      { id: 'abhijit', label: L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit'), time: muhurtaStart(windows, 'abhijit') },
+      { id: 'vijaya', label: L('ବିଜୟ', 'विजय', 'Vijaya'), time: muhurtaStart(windows, 'vijaya') },
+      { id: 'godhuli', label: L('ଗୋଧୂଳି', 'गोधूलि', 'Godhuli'), time: muhurtaStart(windows, 'godhuli') },
     ];
-    return all.filter((c) => {
+    return all.filter((c): c is { id: string; label: string; time: string } => {
+      if (!c.time) return false;
       if (oneDay && isToday && timeStrToMinutes(c.time) <= nowMin) return false;
-      // On a Wednesday Abhijit is not a good time, even when the Choghadiya around it is
-      if (c.id === 'abhijit' && !windows.abhijit.isAuspicious) return false;
       return evaluateTaskTimeSafety(c.time, windows, chronometry)?.level === 'auspicious';
     });
   }, [windows, chronometry, oneDay, isToday, nowMin, language]);
@@ -188,7 +189,7 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
       : '';
   const tile = 'dj-pl-card flex min-h-[3.5rem] w-full min-w-0 cursor-pointer items-center gap-2.5 px-3 py-2 text-left';
   const small = 'block text-[0.75rem] leading-tight text-dj-muted';
-  const strong = 'block text-[0.9375rem] font-bold leading-snug text-dj-text line-clamp-2';
+  const strong = 'text-[0.9375rem] font-bold leading-snug text-dj-text line-clamp-2';
 
   return (
     <form onSubmit={submit} className="space-y-3" data-testid="planner-new-form">
@@ -356,7 +357,7 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9.5rem,100%),1fr))] gap-2.5">
         <button type="button" data-testid="planner-when" aria-expanded={whenOpen} onClick={() => setWhenOpen((v) => !v)} className={tile}>
           {oneDay ? <CalendarDays className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" /> : <Repeat className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />}
           <span className="min-w-0 flex-1">
@@ -421,7 +422,7 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
                   ] as Array<[NamedMuhurta, string]>
                 ).map(([id, label]) => (
                   <button key={id} type="button" aria-pressed={muhurta === id} onClick={() => setMuhurta(id)} className="dj-pl-chip">
-                    {label} {formatTime(windows[id].start)}
+                    {label} {formatTime(muhurtaTime(id))}
                   </button>
                 ))}
               </div>

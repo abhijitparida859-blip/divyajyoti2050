@@ -402,15 +402,15 @@ export const NadiTime: React.FC<TimePictureProps> = ({ minutes, onChange, onExac
           className={`pointer-events-none absolute w-[15%] -translate-x-1/2 -translate-y-1/2 rounded-full ${night ? 'dj-nadi-moon' : 'dj-nadi-sun'}`}
           style={{ left: `${(orb.x / VIEW.w) * 100}%`, top: `${((orb.y - VIEW.y) / VIEW.h) * 100}%` }}
         />
-        <button type="button" data-testid="planner-pick-exact" onClick={onExact} className="absolute left-1/2 top-[44%] flex w-[56%] -translate-x-1/2 cursor-pointer flex-col items-center text-center leading-tight">
+        <button type="button" data-testid="planner-pick-exact" onClick={onExact} className="absolute left-1/2 top-[44%] flex w-[62%] -translate-x-1/2 cursor-pointer flex-col items-center text-center leading-tight">
           <span className="dj-nadi-soft text-[0.75rem] font-semibold">{period}</span>
           <span data-testid="planner-pick-time" className="dj-nadi-digits text-[min(2.5rem,11vw)]">
             {digits}
           </span>
-          <span data-testid="todo-strip-verdict" data-tone={tone} className="dj-nadi-verdict text-[0.875rem] font-bold">
+          <span data-testid="todo-strip-verdict" data-tone={tone} className="dj-nadi-verdict text-[min(0.875rem,3.8vw)] font-bold">
             {verdict}
           </span>
-          {avoidText && <span className="dj-nadi-soft text-[0.75rem]">{avoidText}</span>}
+          {avoidText && <span className="dj-nadi-soft text-[min(0.75rem,3.3vw)]">{avoidText}</span>}
         </button>
       </div>
       <div className="relative z-[2] mx-auto flex w-full max-w-[30rem] justify-between pb-9 text-[0.75rem] font-bold text-white [text-shadow:0_1px_4px_rgb(0_0_0/0.6)]">

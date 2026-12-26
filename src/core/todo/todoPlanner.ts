@@ -211,6 +211,34 @@ export function timeStrToMinutes(timeStr: string): number {
   return hours * 60 + minutes;
 }
 
+/** The longest part of a good time that lies outside Rahu Kaal and Yamagandam; null when under five minutes are left. */
+export function goodPart(w: DayWindows, from: number, to: number): { from: number; to: number } | null {
+  let parts = [{ from, to }];
+  for (const bad of [w.rahu, w.yamaganda]) {
+    const a = timeStrToMinutes(bad.start);
+    const b = timeStrToMinutes(bad.end);
+    if (a < 0 || b < 0) continue;
+    parts = parts.flatMap((p) =>
+      b <= p.from || a >= p.to ? [p] : [{ from: p.from, to: a }, { from: b, to: p.to }].filter((x) => x.to > x.from)
+    );
+  }
+  const best = parts.sort((x, y) => y.to - y.from - (x.to - x.from))[0];
+  return best && best.to - best.from >= 5 ? best : null;
+}
+
+/**
+ * When a muhurta is really good on that day: its first minute outside Rahu Kaal and Yamagandam. Null when no part
+ * is left (Abhijit on a Wednesday; Vijaya always lies inside Rahu Kaal on a Thursday and Yamagandam on a Saturday).
+ */
+export function muhurtaStart(w: DayWindows, key: 'brahma' | 'abhijit' | 'vijaya' | 'godhuli'): string | null {
+  if (key === 'abhijit' && !w.abhijit.isAuspicious) return null;
+  const from = timeStrToMinutes(w[key].start);
+  const to = timeStrToMinutes(w[key].end);
+  if (from < 0 || to <= from) return from < 0 ? null : w[key].start;
+  const part = goodPart(w, from, to);
+  return part ? formatMinutesTo12hTime(part.from) : null;
+}
+
 export type NowKind = 'auspicious' | 'inauspicious' | 'neutral';
 
 export interface NowStatus {
@@ -237,8 +265,10 @@ export function nowStatus(w: DayWindows, now: Date = new Date()): NowStatus {
     if (a <= b) return n >= a && n < b ? b - n : -1;
     return n >= a || n < b ? (n >= a ? 1440 - n + b : b - n) : -1;
   };
-  // Inauspicious kaalas checked before afternoon vijaya/godhuli so warnings never get masked
+  // Rahu Kaal and Yamagandam first: no moment inside them is ever called good (Abhijit can begin inside one)
   const checks: Array<[NowStatus['windowName'], string, string, NowKind]> = [
+    ['rahu', w.rahu.start, w.rahu.end, 'inauspicious'],
+    ['yamaganda', w.yamaganda.start, w.yamaganda.end, 'inauspicious'],
     ['brahma', w.brahma.start, w.brahma.end, 'auspicious'],
     [
       'abhijit',
@@ -246,15 +276,16 @@ export function nowStatus(w: DayWindows, now: Date = new Date()): NowStatus {
       w.abhijit.end,
       w.abhijit.isAuspicious ? 'auspicious' : 'neutral',
     ],
-    ['rahu', w.rahu.start, w.rahu.end, 'inauspicious'],
-    ['yamaganda', w.yamaganda.start, w.yamaganda.end, 'inauspicious'],
     ['vijaya', w.vijaya.start, w.vijaya.end, 'auspicious'],
     ['godhuli', w.godhuli.start, w.godhuli.end, 'auspicious'],
     ['gulika', w.gulika.start, w.gulika.end, 'neutral'],
   ];
   for (const [name, s, e, kind] of checks) {
     const left = inWin(s, e);
-    if (left >= 0) return { kind, windowName: name, endsInMin: left };
+    if (left < 0) continue;
+    // A good time is over where a bad one begins
+    const untilBad = [w.rahu.start, w.yamaganda.start].map(timeStrToMinutes).filter(m => m > n).map(m => m - n);
+    return { kind, windowName: name, endsInMin: kind === 'auspicious' ? Math.min(left, ...untilBad) : left };
   }
   return { kind: 'neutral', windowName: null, endsInMin: 0 };
 }
@@ -272,17 +303,10 @@ export function nextAuspicious(
 ): NextWindow | null {
   const n = now.getHours() * 60 + now.getMinutes();
   const cands: NextWindow[] = [];
-  const b = timeStrToMinutes(w.brahma.start);
-  const a = timeStrToMinutes(w.abhijit.start);
-  const v = timeStrToMinutes(w.vijaya.start);
-  if (b >= 0 && b > n) {
-    cands.push({ name: 'brahma', startsInMin: b - n, start: w.brahma.start });
-  }
-  if (a >= 0 && w.abhijit.isAuspicious && a > n) {
-    cands.push({ name: 'abhijit', startsInMin: a - n, start: w.abhijit.start });
-  }
-  if (v >= 0 && v > n) {
-    cands.push({ name: 'vijaya', startsInMin: v - n, start: w.vijaya.start });
+  for (const name of ['brahma', 'abhijit', 'vijaya'] as const) {
+    const start = muhurtaStart(w, name);
+    const m = start ? timeStrToMinutes(start) : -1;
+    if (start && m > n) cands.push({ name, startsInMin: m - n, start });
   }
   cands.sort((x, y) => x.startsInMin - y.startsInMin);
   return cands[0] || null;
@@ -448,28 +472,13 @@ export function evaluateTaskTimeSafety(
       label: { or: string; hi: string; en: string };
     }> = [];
 
-    if (windows.abhijit.isAuspicious) {
-      const m = timeStrToMinutes(windows.abhijit.start);
-      if (m >= 0 && !isAvoid(m)) {
-        candidates.push({
-          min: m,
-          label: { or: 'ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ', hi: 'अभिजित मुहूर्त', en: 'Abhijit Muhurta' },
-        });
-      }
-    }
-    const vMin = timeStrToMinutes(windows.vijaya.start);
-    if (vMin >= 0 && !isAvoid(vMin)) {
-      candidates.push({
-        min: vMin,
-        label: { or: 'ବିଜୟ ମୁହୂର୍ତ୍ତ', hi: 'विजय मुहूर्त', en: 'Vijaya Muhurta' },
-      });
-    }
-    const gMin = timeStrToMinutes(windows.godhuli.start);
-    if (gMin >= 0 && !isAvoid(gMin)) {
-      candidates.push({
-        min: gMin,
-        label: { or: 'ଗୋଧୂଳି ବେଳା', hi: 'गोधूलि बेला', en: 'Godhuli Muhurta' },
-      });
+    for (const [key, label] of [
+      ['abhijit', { or: 'ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ', hi: 'अभिजित मुहूर्त', en: 'Abhijit Muhurta' }],
+      ['vijaya', { or: 'ବିଜୟ ମୁହୂର୍ତ୍ତ', hi: 'विजय मुहूर्त', en: 'Vijaya Muhurta' }],
+      ['godhuli', { or: 'ଗୋଧୂଳି ବେଳା', hi: 'गोधूलि बेला', en: 'Godhuli Muhurta' }],
+    ] as const) {
+      const start = muhurtaStart(windows, key);
+      if (start) candidates.push({ min: timeStrToMinutes(start), label });
     }
     if (chronometry) {
       for (const slot of chronometry.dayChoghadiya) {
@@ -1174,7 +1183,7 @@ export function isTaskScheduledForDate(
     if (Array.isArray(task.weekdays) && task.weekdays.length > 0) {
       return task.weekdays.includes(dayOfWeek);
     }
-    const createdDate = new Date(task.createdAt || targetKey);
+    const createdDate = new Date(`${(task.createdAt || targetKey).slice(0, 10)}T00:00:00`);
     return createdDate.getDay() === dayOfWeek;
   }
 
@@ -1190,7 +1199,7 @@ export function isTaskScheduledForDate(
 export function isTaskAlarmDue(task: VedicTask, now: Date): boolean {
   if (!task.alarmEnabled || isTaskCompletedOnDate(task, now)) return false;
   if (!task.dueTime) return false;
-  if (task.snoozeUntil && Date.now() < task.snoozeUntil) return false;
+  if (task.snoozeUntil && now.getTime() < task.snoozeUntil) return false;
   if (!isTaskScheduledForDate(task, now)) return false;
 
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
@@ -1198,6 +1207,23 @@ export function isTaskAlarmDue(task: VedicTask, now: Date): boolean {
   if (taskMinutes < 0) return false;
 
   return currentMinutes === taskMinutes;
+}
+
+/** An alarm put off rings within this time after its end; later (the page was closed) it is only cleared. */
+export const SNOOZE_GRACE_MS = 5 * 60 * 1000;
+
+/** The day an alarm that rings (or is put off) at this moment belongs to: one of 11:58 PM answered after midnight is yesterday's. */
+export function alarmDay(task: Pick<VedicTask, 'dueTime'>, at: Date): Date {
+  const due = task.dueTime ? timeStrToMinutes(task.dueTime) : -1;
+  const m = at.getHours() * 60 + at.getMinutes();
+  return new Date(at.getFullYear(), at.getMonth(), at.getDate() - (due - m > 720 ? 1 : 0), 12);
+}
+
+/** "In 5 minutes" was pressed and those minutes are over. */
+export function isSnoozeOver(task: VedicTask, now: Date): boolean {
+  if (!task.snoozeUntil || !task.alarmEnabled) return false;
+  const late = now.getTime() - task.snoozeUntil;
+  return late >= 0 && late < SNOOZE_GRACE_MS && !isTaskCompletedOnDate(task, alarmDay(task, now));
 }
 
 /**
@@ -1278,9 +1304,9 @@ export function resolvePresetDueTime(
     case 'morning_work':
       return addMinsToTimeStr(windows.sunrise, 180);
     case 'abhijit_start':
-      return windows.abhijit.start || preset.dueTime;
+      return muhurtaStart(windows, 'abhijit') || windows.abhijit.start || preset.dueTime;
     case 'vijaya_start':
-      return windows.vijaya.start || preset.dueTime;
+      return muhurtaStart(windows, 'vijaya') || windows.vijaya.start || preset.dueTime;
     case 'sunset_minus_15':
       return addMinsToTimeStr(windows.sunset, -15);
     case 'sunset':

@@ -1,3 +1,4 @@
+import { isPhoneOutsideIndianTime } from '../../core/geo/indianClock';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Check, ChevronRight, CloudDownload, List, LocateFixed, RotateCcw, Search } from 'lucide-react';
@@ -27,19 +28,7 @@ interface FirstLaunchSetupProps {
   onDone: () => void;
 }
 
-/** True when the phone's own clock zone is not India's (user abroad): Panchang times stay IST. */
-export function isPhoneOutsideIndianTime(zone?: string): boolean {
-  let tz = zone;
-  if (tz == null) {
-    try {
-      tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    } catch {
-      tz = '';
-    }
-  }
-  if (!tz) return false;
-  return tz !== 'Asia/Kolkata' && tz !== 'Asia/Calcutta';
-}
+export { isPhoneOutsideIndianTime };
 
 const NO_FESTIVALS: readonly string[] = [];
 

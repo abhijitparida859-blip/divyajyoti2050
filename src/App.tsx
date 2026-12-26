@@ -35,6 +35,7 @@ import { OPEN_VIVAH_STUDIO_EVENT } from './core/ui/vivahStudio';
 import { OPEN_SUPPORT_EVENT, supportReady } from './core/support/support';
 import { OPEN_JOURNEY_EVENT, OPEN_TITHI_YAAD_EVENT } from './core/ui/dailyScreens';
 import { useDailyReminderSync } from './core/daily/useDailyReminderSync';
+import { useAlarmPlanSync } from './core/todo/useAlarmPlanSync';
 import { useHomeWidgetSync } from './core/widget/useHomeWidgetSync';
 import { useBackToClose } from './core/ui/useBackToClose';
 import { useVisibilitySafeInterval } from './core/perf/useFrameThrottle';
@@ -438,6 +439,7 @@ const MainAppContent: React.FC = () => {
     };
   }, []);
   useDailyReminderSync(language);
+  useAlarmPlanSync(activeTab === 'todo', language, formatTime);
   // Android app: today's Panchang on the home screen widget
   useHomeWidgetSync(language, { tTithiFromKey, tNakshatra, formatTime, formatNumber });
 
