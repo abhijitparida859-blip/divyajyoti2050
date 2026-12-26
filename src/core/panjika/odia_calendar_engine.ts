@@ -5273,6 +5273,8 @@ export function generateVedicSankalpa(
   const solarMonthOr = dayInfo.odiaSolarMonth.nameOr;
   const solarDayOr = `${formatOdiaNum(dayInfo.odiaSolarDay)} ଦିବସ`;
   const lunarMonthOr = dayInfo.lunarMonthName.or;
+  /** The month's name alone: the sentence adds "ମାସ" itself. */
+  const lunarMonthNameOr = lunarMonthOr.replace(/\s*ଚାନ୍ଦ୍ରମାସ/, '');
   const lunarMonthHi = dayInfo.lunarMonthName.hi
     .replace(/\s*\(अमांत\)/g, '')
     .replace(/\s*चंद्र मास/g, '')
@@ -5436,7 +5438,7 @@ export function generateVedicSankalpa(
     const cityDisplayHi = formatCityWithState(cleanCityHi, stateLabel.hi);
     const cityDisplayEn = formatCityWithState(cleanCityEn, stateLabel.en);
 
-    const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ${cityDisplayOr} ମଣ୍ଡଳରେ, ${rc ? rc.primaryEra.or : vikramSamvat}, ${shakaSamvat}, ${ayanaOr}, ${rituOr}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.or}, ` : ''}${lunarMonthOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଶ୍ରୀପରମେଶ୍ୱରଙ୍କ ପ୍ରୀତି ତଥା ${safePurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
+    const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ${cityDisplayOr} ମଣ୍ଡଳରେ, ${rc ? rc.primaryEra.or : vikramSamvat}, ${shakaSamvat}, ${ayanaOr}, ${rituOr}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.or}, ` : ''}${lunarMonthNameOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଶ୍ରୀପରମେଶ୍ୱରଙ୍କ ପ୍ରୀତି ତଥା ${safePurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
 
     const explanationHi = `हे परमेश्वर! ${todayWordHi} श्वेतवराह कल्प, वैवस्वत मन्वंतर, कलियुग में ${cityDisplayHi} क्षेत्र में, ${rc ? rc.primaryEra.hi : vikramSamvatHi}, ${shakaSamvatHi}, ${ayanaHi}, ${rituHi}, ${rc?.isSolarPrimary ? `${rc.fullDateLine.hi}, ` : ''}${lunarMonthHi} मास ${pakshaHi} की पवित्र ${tithiHi} व ${vaaraHi} (${nakshatraHi}, ${yogaHi}) पर; ${gotraHi} गोत्र के ${devoteeHi}, समस्त पापों के क्षय एवं श्रीपरमेश्वर प्रीति तथा ${safePurposeHi} हेतु यह पवित्र वैदिक संकल्प ग्रहण करते हैं।`;
 
@@ -5513,7 +5515,7 @@ export function generateVedicSankalpa(
   const kshetraOr = `ଭାରତବର୍ଷେ ଭରତଖଣ୍ଡେ ଜମ୍ବୁଦ୍ୱୀପେ ଉତ୍କଳପ୍ରଦେଶେ ଶ୍ରୀପୁରୁଷୋତ୍ତମକ୍ଷେତ୍ରେ ଶ୍ରୀଜଗନ୍ନାଥସ୍ୟ ରାଜ୍ୟେ, ${city.nameOr} ମଣ୍ଡଳେ`;
 
   const royalEn = isDibyasinghaEra ? `Gajapati Shri Divyasingha Deva ${ankaNumber} Anka` : 'Shri Gajapati Maharaja';
-  const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ଶ୍ରୀକ୍ଷେତ୍ର ଓଡ଼ିଶା ରାଜ୍ୟରେ (${city.nameOr}), ${royalPossessiveWithAnkaOr}, ${amliSala}, ${vikramSamvat}, ${ayanaOr}, ${rituOr}, ${solarMonthOr} ମାସ ${solarDayOr}, ${lunarMonthOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଇଷ୍ଟଦେବ ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ପ୍ରୀତି ତଥା ${odiaPurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
+  const odiaExplanation = `ହେ ପରମେଶ୍ୱର! ${todayWordOr} ଶ୍ୱେତବରାହ କଳ୍ପ, ବୈବସ୍ୱତ ମନ୍ୱନ୍ତର, କଳିଯୁଗର ଶ୍ରୀକ୍ଷେତ୍ର ଓଡ଼ିଶା ରାଜ୍ୟରେ (${city.nameOr}), ${royalPossessiveWithAnkaOr}, ${amliSala}, ${vikramSamvat}, ${ayanaOr}, ${rituOr}, ${solarMonthOr} ମାସ ${solarDayOr}, ${lunarMonthNameOr} ମାସ ${pakshaOr}ର ପବିତ୍ର ${tithiOr} ଓ ${vaaraOr} (${nakshatraOr}, ${yogaOr})ରେ; ${gotra} ଗୋତ୍ରର ${devoteeName}, ସମସ୍ତ ପାପ ଓ ଦୁରିତ ନାଶ ପୂର୍ବକ ଇଷ୍ଟଦେବ ଶ୍ରୀଜଗନ୍ନାଥଙ୍କ ପ୍ରୀତି ତଥା ${odiaPurposeOr} ଉଦ୍ଦେଶ୍ୟରେ ଏହି ପବିତ୍ର ସଙ୍କଳ୍ପ ଗ୍ରହଣ କରୁଅଛି।`;
 
   const explanationHi = `हे परमेश्वर! ${todayWordHi} श्वेतवराह कल्प, वैवस्वत मन्वंतर, कलियुग में श्रीक्षेत्र ओडिशा (${cleanCityHi}) में, ${royalClauseHi}, अमली ${formatDevanagariNum(amliYear)}, ${vikramSamvatHi}, ${shakaSamvatHi}, ${lunarMonthHi} मास ${pakshaHi} की ${tithiHi} व ${vaaraHi} (${nakshatraHi}) पर; ${gotraHi} गोत्र के ${devoteeHi}, ${odiaPurposeHi} हेतु यह पवित्र वैदिक संकल्प ग्रहण करते हैं।`;
 
