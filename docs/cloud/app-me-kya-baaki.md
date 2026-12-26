@@ -23,3 +23,18 @@ Har page ki jaanch apna hissa jodti hai. Kuch bhi yahan se aapki haan ke bina na
 
 1. **Panchang kitaab upar:** "Shubh Sandesh" aur "Calendar chhapein" ke neeche ek chauda button. Abhi woh sabse neeche wale group mein hai.
 2. **Do jagah ka Panchang saath mein:** gaon aur sheher ka Rahu Kaal ek screen par, bahar rehne walon ke liye.
+
+## Settings, pehli baar khulna, backup (26 Dec 2026)
+
+### Launch se pehle zaroori
+
+| Kya baaki | Kyun | Kya karna hai | Kaun | Mehnat |
+|---|---|---|---|---|
+| Asli Google Drive par backup aur wapas lana | cloud mein sirf nakli Drive thi | ek phone par backup, doosre par wapas lana | local, aap | low |
+| Asli phone par subah ki suchna aur uski ghanti | app band hone par bajna cloud se nahi dikhta | samay 5:30 rakh kar ek subah dekhna | local, aap | low |
+
+### Sirf idea
+
+- Rashifal ki suchna ka switch Settings → Suchna mein bhi.
+- Backup wapas lane ke baad pooche ki aage bhi apne aap chale ya nahi.
+- Pehli baar phone ki apni bhasha pehle se chuni hui.

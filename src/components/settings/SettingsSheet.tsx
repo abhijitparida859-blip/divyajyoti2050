@@ -31,7 +31,7 @@ import { BACKUP_EVENT, autoState } from '../../core/backup/autoBackup';
 import { driveBackupReady, lastBackupAt, quietBackupPossible } from '../../core/backup/googleDrive';
 import { crashReportsAvailable } from '../../core/crash/crashReports';
 import { dailyPlace, dateKey, localDigits, shortDate } from '../../core/daily/dailyCommon';
-import { hasNativeReminders, morningTimeLabel } from '../../core/daily/dailyReminders';
+import { hasNativeReminders, morningTimeLabel, remindersAllowed } from '../../core/daily/dailyReminders';
 import { openSupport, supportReady } from '../../core/support/support';
 import { openTithiYaad } from '../../core/ui/dailyScreens';
 import { useBackToClose } from '../../core/ui/useBackToClose';
@@ -142,7 +142,7 @@ function backupLine(language: Language, pick: (t: Tri) => string): { ok: boolean
     return { ok: Boolean(date), title: pick({ or: 'ବ୍ୟାକଅପ୍ ନିଜେ ନିଜେ ଚାଲୁ', hi: 'बैकअप अपने-आप चालू', en: 'Backup runs by itself' }), note: last };
   }
   if (date) return { ok: Date.now() - at < 30 * 86_400_000, title: pick({ or: 'ବ୍ୟାକଅପ୍ ନିଆଯାଇଛି', hi: 'बैकअप लिया हुआ है', en: 'A backup is kept' }), note: last };
-  return { ok: false, title: pick({ or: 'ବ୍ୟାକଅପ୍ ନିଆଯାଇନାହିଁ', hi: 'बैकअप नहीं लिया गया', en: 'No backup yet' }), note: pick({ or: 'ଫୋନ୍ ବଦଳାଇଲେ ଜିନିଷ ଫେରାଇବା ପାଇଁ', hi: 'फ़ोन बदलने पर चीज़ें वापस लाने के लिए', en: 'It brings your things back on a new phone' }) };
+  return { ok: false, title: pick({ or: 'ଏହି ଫୋନର ବ୍ୟାକଅପ୍ ନାହିଁ', hi: 'इस फ़ोन का बैकअप नहीं है', en: 'This phone has no backup yet' }), note: pick({ or: 'ଫୋନ୍ ବଦଳାଇଲେ ଜିନିଷ ଫେରାଇବା ପାଇଁ', hi: 'फ़ोन बदलने पर चीज़ें वापस लाने के लिए', en: 'It brings your things back on a new phone' }) };
 }
 
 /**
@@ -234,6 +234,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
     look: pick({ or: `${localDigits('or', String(THEMES.length))}ଟି ରଙ୍ଗ`, hi: `${localDigits('hi', String(THEMES.length))} रंग`, en: `${THEMES.length} colours` }),
     notify: !native
       ? pick({ or: 'Android ଆପରେ ଚାଲେ', hi: 'Android ऐप में चलती हैं', en: 'Work in the Android app' })
+      : (reminders.morning || reminders.family) && !remindersAllowed()
+        ? pick({ or: 'ଫୋନରେ ବନ୍ଦ ଅଛି', hi: 'फ़ोन में बंद हैं', en: 'Switched off in the phone' })
       : reminders.morning
         ? morningTimeLabel(language, reminders.morningTime)
         : pick({ or: 'ସକାଳର ସୂଚନା ବନ୍ଦ', hi: 'सुबह की सूचना बंद', en: 'Morning note off' }),
@@ -435,7 +437,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
         <Section id="sound" focus={focus} icon={<Music className="h-5 w-5" />} title={pick(NOTIFICATION_SOUND_TITLE)}>
           <p className="text-sm leading-snug text-dj-muted">
             {native
-              ? pick({ or: 'ଛୁଇଁଲେ ଶୁଣାଯିବ। ସକାଳ ଓ ପରିବାର ସୂଚନା ଏହି ଧ୍ୱନିରେ ବାଜିବ।', hi: 'छूते ही सुनें। सुबह और परिवार की सूचना इसी ध्वनि से बजेगी।', en: 'Tap to hear it. The morning and family notes ring with this sound.' })
+              ? pick({ or: 'ଛୁଇଁଲେ ଶୁଣାଯିବ। ସକାଳ, ପରିବାର ଓ ରାଶିଫଳର ସୂଚନା ଏହି ଧ୍ୱନିରେ ବାଜିବ।', hi: 'छूते ही सुनें। सुबह, परिवार और राशिफल की सूचना इसी ध्वनि से बजेगी।', en: 'Tap to hear it. The morning, family and Rashifal notes ring with this sound.' })
               : pick({ or: 'ଛୁଇଁଲେ ଶୁଣାଯିବ। Android ଆପରେ ସୂଚନା ଏହି ଧ୍ୱନିରେ ବାଜେ।', hi: 'छूते ही सुनें। Android ऐप में सूचना इसी ध्वनि से बजती है।', en: 'Tap to hear it. In the Android app the notes ring with this sound.' })}
           </p>
           <BellPicker language={language} />
@@ -595,6 +597,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           closeSheet();
         }}
         startWithGps={pickerGps}
+        showCurrent={chosen !== null}
         mode="full"
       />
 

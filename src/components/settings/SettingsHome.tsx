@@ -167,7 +167,7 @@ export const SettingsHome: React.FC<Props> = ({ account, city, languages, facts,
                   className={`flex min-h-[5.25rem] min-w-0 cursor-pointer flex-col items-center rounded-xl px-0.5 py-2 text-center ${quick === c.id ? 'bg-dj-accent/15' : ''}`}
                 >
                   <span className="text-dj-accent" aria-hidden="true">{c.icon}</span>
-                  <span className="mt-1 line-clamp-2 w-full text-xs font-bold leading-tight">{c.now}</span>
+                  <span className="mt-1 line-clamp-3 w-full text-xs font-bold leading-tight">{c.now}</span>
                   <span className="mt-auto pt-0.5 text-[0.6875rem] leading-tight text-dj-muted">{c.label}</span>
                 </button>
               ))}

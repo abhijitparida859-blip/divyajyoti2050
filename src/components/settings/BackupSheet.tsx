@@ -21,6 +21,7 @@ import {
 } from '../../core/backup/googleDrive';
 import { autoState, backupNow, setAutoBackup } from '../../core/backup/autoBackup';
 import { reloadCommerceState } from '../../core/commerce/entitlementService';
+import { countText } from './countWords';
 import { dateKey, localDigits, longDate } from '../../core/daily/dailyCommon';
 
 type Lang = 'or' | 'hi' | 'en';
@@ -54,22 +55,14 @@ const FAIL: Record<DriveFail, { or: string; hi: string; en: string }> = {
   failed: { or: 'କିଛି ଭୁଲ ହେଲା। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', hi: 'कुछ गड़बड़ हुई। फिर से कोशिश करें।', en: 'Something went wrong. Please try again.' },
 };
 
-const COUNT_NAME: { or: string; hi: string; en: string }[] = [
-  { or: 'କୁଣ୍ଡଳୀ', hi: 'कुण्डली', en: 'Kundalis' },
-  { or: 'ଯୋଡ଼ି', hi: 'जोड़ी', en: 'couples' },
-  { or: 'ହାତ ପଢ଼ା', hi: 'हस्तरेखा', en: 'palm readings' },
-  { or: 'ପରିବାର ତିଥି', hi: 'परिवार की तिथियाँ', en: 'family dates' },
-  { or: 'କାମ', hi: 'काम', en: 'tasks' },
-];
-
-function whenText(lang: Lang, iso: string | null): string {
+function whenText(lang: Lang, iso: string | null, formatTime: (t: string) => string): string {
   if (!iso) return lang === 'or' ? 'ଏପର୍ଯ୍ୟନ୍ତ ନୁହେଁ' : lang === 'hi' ? 'अभी तक नहीं' : 'Not yet';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const h = d.getHours();
   const clock = `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
   // The year only when it is not this one.
-  return `${longDate(lang, dateKey(d), d.getFullYear() !== new Date().getFullYear())} · ${localDigits(lang, clock)} ${h < 12 ? 'AM' : 'PM'}`;
+  return `${longDate(lang, dateKey(d), d.getFullYear() !== new Date().getFullYear())} · ${formatTime(`${clock} ${h < 12 ? 'AM' : 'PM'}`)}`;
 }
 
 interface Props {
@@ -82,7 +75,7 @@ interface Props {
 }
 
 export const BackupSheet: React.FC<Props> = ({ open, onClose, restoreOnly = false, zClass, skin }) => {
-  const { language } = useI18n();
+  const { language, formatTime } = useI18n();
   const lang = language as Lang;
   const L = (or: string, hi: string, en: string) => (lang === 'or' ? or : lang === 'hi' ? hi : en);
   const n = (v: number | string) => localDigits(lang, v);
@@ -165,11 +158,6 @@ export const BackupSheet: React.FC<Props> = ({ open, onClose, restoreOnly = fals
     });
 
   const foundSummary = found ? backupSummary(found) : null;
-  const countText = (c: readonly number[]) =>
-    c
-      .map((v, i) => (v > 0 ? `${n(v)} ${COUNT_NAME[i][lang]}` : ''))
-      .filter(Boolean)
-      .join(' · ');
   const btn = 'flex min-h-[3rem] w-full items-center justify-center gap-2 rounded-xl px-4 text-base font-bold disabled:opacity-50 cursor-pointer';
   const thisPhone = open ? phoneId() : '';
   const problem = error ?? (auto.on && auto.problem ? auto.problem : null);
@@ -194,9 +182,9 @@ export const BackupSheet: React.FC<Props> = ({ open, onClose, restoreOnly = fals
                 'Choose the Google account that holds the backup of your old phone.'
               )
             : L(
-                'ଆପଣଙ୍କ ତଥ୍ୟ କେବଳ ଏହି ଫୋନରେ ଅଛି। ବ୍ୟାକଅପ୍ ତାହାର କପି ଆପଣଙ୍କ ନିଜ Google Drive ରେ ରଖେ। ଆପ୍ କେବଳ ନିଜ ଫାଇଲ ଦେଖିପାରେ, ଆପଣଙ୍କ Drive ର ବାକି କିଛି ନୁହେଁ।',
-                'आपका डेटा सिर्फ़ इसी फ़ोन में है। बैकअप उसकी कॉपी आपकी अपनी Google Drive में रखता है। ऐप सिर्फ़ अपनी फ़ाइलें देख सकता है, आपकी Drive का बाकी कुछ नहीं।',
-                'Your data is only on this phone. A backup keeps a copy in your own Google Drive. The app can only see its own files, nothing else in your Drive.'
+                'ଆପଣଙ୍କ ତଥ୍ୟ ଏହି ଫୋନରେ ହିଁ ରହେ। ବ୍ୟାକଅପ୍ ତାହାର କପି ଆପଣଙ୍କ ନିଜ Google Drive ରେ ରଖେ। ଆପ୍ କେବଳ ନିଜ ଫାଇଲ ଦେଖିପାରେ, ଆପଣଙ୍କ Drive ର ବାକି କିଛି ନୁହେଁ।',
+                'आपका डेटा इसी फ़ोन में रहता है। बैकअप उसकी कॉपी आपकी अपनी Google Drive में रखता है। ऐप सिर्फ़ अपनी फ़ाइलें देख सकता है, आपकी Drive का बाकी कुछ नहीं।',
+                'Your data stays on this phone. A backup keeps a copy in your own Google Drive. The app can only see its own files, nothing else in your Drive.'
               )}
         </p>
 
@@ -217,7 +205,7 @@ export const BackupSheet: React.FC<Props> = ({ open, onClose, restoreOnly = fals
             <div className="rounded-2xl border border-dj-line bg-dj-surface p-3.5" data-testid="backup-state">
               <div className="flex items-center justify-between gap-3 text-sm" data-testid="backup-last">
                 <span className="text-dj-muted">{L('ଶେଷ ବ୍ୟାକଅପ୍', 'पिछला बैकअप', 'Last backup')}</span>
-                <span className="text-right font-bold">{whenText(lang, savedAt)}</span>
+                <span className="text-right font-bold">{whenText(lang, savedAt, formatTime)}</span>
               </div>
               {canAuto && (
                 <button
@@ -269,12 +257,12 @@ export const BackupSheet: React.FC<Props> = ({ open, onClose, restoreOnly = fals
               >
                 <Smartphone className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-base font-semibold leading-snug">{whenText(lang, c.modifiedTime)}</span>
+                  <span className="block text-base font-semibold leading-snug">{whenText(lang, c.modifiedTime, formatTime)}</span>
                   <span className="block text-sm leading-snug text-dj-muted">
                     {[
                       c.phone && c.phone === thisPhone ? L('ଏହି ଫୋନ୍', 'यह फ़ोन', 'This phone') : c.phoneName || L('ଅନ୍ୟ ଫୋନ୍', 'दूसरा फ़ोन', 'Another phone'),
                       c.before ? L('ଫେରସ୍ତ ପୂର୍ବରୁ', 'वापसी से पहले का', 'before a restore') : '',
-                      c.counts ? countText(c.counts) : '',
+                      c.counts ? countText(lang, c.counts) : '',
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -290,9 +278,9 @@ export const BackupSheet: React.FC<Props> = ({ open, onClose, restoreOnly = fals
         {found && foundSummary && (
           <div className="rounded-2xl border border-dj-accent p-3.5" data-testid="backup-found">
             <div className="text-base font-bold leading-snug">
-              {L('ବ୍ୟାକଅପ୍', 'बैकअप', 'Backup')} · {whenText(lang, found.createdAt)}
+              {L('ବ୍ୟାକଅପ୍', 'बैकअप', 'Backup')} · {whenText(lang, found.createdAt, formatTime)}
             </div>
-            <p className="mt-1 text-sm font-semibold">{countText(Object.values(countsOf(found)))}</p>
+            <p className="mt-1 text-sm font-semibold">{countText(lang, Object.values(countsOf(found)))}</p>
             <p className="mt-1 text-sm leading-snug text-dj-muted">
               {BACKUP_GROUPS.filter((g) => (foundSummary.groups as string[]).includes(g.id))
                 .map((g) => g.name[lang])
