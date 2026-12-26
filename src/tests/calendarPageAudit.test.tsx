@@ -9,7 +9,9 @@ import { CalendarMuhurtaScreen } from '../components/calendar/CalendarMuhurtaScr
 import { CalendarSankalpa } from '../components/calendar/CalendarPujaScreens';
 import { buildMonth, monthIndex } from '../components/calendar/calendarShared';
 import { MuhurtaFinderPanel } from '../components/todo/MuhurtaFinderPanel';
-import { calculateOdiaCalendarDay, ODISHA_CITIES } from '../core/panjika/odia_calendar_engine';
+import { calculateOdiaCalendarDay, ODISHA_CITIES, SRIMANDIR_32_BESHAS, SRIMANDIR_DAILY_NITI } from '../core/panjika/odia_calendar_engine';
+import { localizeSrimandirBesha, localizeSrimandirNiti } from '../core/panjika/srimandirLocalization';
+import { dayPart } from '../core/ui/dayPart';
 import { calculatePanjika } from '../core/panjika/panjika_engine';
 
 const PURI = { lat: 19.8135, lon: 85.8312, editionId: 'kohinoor', stateEn: 'Odisha' };
@@ -77,5 +79,29 @@ describe('Good days', () => {
     expect(out).not.toContain('Very good');
     expect(out).not.toContain('Best days first');
     expect(out).not.toContain('muhurta-finder-fit'); // the birth Rashi is not known
+  });
+});
+
+describe('Srimandir', () => {
+  it('the written times use the words of the shared table (dayPart)', () => {
+    const digits: Record<string, string> = Object.fromEntries([...'୦୧୨୩୪୫୬୭୮୯'].map((c, i) => [c, String(i)]));
+    const words = { or: ['ନିଶୀଥ', 'ପ୍ରାତଃ', 'ପୂର୍ବାହ୍ନ', 'ଅପରାହ୍ନ', 'ସନ୍ଧ୍ୟା', 'ରାତ୍ରି'], hi: ['निशीथ', 'प्रातः', 'पूर्वाह्न', 'अपराह्न', 'सायं', 'रात्रि'] };
+    for (const lang of ['or', 'hi'] as const) {
+      const times = [
+        ...SRIMANDIR_DAILY_NITI.map((n) => localizeSrimandirNiti(n, lang).timeApprox),
+        ...SRIMANDIR_32_BESHAS.map((b) => localizeSrimandirBesha(b, lang).darshanTime),
+      ];
+      let seen = 0;
+      for (const text of times) {
+        for (const m of text.replace(/[୦-୯]/g, (c) => digits[c]).matchAll(/(\S+) (\d\d):\d\d/g)) {
+          if (!words[lang].includes(m[1])) continue; // "to 07:30" shares the word before it
+          const h = Number(m[2]) % 12;
+          expect([dayPart(h, lang), dayPart(h + 12, lang)], text).toContain(m[1]);
+          seen++;
+        }
+        expect(text).not.toMatch(/(ରାତ୍ର|ପ୍ରଭାତ|ମଧ୍ୟାହ୍ନ|मध्याह्न|प्रभात) [\d୦-୯]/);
+      }
+      expect(seen).toBeGreaterThan(30);
+    }
   });
 });
