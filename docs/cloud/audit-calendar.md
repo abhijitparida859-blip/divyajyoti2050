@@ -36,7 +36,7 @@ Hamare din list se zyada bhi hain (jaise Odisha 2027 mein 89), kyunki listein kh
 
 - Odisha vivah 2027: ek list mein 38 din, ek mein 63, ek mein 76.
 - Odisha griha pratishtha: chhapi panji ke 19 din mein se app mein sirf 3. Unka niyam alag hai (Punarvasu, Pushya, Swati, Shravana jaise nakshatra). Do saal ki list se niyam pakka nahi nikla, isliye nahi badla; page par saaf likha hai.
-- Odisha brata ghara: chhapi 30 mein se app mein 6. Bhoomi puja (gruharambha): 9 mein se 3.
+- Odisha brata ghara: chhapi 26 mein se app mein 6. Bhoomi puja (gruharambha): 9 mein se 3.
 - Tamil griha pravesh: list ke 24 mein se 10; Aavani aur Aippasi ke din app mein nahi.
 - Kerala vivah: app uttar Bharat ka niyam leta hai, chhapi list se 14 mein 4 milte hain.
 - Janeu aur vyapar: chhapi listein aapas mein 2 se 4 guna alag.
