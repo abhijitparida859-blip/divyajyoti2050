@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
-import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { useAdPdf } from '../commerce/useAdPdf';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
+import { dayLabel } from '../../core/ui/dayLabel';
 import { BookScreen } from '../book/BookScreen';
 import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
@@ -100,23 +100,19 @@ export const JapaCertificateModal: React.FC<Props> = ({
   dateLabel,
 }) => {
   const { language, formatNumber } = useI18n();
-  useCommerce();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
   const [theme, setTheme] = useState<CertThemeKey>('saffron');
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [rewardOpen, setRewardOpen] = useState(false);
-  const [pendingWhatsApp, setPendingWhatsApp] = useState(false);
   const certRef = useRef<HTMLDivElement>(null);
 
   const [notice, setNotice] = useState<{ good: boolean; text: string } | null>(null);
 
   const certKey = `japa|${mantraId}|${dateLabel}|${(devoteeName || 'sadhaka').trim().toLowerCase()}`;
-  const access = entitlementService.getJapaCertificateAccess(certKey);
+  const { access, guard, adWindow } = useAdPdf('japa', certKey, L('ଜପ ପ୍ରମାଣପତ୍ର (PDF)', 'जप प्रमाणपत्र (PDF)', 'Japa certificate (PDF)'));
   const activeTheme = CERT_THEMES[theme];
   const acharyaBrand = entitlementService.getActiveAcharyaBranding();
-  const panditQuota = entitlementService.getKundaliPanditQuota();
   const qrValue = acharyaBrand
     ? resolveSmartQrTarget(acharyaBrand.qrLink, acharyaBrand.phone) || PLAY_STORE_QR_URL
     : PLAY_STORE_QR_URL;
@@ -124,9 +120,6 @@ export const JapaCertificateModal: React.FC<Props> = ({
   const runExport = async (shareViaWhatsApp: boolean) => {
     const el = certRef.current;
     if (!el) return;
-    if (access.via === 'pandit_pack') {
-      entitlementService.consumeKundaliPanditPrint();
-    }
     setPdfBusy(true);
     setNotice(null);
     try {
@@ -162,14 +155,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
     }
   };
 
-  const handleExportClick = (shareViaWhatsApp: boolean) => {
-    if (!access.allowed) {
-      setPendingWhatsApp(shareViaWhatsApp);
-      setRewardOpen(true);
-      return;
-    }
-    void runExport(shareViaWhatsApp);
-  };
+  const handleExportClick = (shareViaWhatsApp: boolean) => guard(() => void runExport(shareViaWhatsApp));
 
   // A certificate only for Japa that was really counted: no saving, sharing or printing before that
   const nothingYet = verifiedChants <= 0;
@@ -195,7 +181,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
             saveTestId="japa-cert-download-btn"
             onSave={() => handleExportClick(false)}
             onShare={() => handleExportClick(true)}
-            onPrint={() => triggerNativeOrBrowserPrint(`DivyaJyoti_Japa_${dateLabel}`, () => window.print())}
+            onPrint={() => guard(() => triggerNativeOrBrowserPrint(`DivyaJyoti_Japa_${dateLabel}`, () => window.print()))}
           />
         }
         panel={
@@ -203,18 +189,6 @@ export const JapaCertificateModal: React.FC<Props> = ({
             themes={themes}
             theme={theme}
             onTheme={(id) => setTheme(id as CertThemeKey)}
-            buy={!access.allowed || access.watermark ? { testId: 'japa-cert-buy19-btn', label: L('₹୧୯ ବିନା ଛାପ', '₹१९ बिना छाप', '₹19 without stamp'), onClick: () => void entitlementService.purchasePlan('japa_cert_19', certKey) } : undefined}
-            pandit={
-              panditQuota.hasUnlimited
-                ? undefined
-                : {
-                    onClick: () => void entitlementService.purchasePlan('kundali_pandit_print_5'),
-                    label:
-                      panditQuota.remaining > 0
-                        ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
-                        : L('ପଣ୍ଡିତ ୫-ପ୍ରିଣ୍ଟ ₹୯୯', 'पंडित ५-प्रिंट ₹९९', 'Pandit 5-Pack ₹99'),
-                  }
-            }
           />
         }
         source={
@@ -288,7 +262,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
             </div>
             <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ସ୍ଥାନ ଓ ତାରିଖ:', 'स्थान एवं दिनांक:', 'Location & Date:')}</span>
-              <span className="font-bold text-stone-900">{cityLabel} • {formatNumber(dateLabel)}</span>
+              <span className="font-bold text-stone-900">{cityLabel} • {formatNumber(dayLabel(dateLabel, language))}</span>
             </div>
             <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ପଞ୍ଚାଙ୍ଗ ଯୋଗ:', 'पंचांग योग:', 'Panchanga Tithi & Star:')}</span>
@@ -303,7 +277,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
           </div>
 
           <p className="text-xs text-stone-700 leading-relaxed italic">
-            ✦ {L('“ଶ୍ରଦ୍ଧୟା ସତ୍ୟମାପ୍ୟତେ” — ଶାସ୍ତ୍ରୀୟ ବିଧି ଓ ଭକ୍ତି ସହିତ ସମ୍ପନ୍ନ ଏହି ମନ୍ତ୍ର ଅନୁଷ୍ଠାନ ସାଧକ ଓ ପରିବାର ପାଇଁ ଶାନ୍ତି, ଆରୋଗ୍ୟ ଓ ସୌଭାଗ୍ୟ ପ୍ରଦାୟକ ହେଉ।', '“श्रद्धया सत्यमाप्यते” — श्रद्धा एवं नियमपूर्वक पूर्ण यह मंत्र साधना साधक व परिवार के लिए शांति, आरोग्य व शुभ फल प्रदान करे।', 'May this disciplined mantra sadhana completed with devotion confer serenity, clarity, and grace upon the devotee and family.')}
+            ✦ {L('“ଶ୍ରଦ୍ଧୟା ସତ୍ୟମାପ୍ୟତେ” — ଶାସ୍ତ୍ରୀୟ ବିଧି ଓ ଭକ୍ତି ସହିତ ସମ୍ପନ୍ନ ଏହି ମନ୍ତ୍ର ଅନୁଷ୍ଠାନ ସାଧକ ଓ ପରିବାର ପାଇଁ ଶାନ୍ତି ଓ ମଙ୍ଗଳ ଆଣୁ, ଏହି ପ୍ରାର୍ଥନା।', '“श्रद्धया सत्यमाप्यते” — श्रद्धा एवं नियमपूर्वक पूर्ण यह मंत्र साधना साधक व परिवार के लिए शांति व मंगल लाए, यही प्रार्थना।', 'May this disciplined mantra sadhana completed with devotion bring peace and good to the devotee and the family: this is our prayer.')}
           </p>
 
           <div
@@ -317,16 +291,7 @@ export const JapaCertificateModal: React.FC<Props> = ({
         }
       />
 
-      <RewardedAdModal
-        open={rewardOpen}
-        passKey="mala_cert_ad"
-        rewardTitle={L('ଜପ ସିଦ୍ଧି ପ୍ରମାଣପତ୍ର PDF ଅନଲକ୍ କରନ୍ତୁ', 'जप सिद्धि प्रमाणपत्र PDF अनलॉक करें', 'Unlock Japa Siddhi Certificate PDF')}
-        onClose={() => setRewardOpen(false)}
-        onUnlocked={() => {
-          setRewardOpen(false);
-          void runExport(pendingWhatsApp);
-        }}
-      />
+      {adWindow}
     </>
   );
 };

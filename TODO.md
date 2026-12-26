@@ -58,7 +58,14 @@ notification, dragging the Sun with a finger, the photo from the phone's gallery
 1. **Check every PDF of Kundali (short, year, full, Maha Granth) and of Milan (one page, book, love report)**, page by page: what is on it, is it right, is anything missing, said twice or not needed, does the page count in the app agree. Mend what is wrong. (high) **Done, in `main` (23 Dec 2026); saving the PDF on a real phone not tried.**
 2. **Then decide with the owner what is free and what is locked on Kundali and Milan.** His question: when the screen shows everything free, why would anybody buy the PDF? He leans to a lock on some tools (ad or pass). The prices themselves stand (`docs/plans-list.md`); only the "Free" of the Kundali and Milan tools is open again. Give one suggestion a tool, change nothing before his yes. (low) **Decided and built, in `main` (23 Dec 2026): `docs/free-ya-lock.md`. The locks sleep while `APP_ALL_FREE` is on. The five Kundali book prices are in the code too; the family pack, all passes and the pandit prices come with step 4.**
 3. **Small improvements of the Jap Mala page** (list below). (medium) **Built on `feature/mala-small` (23 Dec 2026).**
-4. **All prices, ads and the Google Play purchase path at once**, from `docs/plans-list.md`. (high)
+4. **All prices, ads and the Google Play purchase path at once**, from `docs/plans-list.md`. (high) **Built, in `main` since 26 Dec 2026 (PR 62).** Prices and ads sleep
+   until `APP_ALL_FREE` and `ADS_OFF` in `core/commerce/freeForNow.ts` are set to false. Before that: every item of `getAllBillingPlans()` must be made in the Play Console as a **one-time product**
+   with the id `dj_<sku>` and its price (names in `plans.ts` and `passPlans.ts`), an AdMob account for real strips (now a strip shows only the app's own PRO line), a test purchase with a
+   licence tester on a phone, dollar prices (not decided). Never tried with real Google Play: only the Java was compiled and the web side tested.
+   **26 Dec 2026:** newest `main` merged in; every lock, ad window, price list and test purchase of Kundali, Milan, wedding card, print calendar, Greetings, Planner dials,
+   good days and the Panchang book opened in a browser (390 px) with prices on. Mended: UPI paid late or without an answer, one purchase given twice, the back button behind the
+   ad window, a seen ad lost on closing, an ad dial that stayed for ever, the year book of the coming year opening at this year, words on refunds and on deleting data.
+   **When `cloud/phone-speed` (PR 59) is merged:** `src/App.tsx` conflicts. Keep its two `SoundPageHost` blocks and drop its `<SmartBannerAd activeTab=…>`: ad strips stand only where `adPlaces.ts` says.
 5. **Weak and old phones: only the open page runs, everything else rests.** (high)
    - Phones: first everything on the owner's Realme 6 (Android 11), then what is left on the Android 16 phone. The app installs from Android 7 on (`minSdk 24`), but the pages need a fairly new Android System WebView (`:has()` in index.css needs 105): find out what an old one shows, and tell its user plainly to update it.
    - Today only the open page is mounted (`App.tsx`), and most 3D scenes stop off screen. To check: does a page go on drawing under a full-screen window opened over it, is every WebGL scene freed on leaving, how long the start takes (the main file is 3.8 MB), memory and heat after opening all pages one after the other.
@@ -120,7 +127,7 @@ One page is finished before the next begins. Details of each piece are in the li
    the Panchang page only, the whole app only with PRO. The price of PRO (old ₹99 / ₹499 in the code,
    not shown while the app is free; change it in `plans.ts` once decided, every screen reads it there) was open until 23 Dec 2026 (now decided, see `docs/plans-list.md`): the owner found ₹499 a year too low for every page together, so it is set last, after
    each page has its own prices for 1, 3, 6 and 12 months.
-   **Kundali Milan page with the wedding card: prices decided by the owner, 20 Dec 2026 (not built; all prices are built at once).**
+   **Kundali Milan page with the wedding card: prices decided by the owner, 20 Dec 2026 (built on `feature/prices`, 23 Dec 2026; asleep while `APP_ALL_FREE` is on).**
    One pass for ordinary people, one for pandits; each opens this page only. They replace the older ₹169 / ₹399 / ₹649 / ₹999 ideas.
    Free: the whole result on screen (36 gun, dosha, kundali, good days), the Milan WhatsApp card with the app name, every video seen
    inside the app. One rewarded ad = one wedding photo card with the app name, the next after 10 minutes. Never a video by ad.
@@ -143,14 +150,14 @@ One page is finished before the next begins. Details of each piece are in the li
    Wedding card and video are new on `feature/acharya-studio` (20 Dec 2026). Names (typed or spoken) show spellings to tap, same date; the mic and the voice typing window still need a check on a real phone.
    First page of Kundali Milan is new on the same branch (20 Dec 2026): the high-effort check is done (gun numbers, unknown birth time, saved couples, wedding card of a second couple); merged into `main` on 21 Dec 2026.
    Market, read 20 Dec 2026: OnlineJyotish ₹300 a month or ₹3,000 a year, 100 PDFs a month with own brand.
-   **Planner page: prices and ad places decided by the owner, 21 Dec 2026 (not built; all prices are built at once).**
+   **Planner page: prices and ad places decided by the owner, 21 Dec 2026 (built on `feature/prices`, 23 Dec 2026; asleep while `APP_ALL_FREE` is on).**
    Always free: tasks, alarms, reminders, ready routines, the good-time strip, focus timer, progress, the WhatsApp time card, 6 of the
    20 watch dials. The other 14 dials: one rewarded ad opens one dial for 24 hours, or the pass.
    Planner pass (all 20 dials, no ads on this page): ₹51 for 3 months, ₹75 for 6, ₹101 for a year.
    Ads: one strip at the very bottom of the Planner page and one under "My progress". Never while an alarm rings, on the new-task form,
    the focus timer or the task list; no full-screen ad on this page.
    Note for building: `FREE_WATCH_LOGO_IDS` has 7 free dials today, so one moves behind the ad (ask the owner which).
-   **Calendar page: prices and ad places decided by the owner, 22 Dec 2026 (not built; all prices are built at once).**
+   **Calendar page: prices and ad places decided by the owner, 22 Dec 2026 (built on `feature/prices`, 23 Dec 2026; asleep while `APP_ALL_FREE` is on).**
    - Free, no ad: month, day card, festivals, holidays, eclipses, the 3D Moon, Sankalpa.
    - Free, one small ad strip at the very bottom: list of good days, Family Tithi.
    - Good days for my Rashi: 30 days free, more days 1 ad.
@@ -159,7 +166,7 @@ One page is finished before the next begins. Details of each piece are in the li
    - Print for a shop or agent: ₹99 for 5 calendars, never for an ad; the page with the sample stamp is free to see.
    - Never an ad on the month page, the day card or in puja. The full-screen ad when the Calendar opens (`calendar_open`
      in `OdiaCalendarView.tsx`, off now) is taken out when prices are built.
-   **Kundali page: prices and ad places decided by the owner, 22 Dec 2026 (not built; all prices are built at once).**
+   **Kundali page: prices and ad places decided by the owner, 22 Dec 2026 (built on `feature/prices`, 23 Dec 2026; asleep while `APP_ALL_FREE` is on).**
    - Free: the whole Kundali on screen, all 22 tools, the three looks, 3D, the WhatsApp card with the app name. One rewarded ad = one short PDF (6 pages).
    - One person: year book ₹99, whole-life book ₹149, both ₹199. The same person's book again, or with a corrected name, date or time, costs nothing.
    - Family pack ₹499: both books for 5 people, 1 year, no ads on this page.

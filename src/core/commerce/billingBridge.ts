@@ -1,38 +1,42 @@
-import { CommercialPlan, CurrencyCode } from './plans';
+import type { CommercialPlan, TrilingualText } from './plans';
 
-export type BillingChannel =
-  | 'android_play_billing'
-  | 'web_razorpay'
-  | 'web_stripe'
-  | 'sandbox_preview';
+export type BillingChannel = 'android_play_billing' | 'web_razorpay' | 'sandbox_preview';
 
 export interface BillingCheckoutRequest {
   plan: CommercialPlan;
-  currency: CurrencyCode;
+  /** A random name of this installation, made on the phone; it says nothing about the person. */
   userId: string;
-  userEmail?: string;
-  userName?: string;
-  profileKey?: string; // for sachet single-chart unlocks
+  profileKey?: string; // the person of a book
 }
+
+export type PurchaseFailure = 'not_ready' | 'no_person' | 'pending' | 'connecting' | 'not_in_shop' | 'offline' | 'failed';
 
 export interface BillingCheckoutResult {
   success: boolean;
   channel: BillingChannel;
   orderId?: string;
   receiptToken?: string;
-  message?: string;
   cancelled?: boolean;
+  /** Why it did not work: PURCHASE_FAILED holds the words. */
+  reason?: PurchaseFailure;
 }
 
-// Native Android WebView Bridge contract (Google Play Billing v7, PrintManager & AdMob SDK)
+/** One purchase Google Play holds for this Google account. */
+export interface PlayPurchase {
+  productId: string;
+  token: string;
+  time: number;
+  orderId?: string;
+}
+
+// Native Android WebView Bridge contract (Google Play Billing, PrintManager & AdMob SDK)
 declare global {
   interface Window {
     DivyaJyotiPlayBilling?: {
       purchaseProduct: (
         productId: string,
         isSubscription: boolean,
-        obfuscatedAccountId: string,
-        isConsumable?: boolean
+        obfuscatedAccountId: string
       ) => Promise<{
         success: boolean;
         purchaseToken?: string;
@@ -40,7 +44,10 @@ declare global {
         cancelled?: boolean;
         error?: string;
       }>;
-      restorePurchases: () => Promise<{ productIds: string[] }>;
+      /** null: Google Play could not be asked. */
+      restorePurchases: () => Promise<PlayPurchase[] | null>;
+      /** consume: may be bought again at once; else Play keeps it as owned. */
+      finishPurchase: (token: string, consume: boolean) => Promise<boolean>;
     };
     AndroidPlayBilling?: {
       purchaseProduct: (
@@ -51,6 +58,7 @@ declare global {
         isConsumable: boolean
       ) => void;
       restorePurchases: (requestId: string) => void;
+      finishPurchase?: (requestId: string, purchaseToken: string, consume: boolean) => void;
     };
     AndroidPrintBridge?: {
       printCurrentPage: (jobName: string) => void;
@@ -73,6 +81,9 @@ declare global {
   }
 }
 
+/** Google Play always answers, also when the buyer closes it. A UPI payment in another app may take many minutes. */
+const PAY_WAIT_MS = 45 * 60 * 1000;
+
 const pendingBillingRequests = new Map<string, (payload: Record<string, unknown>) => void>();
 
 function ensureNativeAndroidBridges(): void {
@@ -94,7 +105,7 @@ function ensureNativeAndroidBridges(): void {
     }
   }
 
-  // 2. Wire Android @JavascriptInterface Play Billing v7 into Promise-based DivyaJyotiPlayBilling
+  // 2. Wire Android @JavascriptInterface Play Billing into Promise-based DivyaJyotiPlayBilling
   if (!window.__djOnPlayBillingResult) {
     window.__djOnPlayBillingResult = (requestId: string, jsonPayload: string) => {
       const cb = pendingBillingRequests.get(requestId);
@@ -133,15 +144,16 @@ function ensureNativeAndroidBridges(): void {
       });
 
     window.DivyaJyotiPlayBilling = {
-      async purchaseProduct(productId, isSubscription, obfuscatedAccountId, isConsumable = false) {
+      async purchaseProduct(productId, isSubscription, obfuscatedAccountId) {
         const res = await callNative((reqId) =>
           window.AndroidPlayBilling!.purchaseProduct(
             reqId,
             productId,
             isSubscription,
             obfuscatedAccountId || '',
-            Boolean(isConsumable)
-          )
+            false
+          ),
+          PAY_WAIT_MS
         );
         return {
           success: Boolean(res.success),
@@ -153,8 +165,15 @@ function ensureNativeAndroidBridges(): void {
       },
       async restorePurchases() {
         const res = await callNative((reqId) => window.AndroidPlayBilling!.restorePurchases(reqId), 20000);
-        const rawList = Array.isArray(res.productIds) ? res.productIds : [];
-        return { productIds: rawList.map((x) => String(x)) };
+        if (!Array.isArray(res.purchases)) return null;
+        return res.purchases
+          .map((p: Record<string, unknown>) => ({ productId: String(p.productId || ''), token: String(p.token || ''), time: Number(p.time) || 0, orderId: p.orderId ? String(p.orderId) : undefined }))
+          .filter((p: PlayPurchase) => p.productId && p.token);
+      },
+      async finishPurchase(token, consume) {
+        if (!window.AndroidPlayBilling?.finishPurchase) return false;
+        const res = await callNative((reqId) => window.AndroidPlayBilling!.finishPurchase!(reqId, token, consume), 20000);
+        return Boolean(res.success);
       },
     };
   }
@@ -177,26 +196,18 @@ export function isAndroidPlayRuntime(): boolean {
   );
 }
 
-export function detectBillingChannel(currency: CurrencyCode): BillingChannel {
+type Env = Record<string, string | undefined>;
+const appEnv = (): Env => (import.meta as unknown as { env?: Env }).env || {};
+
+export function detectBillingChannel(): BillingChannel {
   ensureNativeAndroidBridges();
-  if (typeof window !== 'undefined' && window.DivyaJyotiPlayBilling) {
-    return 'android_play_billing';
-  }
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
-  if (currency === 'INR' && env.VITE_RAZORPAY_KEY_ID && typeof window !== 'undefined' && window.Razorpay) {
-    return 'web_razorpay';
-  }
-  if (currency === 'USD' && env.VITE_STRIPE_CHECKOUT_URL) {
-    return 'web_stripe';
-  }
+  if (typeof window !== 'undefined' && window.DivyaJyotiPlayBilling) return 'android_play_billing';
+  if (appEnv().VITE_RAZORPAY_KEY_ID && typeof window !== 'undefined' && window.Razorpay) return 'web_razorpay';
   return 'sandbox_preview';
 }
 
 export function hasProductionBillingConfigured(): boolean {
-  ensureNativeAndroidBridges();
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
-  if (typeof window !== 'undefined' && window.DivyaJyotiPlayBilling) return true;
-  return Boolean(env.VITE_RAZORPAY_KEY_ID || env.VITE_STRIPE_CHECKOUT_URL);
+  return detectBillingChannel() !== 'sandbox_preview' || Boolean(appEnv().VITE_RAZORPAY_KEY_ID);
 }
 
 /** Said when this copy of the app has no way to take a payment. Nothing is opened then. */
@@ -206,6 +217,41 @@ export const PURCHASE_NOT_READY = {
   en: 'Buying is not possible here yet. No money was taken.',
 } as const;
 
+/** What the user reads when a purchase did not go through. */
+export const PURCHASE_FAILED: Record<PurchaseFailure, TrilingualText> = {
+  not_ready: PURCHASE_NOT_READY,
+  no_person: {
+    or: 'ପ୍ରଥମେ କୁଣ୍ଡଳୀ ଖୋଲନ୍ତୁ, ପୁସ୍ତକ ସେଠାରୁ କିଣନ୍ତୁ। କୌଣସି ଟଙ୍କା କଟିନାହିଁ।',
+    hi: 'पहले कुण्डली खोलें, किताब वहीं से ख़रीदें। कोई पैसा नहीं कटा।',
+    en: 'Open the Kundali first and buy the book there. No money was taken.',
+  },
+  pending: {
+    or: 'ପେମେଣ୍ଟ ଏପର୍ଯ୍ୟନ୍ତ ପୂରା ହୋଇନାହିଁ। ପୂରା ହେଲେ ଆପ୍ ଖୋଲିବା ମାତ୍ରେ ଆପେ ଆପେ ମିଳିଯିବ।',
+    hi: 'भुगतान अभी पूरा नहीं हुआ है। पूरा होते ही, ऐप खोलने पर यह अपने आप मिल जाएगा।',
+    en: 'The payment is not complete yet. Once it is, this opens by itself the next time you open the app.',
+  },
+  connecting: {
+    or: 'Google Play ସହ ଯୋଡ଼ି ହେଉଛି। ଟିକେ ପରେ ପୁଣି ଦବାନ୍ତୁ।',
+    hi: 'Google Play से जुड़ रहा है। थोड़ी देर में फिर दबाएँ।',
+    en: 'Connecting to Google Play. Please tap again in a moment.',
+  },
+  not_in_shop: {
+    or: 'ଏହା ଏବେ Google Play ରେ ମିଳୁନାହିଁ। କୌଣସି ଟଙ୍କା କଟିନାହିଁ।',
+    hi: 'यह अभी Google Play पर नहीं मिल रहा। कोई पैसा नहीं कटा।',
+    en: 'This is not on sale in Google Play right now. No money was taken.',
+  },
+  offline: {
+    or: 'ଇଣ୍ଟରନେଟ୍ ନାହିଁ। ଯୋଡ଼ି ହେଲା ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+    hi: 'इंटरनेट नहीं है। जुड़ने के बाद फिर कोशिश करें।',
+    en: 'There is no internet. Please try again when you are connected.',
+  },
+  failed: {
+    or: 'କିଣା ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+    hi: 'ख़रीद नहीं हो पाई। फिर कोशिश करें।',
+    en: 'The purchase did not go through. Please try again.',
+  },
+};
+
 /**
  * Opening a paid item without paying is only for the developer's own machine and the tests.
  * A built app (website or APK) must never do it.
@@ -214,87 +260,70 @@ export function testPurchasesAllowed(env: { DEV?: boolean; MODE?: string } = (im
   return env.DEV === true || env.MODE === 'test';
 }
 
-// Consumable SKUs can be purchased multiple times (5-print packs + per-chart / per-certificate PDFs)
-export const CONSUMABLE_SKUS = new Set([
-  'calendar_print_personal_5',
-  'calendar_print_business_5',
-  'kundali_pandit_print_5',
-  'pdf_full_life',
-  'pdf_year_365',
-  'pdf_maha_199',
-  'pdf_year_life_199',
-  'pdf_three_299',
-  'pdf_milan_3p',
-  'kundali_short_pdf_29',
-  'milan_love_cert_29',
-  'muhurta_cert_19',
-  'japa_cert_19',
-  'dhyana_cert_19',
-  'palm_cert_19',
-  // Status Studio: the Shubh Pack can be bought again; Status VIP is renewed by buying it again
-  // (each purchase adds its own 3 months, 6 months or year), so Play must consume them all.
-  'status_pack_21',
-  'status_vip_3m_101',
-  'status_vip_6m_151',
-  'status_vip_12m_251',
-]);
+const REASONS: Record<string, PurchaseFailure> = {
+  purchase_pending: 'pending',
+  // No answer is not a no: the money may have gone, so the person of the book is kept (entitlementService)
+  billing_timeout: 'pending',
+  billing_connecting: 'connecting',
+  product_not_found: 'not_in_shop',
+  no_network: 'offline',
+};
+
+/** What Google Play holds for this account; null when it cannot be asked (browser, no connection). */
+export async function queryPlayPurchases(): Promise<PlayPurchase[] | null> {
+  ensureNativeAndroidBridges();
+  const play = typeof window !== 'undefined' ? window.DivyaJyotiPlayBilling : undefined;
+  try {
+    return play ? await play.restorePurchases() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Tells Google Play that the buyer has the item. Play gives the money back when this never comes. */
+export async function finishPurchase(token: string, consume: boolean): Promise<boolean> {
+  const play = typeof window !== 'undefined' ? window.DivyaJyotiPlayBilling : undefined;
+  try {
+    return play ? await play.finishPurchase(token, consume) : false;
+  } catch {
+    return false;
+  }
+}
+
+/** Set by entitlementService: is this Play purchase already given to the user on this phone? */
+let tokenIsKnown: (token: string) => boolean = () => false;
+export const setTokenCheck = (check: (token: string) => boolean): void => {
+  tokenIsKnown = check;
+};
 
 /**
- * Policy-Compliant Checkout Dispatcher:
- * - Inside Play Store Android APK -> strictly Google Play Billing v7 (15% Small Dev Program, supports UPI/GPay/PhonePe/Cards)
- * - On Web -> Razorpay UPI (INR) or Stripe (USD) with backend verification
- * - No shop connected: only a developer's machine and the tests may go on; a built app refuses
+ * One way to pay for each place: Google Play inside the Android app, Razorpay on the web when its key is
+ * set. Without a shop only a developer's machine and the tests may go on; a built app refuses.
  */
 export async function executeCheckout(req: BillingCheckoutRequest, mayTest = testPurchasesAllowed()): Promise<BillingCheckoutResult> {
-  ensureNativeAndroidBridges();
-  const channel = detectBillingChannel(req.currency);
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
+  const channel = detectBillingChannel();
+  const env = appEnv();
 
-  // 1. Android Play Billing v7 (Mandatory for Play Store digital goods)
   if (channel === 'android_play_billing' && window.DivyaJyotiPlayBilling) {
+    const play = window.DivyaJyotiPlayBilling;
+    const { playProductId, isSubscription } = req.plan;
     try {
-      const isConsumable = CONSUMABLE_SKUS.has(req.plan.sku);
-      const res = await window.DivyaJyotiPlayBilling.purchaseProduct(
-        req.plan.playProductId,
-        req.plan.isSubscription,
-        req.userId,
-        isConsumable
-      );
-      if (res.cancelled) {
-        return { success: false, cancelled: true, channel };
+      let res = await play.purchaseProduct(playProductId, isSubscription, req.userId);
+      if (!res.success && res.error === 'already_owned') {
+        const held = (await play.restorePurchases())?.find((p) => p.productId === playProductId);
+        // Paid earlier but never given (the app was closed): it is this one, nobody pays twice
+        if (held && !tokenIsKnown(held.token)) return { success: true, channel, orderId: held.orderId, receiptToken: held.token };
+        // A running pass bought once more: the old one is handed back first
+        if (held && (await play.finishPurchase(held.token, true))) res = await play.purchaseProduct(playProductId, isSubscription, req.userId);
       }
-      if (!res.success) {
-        return { success: false, channel, message: res.error || 'Google Play Billing failed' };
-      }
-      if (env.VITE_BILLING_VERIFY_URL && res.purchaseToken) {
-        const verifyResp = await fetch(env.VITE_BILLING_VERIFY_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            provider: 'google_play',
-            productId: req.plan.playProductId,
-            sku: req.plan.sku,
-            purchaseToken: res.purchaseToken,
-            uid: req.userId,
-            profileKey: req.profileKey,
-          }),
-        });
-        if (!verifyResp.ok) {
-          return { success: false, channel, message: 'Server receipt verification failed' };
-        }
-      }
-      return {
-        success: true,
-        channel,
-        orderId: res.orderId || `GP-${Date.now()}`,
-        receiptToken: res.purchaseToken,
-      };
-    } catch (err) {
-      return { success: false, channel, message: err instanceof Error ? err.message : 'Billing error' };
+      if (res.cancelled) return { success: false, cancelled: true, channel };
+      if (!res.success) return { success: false, channel, reason: REASONS[res.error || ''] ?? 'failed' };
+      return { success: true, channel, orderId: res.orderId || `GP-${Date.now()}`, receiptToken: res.purchaseToken };
+    } catch {
+      return { success: false, channel, reason: 'failed' };
     }
   }
 
-  // 2. Web Razorpay UPI / Cards (INR)
   if (channel === 'web_razorpay' && window.Razorpay && env.VITE_RAZORPAY_KEY_ID) {
     return new Promise((resolve) => {
       const rzp = new window.Razorpay!({
@@ -303,50 +332,17 @@ export async function executeCheckout(req: BillingCheckoutRequest, mayTest = tes
         currency: 'INR',
         name: 'DivyaJyoti Vedic Panchang',
         description: req.plan.title.en,
-        prefill: {
-          name: req.userName || '',
-          email: req.userEmail || '',
-        },
         theme: { color: '#f59e0b' },
-        handler: async (response: { razorpay_payment_id?: string; razorpay_order_id?: string }) => {
-          resolve({
-            success: true,
-            channel,
-            orderId: response.razorpay_order_id || response.razorpay_payment_id || `RZP-${Date.now()}`,
-            receiptToken: response.razorpay_payment_id,
-          });
-        },
-        modal: {
-          ondismiss: () => resolve({ success: false, cancelled: true, channel }),
-        },
+        handler: (response: { razorpay_payment_id?: string; razorpay_order_id?: string }) =>
+          resolve({ success: true, channel, orderId: response.razorpay_order_id || response.razorpay_payment_id || `RZP-${Date.now()}` }),
+        modal: { ondismiss: () => resolve({ success: false, cancelled: true, channel }) },
       });
       rzp.open();
     });
   }
 
-  // 3. Web Stripe Checkout (USD / Global Diaspora)
-  if (channel === 'web_stripe' && env.VITE_STRIPE_CHECKOUT_URL) {
-    window.open(
-      `${env.VITE_STRIPE_CHECKOUT_URL}?sku=${encodeURIComponent(req.plan.sku)}&uid=${encodeURIComponent(req.userId)}`,
-      '_blank',
-      'noopener,noreferrer'
-    );
-    return {
-      success: false,
-      channel,
-      message: 'Complete payment in the opened Stripe Checkout tab.',
-    };
-  }
-
-  // 4. No shop is connected. In a built app nothing opens; only a developer's machine may go on.
-  if (!mayTest) {
-    return { success: false, channel, message: PURCHASE_NOT_READY.en };
-  }
+  // No shop is connected. In a built app nothing opens; only a developer's machine may go on.
+  if (!mayTest) return { success: false, channel, reason: 'not_ready' };
   await new Promise((r) => setTimeout(r, 320));
-  return {
-    success: true,
-    channel: 'sandbox_preview',
-    orderId: `SBX-${req.plan.sku.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`,
-    message: 'Activated in local preview mode',
-  };
+  return { success: true, channel: 'sandbox_preview', orderId: `SBX-${req.plan.sku.toUpperCase()}-${Date.now().toString(36).toUpperCase()}` };
 }

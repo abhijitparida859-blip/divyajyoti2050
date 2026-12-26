@@ -12,7 +12,8 @@ import { isNight, nagariFacts, NextFestival, shortName } from '../components/lay
 import { NowStrip } from '../components/layout/nagari/SevaPage';
 import { calculateOdiaCalendarDay } from '../core/panjika/odia_calendar_engine';
 import { festivalDayPlan } from '../core/daily/festivalToday';
-import { civilDate } from '../core/astronomy/istTime';
+import { civilDate, getIstCivilDateParts, istInstantFromMinutes } from '../core/astronomy/istTime';
+import { skyBodiesAt } from '../core/astronomy/skyNow';
 import type { DailyPlace } from '../core/daily/dailyCommon';
 
 const read = (p: string) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
@@ -104,8 +105,27 @@ describe('Divya Nagari, the facts', () => {
   it('5. says the next good time, the festival and the moonrise of the Panchang page', () => {
     const f = nagariFacts(at, delhi);
     expect(f.good).toEqual({ now: false, clock: '04:13 PM' });
-    expect(f.moonrise).toBe('04:36 PM');
+    expect(f.moonrise).toEqual({ clock: '04:37 PM', tomorrow: false });
     expect(f.today?.en).toContain('Dattatreya');
+  });
+
+  it('5b. the moonrise is always the next one, never one that has passed', () => {
+    // Every 7 hours over a month: the Moon must be under the horizon just before it and above just after
+    for (let i = 0; i < 100; i++) {
+      const now = new Date(Date.UTC(2026, 11, 1) + i * 7 * 3600000);
+      const m = nagariFacts(now, delhi).moonrise!;
+      const [, h, min, half] = /(\d+):(\d+) (AM|PM)/.exec(m.clock)!;
+      const p = getIstCivilDateParts(now);
+      const rise = istInstantFromMinutes(p, (Number(h) % 12) * 60 + Number(min) + (half === 'PM' ? 720 : 0)).getTime() + (m.tomorrow ? 86400000 : 0);
+      expect(rise, now.toISOString()).toBeGreaterThan(now.getTime() - 60000);
+      const height = (t: number) => skyBodiesAt(new Date(t), delhi.lat, delhi.lon).moon.altitude;
+      expect(height(rise + 10 * 60000), now.toISOString()).toBeGreaterThan(height(rise - 10 * 60000));
+      expect(Math.abs(height(rise)), now.toISOString()).toBeLessThan(2);
+      // and none is left out between now and it
+      let risen = false;
+      for (let t = now.getTime() + 600000; t < rise - 900000; t += 600000) risen ||= height(t) > 1 && height(t - 600000) <= 1 && t > now.getTime() + 1800000;
+      expect(risen, now.toISOString()).toBe(false);
+    }
   });
 
   it('6. lamps are lit after sunset only', () => {

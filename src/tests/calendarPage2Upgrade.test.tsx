@@ -79,9 +79,9 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
       for (const niti of SRIMANDIR_DAILY_NITI) {
         const loc = localizeSrimandirNiti(niti, lang);
         expect(loc.timeApprox.length).toBeGreaterThan(2);
-        expect(loc.sevaka.length).toBeGreaterThan(2);
         expect(ODIA_SCRIPT_REGEX.test(loc.timeApprox)).toBe(false);
-        expect(ODIA_SCRIPT_REGEX.test(loc.sevaka)).toBe(false);
+        // Owner, 26 Dec 2026: no list of temple servitors, because nothing in the app keeps it up to date
+        expect(Object.keys(loc)).toEqual(['timeApprox']);
       }
 
       for (const bhoga of CHHAPANA_BHOGA_LIST) {
@@ -330,8 +330,7 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
 
   it('10. Status Studio (Status VIP) & Family Annual Janmatithi/Shraddha A4 PDF Builder (₹29) render cleanly with working entitlements and zero script leakage', () => {
     entitlementService.resetSandboxState();
-    expect(entitlementService.hasFestivalPosterPass()).toBe(false);
-    expect(entitlementService.hasFamilyTithiSheetPass()).toBe(false);
+    expect(entitlementService.hasStatusVipPass()).toBe(false);
 
     localStorage.setItem('divyajyoti_lang', 'en');
     const dayInfo = calculateOdiaCalendarDay(new Date(2026, 10, 20), 26.9124, 75.7873, 'kashi_purnimanta', 'Rajasthan');
@@ -356,11 +355,9 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(posterHtml).toContain('data-testid="poster-sender-name-input"');
     expect(ODIA_SCRIPT_REGEX.test(posterHtml)).toBe(false);
 
-    // The paid family card now lives in Family Tithi dates (FamilyTithiCard); the pass stays the same.
+    // The family card lives in Family Tithi dates (FamilyTithiCard); its PDF opens with one ad
     entitlementService.applyVerifiedPlan('status_vip_3m_101', 'TEST-POSTER-1', 'sandbox_preview');
-    entitlementService.applyVerifiedPlan('family_tithi_sheet_29', 'TEST-FAMILY-1', 'sandbox_preview');
-    expect(entitlementService.hasFestivalPosterPass()).toBe(true);
-    expect(entitlementService.hasFamilyTithiSheetPass()).toBe(true);
+    expect(entitlementService.hasStatusVipPass()).toBe(true);
   });
 
   it('11. Screenshot lock is temporarily paused for review while retaining Android bridge, hardware acceleration, native video share & 144Hz CSS rules', async () => {
@@ -500,12 +497,9 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     // 2. Blush Rose Royal 5th Theme exists
     expect(LUXURY_THEME_PALETTES.blush_rose_royal).toBeDefined();
 
-    // 3. Every Status Studio SKU is at or above Google Play's ₹10 India minimum; the yearly video pass stays
+    // 3. Every Status Studio SKU is at or above Google Play's ₹10 India minimum
     const pack = getPlanBySku('status_pack_21');
-    const vid501 = getPlanBySku('royal_video_annual_501');
     expect(pack?.priceInr).toBeGreaterThanOrEqual(10);
-    expect(vid501?.priceInr).toBe(501);
-    expect(vid501?.durationDays).toBe(365);
 
     // 4. Separate Poster vs Video credit ledger enforcement
     entitlementService.resetSandboxState();
@@ -527,8 +521,8 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(entitlementService.consumeVideoStudioCredit().remaining).toBe(4);
     expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(26);
 
-    // ₹501/yr unlocks unlimited 9:16 Videos + unlimited Posters
-    entitlementService.applyVerifiedPlan('royal_video_annual_501', 'ORD-V501', 'sandbox_preview');
+    // VIP: unlimited videos and photos
+    entitlementService.applyVerifiedPlan('status_vip_12m_251', 'ORD-VIP', 'sandbox_preview');
     expect(entitlementService.getVideoStudioQuota().hasUnlimited).toBe(true);
     expect(entitlementService.getPosterStudioQuota().hasUnlimited).toBe(true);
   });
@@ -563,7 +557,9 @@ describe('Page #2 — Vedic Calendar Upgrade & Bug Fixes Verification', () => {
     expect(hiPujaLockedHtml).toContain('data-testid="puja-devotee-name-input"');
     expect(hiPujaLockedHtml).toContain('data-testid="puja-devotee-gotra-input"');
     expect(hiPujaLockedHtml).toContain('data-testid="puja-kit-preview-card"');
-    expect(hiPujaLockedHtml).toContain('data-testid="puja-kit-ad-unlock-btn"');
+    // The picture is free for everybody; only the PDF and the print ask for one ad when it is pressed.
+    expect(hiPujaLockedHtml).toContain('data-testid="puja-kit-download-png-btn"');
+    expect(hiPujaLockedHtml).toContain('data-testid="puja-kit-download-pdf-btn"');
     expect(hiPujaLockedHtml).toContain('type="checkbox"');
     expect(ODIA_SCRIPT_REGEX.test(hiPujaLockedHtml)).toBe(false);
 

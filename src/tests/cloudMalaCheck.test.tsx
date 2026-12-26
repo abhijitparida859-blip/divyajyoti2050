@@ -151,8 +151,8 @@ describe('Mala cloud check (CLOUD_KAAM task 1)', () => {
     // the modal portals to document.body, which a server render does not have: check the source
     const src = read('components/mala/ViralJapaCardModal.tsx');
     expect(src).toContain('const nothingYet = sessionTarget <= 0;');
-    expect(src).toContain('disabled={busy || !dataUrl || nothingYet}');
-    expect(src).toContain('disabled={!dataUrl || nothingYet}');
+    // both buttons, Send and Save
+    expect(src.split('disabled={busy || !dataUrl || nothingYet}').length - 1).toBe(2);
     expect(src).toContain('japa-card-nothing-yet');
     expect(renderToStaticMarkup(<I18nProvider><ViralJapaCardModal {...props} sessionTarget={0} /></I18nProvider>)).toBe('');
   });

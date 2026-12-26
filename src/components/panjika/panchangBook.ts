@@ -9,6 +9,7 @@
 import type { Language } from '../../localization/i18n';
 import { timeRange } from '../../core/ui/timeRange';
 import { DISHAS, dishashoolDirection } from '../../core/panjika/yatraDisha';
+import { TITHI_FOOD_SOURCE } from '../../core/panjika/bookTexts';
 import {
   getTarabalaChandrabalaI18n,
   getTithiFoodRestrictionI18n,
@@ -157,6 +158,13 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
 
   // ── 1. Five limbs + month & era ──
   const isBhadra = p.karana.nameKey === 'Vishti';
+  /** "05:15 PM तक, उपरांत शुक्ल योग", the words in the order of each language, as for the Tithi. */
+  const untilThen = (clock: string, next?: string) =>
+    L(
+      `${clock} ପର୍ଯ୍ୟନ୍ତ${next ? `, ତଦନ୍ତେ ${next}` : ''}`,
+      `${clock} तक${next ? `, उपरांत ${next}` : ''}`,
+      `Until ${clock}${next ? `, then ${next}` : ''}`
+    );
   const limbs: BookRow[] = [
     {
       label: t('tithi'),
@@ -177,18 +185,14 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
       label: t('yoga'),
       value: tYoga(p.yoga.nameKey),
       note: p.yoga.endTime
-        ? `${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} ${formatTime(p.yoga.endTime)}${nextDay(p.yoga.endTimeNextDay)}${
-            p.yoga.nextNameKey ? ` → ${tYoga(p.yoga.nextNameKey)}` : ''
-          }`
+        ? untilThen(`${formatTime(p.yoga.endTime)}${nextDay(p.yoga.endTimeNextDay)}`, p.yoga.nextNameKey ? tYoga(p.yoga.nextNameKey) : undefined)
         : undefined,
     },
     {
       label: t('karana'),
       value: `${tKarana(p.karana.nameKey)} (${tKaranaType(p.karana.type)})${isBhadra ? ` · ${L('ଭଦ୍ରା', 'भद्रा', 'Bhadra')}` : ''}`,
       note: p.karana.endTime
-        ? `${L('ପର୍ଯ୍ୟନ୍ତ', 'तक', 'Until')} ${formatTime(p.karana.endTime)}${nextDay(p.karana.endTimeNextDay)}${
-            p.karana.secondNameKey ? ` → ${tKarana(p.karana.secondNameKey)}` : ''
-          }`
+        ? untilThen(`${formatTime(p.karana.endTime)}${nextDay(p.karana.endTimeNextDay)}`, p.karana.secondNameKey ? tKarana(p.karana.secondNameKey) : undefined)
         : undefined,
       tone: isBhadra ? 'bad' : undefined,
     },
@@ -209,9 +213,13 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
             : `${dayInfo.odiaSolarMonth.nameEn} day ${dayInfo.odiaSolarDay}`,
     });
   }
-  if (rc?.fullDateLine) monthEra.push({ label: tri(rc.calendarName), value: tri(rc.fullDateLine) });
+  // Odisha's own date is the row above already
+  if (rc?.fullDateLine && !monthEra.some((r) => r.value.toLowerCase() === tri(rc.fullDateLine).toLowerCase())) {
+    monthEra.push({ label: tri(rc.calendarName), value: tri(rc.fullDateLine) });
+  }
   if (rc?.primaryEra) monthEra.push({ label: L('ସମ୍ବତ୍', 'संवत्', 'Era'), value: tri(rc.primaryEra) });
-  if (rc?.samvatsara) monthEra.push({ label: L('ସମ୍ବତ୍ସର', 'संवत्सर', 'Samvatsara'), value: tri(rc.samvatsara) });
+  // Tamil Nadu and Maharashtra name the Samvatsara in the era itself
+  if (rc?.samvatsara && !(rc.primaryEra && tri(rc.primaryEra).includes(tri(rc.samvatsara)))) monthEra.push({ label: L('ସମ୍ବତ୍ସର', 'संवत्सर', 'Samvatsara'), value: tri(rc.samvatsara) });
   if (rc && Number.isFinite(rc.vikramSamvatYear)) {
     monthEra.push({
       label: L('ବିକ୍ରମ · ଶକ · କଳି', 'विक्रम · शक · कलि', 'Vikram · Shaka · Kali'),
@@ -299,7 +307,7 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
       note: language === 'or' ? dg.remedyOr : language === 'hi' ? dg.remedyHi : dg.remedyEn,
       tone: 'bad',
     },
-    { label: L('ଆହାର ନିୟମ', 'आहार नियम', 'Food rule'), value: pick(language, getTithiFoodRestrictionI18n(p.tithi.number)) },
+    { label: L('ଆହାର ନିୟମ', 'आहार नियम', 'Food rule'), value: pick(language, getTithiFoodRestrictionI18n(p.tithi.number)), note: pick(language, TITHI_FOOD_SOURCE) },
     { label: t('chandrabala_label'), value: pick(language, tc.chandrabala) },
     { label: t('tarabala_label'), value: pick(language, tc.tarabala) },
   ];
@@ -407,7 +415,10 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
     return {
       label: r.name[language],
       value: reading.statusBadge[language],
-      note: reading.headline[language],
+      // A Ghata day lowers a good sign to "average": say why, or it argues with the Chandrabala list
+      note: reading.ghataNote
+        ? `${reading.headline[language]} · ${L('ଘାତ ବାର/ତିଥି', 'घात वार/तिथि', 'Ghata day')}`
+        : reading.headline[language],
       tone: reading.tone === 'shubha' ? 'good' : reading.tone === 'caution' ? 'bad' : 'info',
     };
   });
@@ -428,7 +439,7 @@ export function buildPanchangBook(input: PanchangBookInput): PanchangBookData {
     note:
       f.daysAway === 1 && isViewingToday
         ? L('କାଲି', 'कल', 'Tomorrow')
-        : L(`${formatNumber(f.daysAway)} ଦିନ ପରେ`, `${formatNumber(f.daysAway)} दिन बाद`, `in ${f.daysAway} days`),
+        : L(`${formatNumber(f.daysAway)} ଦିନ ପରେ`, `${formatNumber(f.daysAway)} दिन बाद`, `in ${f.daysAway} ${f.daysAway === 1 ? 'day' : 'days'}`),
     tone: f.isHoliday ? 'good' : undefined,
   }));
 

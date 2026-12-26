@@ -5,11 +5,11 @@ import { describe, it, expect } from 'vitest';
 const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
 describe('Phone polish (Dec 2026): no launch ad, live glaze, book logo, page bottom', () => {
-  it('1. the app no longer shows an ad when it opens; the bottom banner stays', () => {
+  it('1. the app no longer shows an ad when it opens; ad strips stand only on their pages', () => {
     const app = read('src/App.tsx');
     expect(app).not.toMatch(/LaunchSessionAdModal/);
     expect(app).not.toMatch(/showNativeLaunchAdAsync|shouldScheduleLaunchAd|LAUNCH_AD_DELAY_MS/);
-    expect(app).toMatch(/<SmartBannerAd/);
+    expect(app).not.toMatch(/<SmartBannerAd/);
     // Redesigned pages no longer leave a tall empty strip above the bottom bar.
     expect(app).toMatch(/'dj-page pb-4 md:pb-8'/);
     const banner = read('src/components/commerce/SmartBannerAd.tsx');
@@ -19,10 +19,10 @@ describe('Phone polish (Dec 2026): no launch ad, live glaze, book logo, page bot
   it('2. the glossy glaze moves on its own, and holds still for Lite 3D and reduced motion', () => {
     const css = read('src/index.css');
     expect(css).toMatch(/@property --dj-sheen-x/);
-    expect(css).toMatch(/@keyframes djGlossSheen/);
-    expect(css).toMatch(/\.dj-gloss \{\s*animation: djGlossSheen/);
-    expect(css).toMatch(/html\[data-dj-3d='lite'\] \.dj-gloss \{\s*animation: none;/);
-    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.dj-gloss \{\s*animation: none;/);
+    // No endless animation: it painted every card of the page at every frame (glossSheen.ts moves the light)
+    expect(css).not.toMatch(/djGlossSheen/);
+    expect(css).toMatch(/html\[data-dj-sheen\] \.dj-gloss \{/);
+    expect(read('src/main.tsx')).toMatch(/installGlossSheen\(\);/);
     expect(read('src/core/ui/appearance.ts')).toMatch(/setAttribute\('data-dj-3d'/);
   });
 

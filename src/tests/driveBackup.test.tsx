@@ -63,7 +63,8 @@ describe('Backup and restore on the phone', () => {
     expect(b.data).toEqual({ divyajyoti_vedic_tasks: '[{"id":"a"}]', divyajyoti_tithi_yaad_v1: '[]' });
     expect(b.vault).toEqual([{ id: 'vp1', nativeName: 'A' }]);
     expect(JSON.stringify(b)).not.toContain('"tier"');
-    expect(backupSummary(b)).toEqual({ groups: ['planner', 'kundali', 'family'], vault: 1 });
+    // An empty list of family dates is copied, but not named as something of the user's
+    expect(backupSummary(b)).toEqual({ groups: ['planner', 'kundali'], vault: 1 });
   });
 
   it('reads back only a DivyaJyoti backup and only the keys it knows', () => {

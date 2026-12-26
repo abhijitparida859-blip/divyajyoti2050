@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Lock, Search } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
 import {
   FREE_WATCH_LOGO_IDS,
   VEDIC_WATCH_LOGOS,
@@ -12,9 +13,8 @@ import {
 } from '../../core/todo/vedicWatchLogos';
 import { DayPanchangaSummary, DayWindows } from '../../core/todo/todoPlanner';
 import { useCommerce } from '../../core/commerce/useCommerce';
-import { entitlementService } from '../../core/commerce/entitlementService';
+import { adDocKey, entitlementService } from '../../core/commerce/entitlementService';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
-import { PLANNER_ALL_FREE } from '../../core/commerce/plannerFreePreview';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { DetailScreen } from '../ui/DetailScreen';
 import { plannerScreenSkin, usePlannerLook } from './plannerSkin';
@@ -65,16 +65,7 @@ const WatchFaceThumbCanvas: React.FC<{
     drawFrame();
     if (!live) return;
 
-    let rafId = 0;
-    let last = 0;
-    const loop = (at: number) => {
-      rafId = requestAnimationFrame(loop);
-      if (at - last < 31) return;
-      last = at;
-      drawFrame();
-    };
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
+    return loopWhileSeen(canvas, drawFrame, 1000 / 30);
   }, [logo, size, language, live, windows, panchanga, compact]);
 
   return (
@@ -113,7 +104,7 @@ export const VedicWatchLogoModal: React.FC<VedicWatchLogoModalProps> = ({
   if (!isOpen) return null;
 
   const previewLogo = getWatchLogoById(triedLogoId || activeLogoId);
-  const isLogoUnlocked = (id: string) => PLANNER_ALL_FREE || entitlementService.canUseWatchLogo(id, FREE_WATCH_LOGO_IDS);
+  const isLogoUnlocked = (id: string) => entitlementService.canUseWatchLogo(id, FREE_WATCH_LOGO_IDS);
 
   const attemptApplyLogo = (logoId: string) => {
     if (isLogoUnlocked(logoId)) {
@@ -234,12 +225,8 @@ export const VedicWatchLogoModal: React.FC<VedicWatchLogoModalProps> = ({
 
       <RewardedAdModal
         open={Boolean(pendingVipLogoId)}
-        passKey="watch_vip_faces"
-        rewardTitle={L(
-          'ସମସ୍ତ ୨୦ଟି ରାଜକୀୟ ୱାଚ୍ ଫେସ୍ ୨୪ ଘଣ୍ଟା ପାଇଁ ମାଗଣା ଅନଲକ୍ କରନ୍ତୁ',
-          'सभी २० शाही वॉच फेस २४ घंटे के लिए निःशुल्क अनलॉक करें',
-          'Unlock All 20 Luxury Vedic Watch Faces Free for 24 Hours'
-        )}
+        passKey={adDocKey('watch_dial', pendingVipLogoId ?? '')}
+        rewardTitle={pendingVipLogoId ? getLogoName(getWatchLogoById(pendingVipLogoId)) : ''}
         onClose={() => setPendingVipLogoId(null)}
         onUnlocked={() => {
           const chosen = pendingVipLogoId;

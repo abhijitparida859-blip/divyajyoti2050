@@ -61,8 +61,8 @@ describe('Meditation cloud check (CLOUD_KAAM task 2)', () => {
     expect(page).not.toMatch(/soundLabel=\{playingName \|\| L\('ଓଁ ନାଦ'/);
     const card = read('components/meditation/ViralDhyanaCardModal.tsx');
     expect(card).toContain('const nothingYet = sessionMinutes <= 0;');
-    expect(card).toContain('disabled={busy || !dataUrl || nothingYet}');
-    expect(card).toContain('disabled={!dataUrl || nothingYet}');
+    // both buttons, Send and Save
+    expect(card.split('disabled={busy || !dataUrl || nothingYet}').length - 1).toBe(2);
     expect(card).toContain('dhyana-card-nothing-yet');
     // the WhatsApp line has no English word inside Odia or Hindi
     expect(card).not.toMatch(/\$\{formatNumber\(sessionMinutes\)\} min •/);

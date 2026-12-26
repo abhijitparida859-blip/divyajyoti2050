@@ -28,25 +28,31 @@ import {
 import { useI18n } from '../../localization/i18n';
 import type { MuhurtaKey, PriorityLevel, TaskCategory, TaskFrequency, VedicTask } from '../../types/todo';
 import { alarmIsAllowed } from '../../core/todo/alarmReady';
+import { sendAlarmPlan } from '../../core/todo/alarmSync';
+import { loadTasks, saveTasks } from '../../core/todo/taskStore';
 import {
   FOCUS_COLOR,
   GUNA_COLOR,
   GUNA_LABEL,
   dayPartOf,
   groupByDayPart,
+  isStepDone,
   retimeMuhurtaTasks,
+  taskTimeOn,
   type DayPart,
 } from '../../core/todo/plannerView';
 import { clockDigits, groupBadges, ringSegments } from '../../core/todo/dayRing';
 import { loadPlannerLook, nowLine, savePlannerLook, type PlannerLook } from '../../core/todo/plannerLook';
+import { onIndianClock } from '../../core/geo/indianClock';
 import { requestPanjikaTarget } from '../../core/ui/panjikaTarget';
 import { requestCalendarScreen } from '../../core/ui/calendarTarget';
+import { PLANNER_TARGET_EVENT, takePlannerTask, type PlannerTaskStart } from '../../core/ui/plannerTarget';
+import { applyTaskEdit, dateOfKey, missedTasks, moveToToday, startInGoodTime, type PlannedStart, type TaskEdit } from '../../core/todo/taskPlan';
+import { practicePageOf } from '../../core/todo/practicePage';
 import {
   applyNativeAlarmActions,
-  buildNativeAlarmPlan,
   hasNativeAlarms,
   readNativeAlarmStatus,
-  sendNativeAlarms,
   takeNativeAlarmActions,
   getAndroidAlarmBridge,
   startNativeAlarmTone,
@@ -60,11 +66,14 @@ import { inferStateFromLocation } from '../../core/panjika/odia_calendar_engine'
 import {
   computeStreak,
   dayKey,
+  evaluateTaskTime,
   evaluateTaskTimeSafety,
   formatMinutesTo12hTime,
   getDayPanchangaSummary,
   getLiveAstroChronometry,
   getTodayWindows,
+  alarmDay,
+  isSnoozeOver,
   isTaskAlarmDue,
   isTaskCompletedOnDate,
   isTaskScheduledForDate,
@@ -87,29 +96,30 @@ import { AlarmReadySheet } from './AlarmReadySheet';
 import { DayArc } from './DayArc';
 import type { DayRingBadge } from './DayRing';
 import { FocusDiya } from './FocusDiya';
+import { PlannerMissedLine, PracticeButton } from './PlannerExtras';
 import { PlannerNextCard, PlannerQuickAdd } from './PlannerFront';
 import { PlannerIcon } from './PlannerIcons';
 import { PlannerNewTask, type NewTaskDraft } from './PlannerNewTask';
 import { PlannerProgress } from './PlannerProgress';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { SwipeToDone } from './SwipeToDone';
+import { TaskEditPanel } from './TaskEditPanel';
 import { TodoFold } from './TodoFold';
 import { MONTH_NAMES, TodoTodayCard } from './TodoTodayCard';
 import { VedicRingtoneStudioModal } from './VedicRingtoneStudioModal';
-import { VedicTimePickerModal } from './VedicTimePickerModal';
 import { VedicWatch3D, useWatchSweep } from './VedicWatch3D';
 import { VedicWatchDetails } from './VedicWatchDetails';
 import { ViralMuhurtaCardModal } from './ViralMuhurtaCardModal';
 import { TASK_KIND_IDS, kindOf } from './plannerKinds';
 import { LookRows, LookScene, PlannerLookSwitch } from './look/lookParts';
 import type { SceneTask } from './look/lookTypes';
+import { focusTimer, useFocusTimer } from '../../core/todo/focusTimer';
 import { PlannerLookContext, isPaperLook, plannerPageSkin, plannerScreenSkin, plannerSkin } from './plannerSkin';
 
 /** Over the Planner's full-screen tools (z 10030): windows go to <body>, on top. */
 const portalToBody = (node: React.ReactNode) =>
   typeof document !== 'undefined' ? createPortal(node, document.body) : node;
 
-const STORAGE_KEY = 'divyajyoti_vedic_tasks';
-const FOCUS_LOG_KEY = 'divyajyoti_focus_seconds_v1';
 const SANKALPA_KEY = 'divyajyoti_daily_sankalpa_v1';
 
 const LEGACY_SUBTASK_I18N: Record<string, { or: string; hi: string; en: string }> = {
@@ -134,109 +144,6 @@ function todayStr(d: Date = new Date()): string {
   return dayKey(d);
 }
 
-function isLegacyDemoSeed(parsed: unknown[]): boolean {
-  if (parsed.length !== 5) return false;
-  const first = parsed[0] as { id?: unknown; title?: unknown; completed?: unknown };
-  return (
-    String(first?.id) === '1' &&
-    first?.title === 'Surya Namaskar & Gayatri Japa' &&
-    first?.completed === true
-  );
-}
-
-/**
- * Older versions added six starter tasks (ids `real-init-*`) on first open.
- * They were never the user's own, so the ones never touched (not done, never
- * ticked on any day) are dropped when the list loads.
- */
-function isUntouchedStarterTask(t: Partial<VedicTask>): boolean {
-  return (
-    String(t?.id ?? '').startsWith('real-init-') &&
-    !t?.completed &&
-    !(Array.isArray(t?.completedDates) && t.completedDates.length > 0)
-  );
-}
-
-function loadTasks(): VedicTask[] {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as unknown;
-        if (Array.isArray(parsed) && parsed.length === 0) {
-          return [];
-        }
-        if (Array.isArray(parsed) && parsed.length > 0 && !isLegacyDemoSeed(parsed)) {
-          return (parsed as VedicTask[]).filter(t => !isUntouchedStarterTask(t)).map(t => ({
-            id: String(t.id ?? Date.now()),
-            title: String(t.title ?? ''),
-            titleI18n: t.titleI18n,
-            completed: !!t.completed,
-            completedDates: Array.isArray(t.completedDates)
-              ? t.completedDates.map(String)
-              : t.completed && t.completedAt
-                ? [String(t.completedAt).slice(0, 10)]
-                : [],
-            priority: (['high', 'medium', 'low'] as PriorityLevel[]).includes(t.priority)
-              ? t.priority
-              : 'medium',
-            category: (
-              ['sadhana', 'work', 'study', 'health', 'family', 'finance'] as TaskCategory[]
-            ).includes(t.category as TaskCategory)
-              ? t.category
-              : 'sadhana',
-            energyAlignment: (
-              ['Sattva', 'Rajas', 'Tamas'] as Array<VedicTask['energyAlignment']>
-            ).includes(t.energyAlignment)
-              ? t.energyAlignment
-              : 'Sattva',
-            tags: Array.isArray(t.tags) ? t.tags.map(String) : [],
-            createdAt: typeof t.createdAt === 'string' ? t.createdAt : todayStr(),
-            description: typeof t.description === 'string' ? t.description : undefined,
-            completedAt: typeof t.completedAt === 'string' ? t.completedAt : undefined,
-            dueDate: typeof t.dueDate === 'string' ? t.dueDate : undefined,
-            dueTime: typeof t.dueTime === 'string' ? t.dueTime : undefined,
-            muhurtaKey: (['brahma', 'abhijit', 'vijaya', 'any'] as string[]).includes(
-              t.muhurtaKey ?? ''
-            )
-              ? (t.muhurtaKey as MuhurtaKey)
-              : undefined,
-            auspiciousMuhurtaSuggested:
-              typeof t.auspiciousMuhurtaSuggested === 'string'
-                ? t.auspiciousMuhurtaSuggested
-                : undefined,
-            frequency: (
-              ['daily', 'weekly', 'specific_date', 'muhurta_sync'] as TaskFrequency[]
-            ).includes(t.frequency as TaskFrequency)
-              ? t.frequency
-              : 'daily',
-            weekdays: Array.isArray(t.weekdays)
-              ? t.weekdays.filter((w): w is number => typeof w === 'number')
-              : undefined,
-            subtasks: Array.isArray(t.subtasks) ? t.subtasks : undefined,
-            estimatedMinutes:
-              typeof t.estimatedMinutes === 'number' ? t.estimatedMinutes : 24,
-            alarmEnabled: t.alarmEnabled !== undefined ? !!t.alarmEnabled : true,
-            ringtoneId: typeof t.ringtoneId === 'string' ? t.ringtoneId : DEFAULT_RINGTONE_ID,
-            customRingtoneId:
-              typeof t.customRingtoneId === 'string' ? t.customRingtoneId : undefined,
-            customAudioName:
-              typeof t.customAudioName === 'string' ? t.customAudioName : undefined,
-            customAudioData:
-              typeof t.customAudioData === 'string' ? t.customAudioData : undefined,
-            snoozeUntil: typeof t.snoozeUntil === 'number' ? t.snoozeUntil : undefined,
-          }));
-        }
-      }
-    }
-  } catch {
-    /* unreadable save: start with an empty list */
-  }
-
-  // A new user starts with an empty list: no sample or starter tasks are added.
-  return [];
-}
-
 /** One ring per task per minute: the in-app check and the phone's alarm share this key. */
 function alarmMinuteKey(d: Date): string {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}_${d.getHours()}:${d.getMinutes()}`;
@@ -257,9 +164,9 @@ export const SmartVedicTodo: React.FC = () => {
   useSkyTopBar();
 
   const [tasks, setTasks] = useState<VedicTask[]>(loadTasks);
+  /** This moment, new once a minute: the watch and the ghati card count their seconds themselves. */
   const [now, setNow] = useState(() => new Date());
-  /** The same moment, but a new object only once a minute: for parts that need no seconds. */
-  const minute = useMemo(() => now, [now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes()]);
+  const minute = now;
   const todayKey = dayKey(now);
   const [locationVersion, setLocationVersion] = useState(0);
   const [showShareCard, setShowShareCard] = useState(false);
@@ -304,11 +211,24 @@ export const SmartVedicTodo: React.FC = () => {
     return saved ? inferStateFromLocation(saved) : language === 'or' ? 'Odisha' : 'Delhi';
   }, [locationVersion, language]);
 
-  // Live 1-second clock
+  // Looked at every second, so an alarm rings in the first second of its minute; the page itself is
+  // drawn anew only when the minute changes (before, all of it was drawn again every second).
   useEffect(() => {
-    const iv = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(iv);
-  }, []);
+    const minuteOf = (d: Date) => Math.floor(d.getTime() / 60_000);
+    let shown = minuteOf(now);
+    const look = () => {
+      const d = new Date();
+      if (minuteOf(d) === shown) return;
+      shown = minuteOf(d);
+      setNow(d);
+    };
+    const iv = window.setInterval(look, 1000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.clearInterval(iv);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Good and bad times: today's for the first page, any other day's for the task that belongs to it ──
   const factsCache = useRef(new Map<string, { windows: DayWindows; chronometry: LiveAstroChronometry }>());
@@ -326,25 +246,19 @@ export const SmartVedicTodo: React.FC = () => {
     },
     [language, locationVersion]
   );
+  const windowsOf = useCallback((date: Date) => dayFacts(date).windows, [dayFacts]);
   const { windows: liveWindows, chronometry: dayChronometry } = dayFacts(now);
-  const status: NowStatus = useMemo(() => nowStatus(liveWindows, minute), [liveWindows, minute]);
-  /** The next good muhurta of today that does not begin inside Rahu Kaal or Yamagandam. */
-  const upcoming = useMemo(() => {
-    let from = minute;
-    for (let i = 0; i < 4; i++) {
-      const next = nextAuspicious(liveWindows, from);
-      if (!next) return null;
-      if (evaluateTaskTimeSafety(next.start, liveWindows, dayChronometry)?.level === 'auspicious') return next;
-      const m = timeStrToMinutes(next.start);
-      from = new Date(minute.getFullYear(), minute.getMonth(), minute.getDate(), Math.floor(m / 60), m % 60);
-    }
-    return null;
-  }, [liveWindows, dayChronometry, minute]);
+  // What is good now: read on the Indian clock, also on a phone abroad
+  const indian = useMemo(() => onIndianClock(minute), [minute]);
+  const { windows: nowWindows } = dayFacts(indian);
+  const status: NowStatus = useMemo(() => nowStatus(nowWindows, indian), [nowWindows, indian]);
+  /** The next good muhurta of today, from its first minute outside Rahu Kaal and Yamagandam. */
+  const upcoming = useMemo(() => nextAuspicious(nowWindows, indian), [nowWindows, indian]);
   const livePanchanga = useMemo(
     () => getDayPanchangaSummary(now, true, language),
     [todayKey, now.getHours(), locationVersion, language]
   );
-  const liveChronometry = useMemo(() => getLiveAstroChronometry(minute, liveWindows), [liveWindows, minute]);
+  const liveChronometry = useMemo(() => getLiveAstroChronometry(indian, nowWindows), [nowWindows, indian]);
 
   // Tasks bound to a muhurta move with it: its time changes a little every day and with the city
   useEffect(() => {
@@ -360,31 +274,11 @@ export const SmartVedicTodo: React.FC = () => {
   );
 
   // Persist tasks cleanly
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-    } catch {
-      /* ignore */
-    }
-  }, [tasks]);
+  useEffect(() => saveTasks(tasks), [tasks]);
 
   // ── Focus timer and the log of really focused seconds ──
-  const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
-  const [focusTotalSec, setFocusTotalSec] = useState<number>(24 * 60); // 1 Ghati default
-  const [focusRemainingSec, setFocusRemainingSec] = useState<number>(24 * 60);
-  const [focusRunning, setFocusRunning] = useState(false);
-
-  const [focusSecondsByDay, setFocusSecondsByDay] = useState<Record<string, number>>(() => {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const raw = localStorage.getItem(FOCUS_LOG_KEY);
-        if (raw) return JSON.parse(raw) as Record<string, number>;
-      }
-    } catch {
-      /* ignore */
-    }
-    return {};
-  });
+  // It stands outside this page (focusTimer.ts), so it goes on while another page is open
+  const { taskId: focusTaskId, totalSec: focusTotalSec, leftSec: focusRemainingSec, running: focusRunning, secondsByDay: focusSecondsByDay } = useFocusTimer();
 
   const [dailySankalpaByDay, setDailySankalpaByDay] = useState<Record<string, string>>(() => {
     try {
@@ -413,49 +307,13 @@ export const SmartVedicTodo: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (!focusRunning) return;
-    const iv = window.setInterval(() => {
-      const todayKey = dayKey(new Date());
-      setFocusSecondsByDay(prev => ({ ...prev, [todayKey]: (prev[todayKey] || 0) + 1 }));
-      setFocusRemainingSec(prev => {
-        if (prev <= 1) {
-          setFocusRunning(false);
-          vedicAlarmAudio.playRingtoneOnce('bell');
-          showToast(L('ଫୋକସ୍‌ର ସମୟ ପୂରା ହେଲା', 'फोकस का समय पूरा हुआ', 'Focus time is complete'));
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => {
-      window.clearInterval(iv);
-    };
-  }, [focusRunning, language]);
+  // The bell rings from FocusRunningBar.tsx, on whichever page the user is
+  useEffect(
+    () => focusTimer.onDone(() => showToast(L('ଫୋକସ୍‌ର ସମୟ ପୂରା ହେଲା', 'फोकस का समय पूरा हुआ', 'Focus time is complete'))),
+    [language] // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
-  // Kept every ten seconds while it runs and at once when it stops
-  const focusToday = focusSecondsByDay[todayKey] || 0;
-  useEffect(() => {
-    if ((focusRunning && focusToday % 10 !== 0) || Object.keys(focusSecondsByDay).length === 0) return;
-    try {
-      localStorage.setItem(FOCUS_LOG_KEY, JSON.stringify(focusSecondsByDay));
-    } catch {
-      /* storage is full or off */
-    }
-  }, [focusRunning, focusSecondsByDay]);
-
-  const startFocusDuration = (mins: number, taskId?: string) => {
-    const secs = mins * 60;
-    if (taskId) setFocusTaskId(taskId);
-    setFocusTotalSec(secs);
-    setFocusRemainingSec(secs);
-    setFocusRunning(true);
-  };
-
-  const resetFocusTimer = () => {
-    setFocusRunning(false);
-    setFocusRemainingSec(focusTotalSec);
-  };
+  const startFocusDuration = (mins: number, taskId?: string) => focusTimer.start(mins * 60, taskId ?? focusTaskId);
 
   const focusTask = tasks.find(item => item.id === focusTaskId) || null;
   const focusProgressPct =
@@ -467,65 +325,68 @@ export const SmartVedicTodo: React.FC = () => {
   };
 
   // ── Alarm Engine ──
-  const [activeAlarmTask, setActiveAlarmTask] = useState<VedicTask | null>(null);
+  // Two alarms of the same minute stand in a line: the next one rings when the first is answered.
+  const [alarmLine, setAlarmLine] = useState<Array<{ task: VedicTask; at: Date }>>([]);
+  const activeAlarmTask = alarmLine[0]?.task ?? null;
   const triggeredAlarmsRef = useRef<Set<string>>(new Set());
 
-  // The user's tune plays on the media volume; when that may not be heard the phone rings instead.
+  /** The phone's own alarm and the check of this page may both see one alarm; it joins the line once. */
   const ringAlarm = (task: VedicTask) => {
-    setActiveAlarmTask(task);
-    if (startNativeAlarmTone()) {
-      vedicAlarmAudio.stop();
-      return;
-    }
-    void vedicAlarmAudio.startAlarmLoop(task.ringtoneId || DEFAULT_RINGTONE_ID, {
-      customRingtoneId: task.customRingtoneId,
-      customAudioUrl: task.customAudioData,
-      loop: true,
-    });
+    const at = new Date();
+    const key = `${task.id}_${alarmMinuteKey(at)}`;
+    if (triggeredAlarmsRef.current.has(key)) return;
+    triggeredAlarmsRef.current.add(key);
+    setAlarmLine(line => (line.some(x => x.task.id === task.id) ? line : [...line, { task, at }]));
+    if (task.snoozeUntil && task.snoozeUntil <= at.getTime())
+      setTasks(prev => prev.map(x => (x.id === task.id ? { ...x, snoozeUntil: undefined } : x)));
   };
+  // The user's tune plays on the media volume; when that may not be heard the phone rings instead.
   useEffect(() => {
     if (!activeAlarmTask) return;
-    return () => stopNativeAlarmTone();
-  }, [activeAlarmTask === null]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (startNativeAlarmTone()) vedicAlarmAudio.stop();
+    else
+      void vedicAlarmAudio.startAlarmLoop(activeAlarmTask.ringtoneId || DEFAULT_RINGTONE_ID, {
+        customRingtoneId: activeAlarmTask.customRingtoneId,
+        customAudioUrl: activeAlarmTask.customAudioData,
+        loop: true,
+      });
+    return () => {
+      vedicAlarmAudio.stop();
+      stopNativeAlarmTone();
+    };
+  }, [activeAlarmTask]);
 
   useEffect(() => {
-    const currentMinKey = alarmMinuteKey(now);
+    for (const task of tasks) if (isTaskAlarmDue(task, now)) ringAlarm(task);
+    if (hasNativeAlarms()) return; // the phone itself rings an alarm that was put off
+    let next = Infinity;
     for (const task of tasks) {
-      const taskAlarmKey = `${task.id}_${currentMinKey}`;
-      if (isTaskAlarmDue(task, now) && !triggeredAlarmsRef.current.has(taskAlarmKey)) {
-        triggeredAlarmsRef.current.add(taskAlarmKey);
-        ringAlarm(task);
-        break;
-      }
+      if (isSnoozeOver(task, new Date())) ringAlarm(task);
+      else if (task.snoozeUntil && task.snoozeUntil > Date.now()) next = Math.min(next, task.snoozeUntil);
     }
+    if (next === Infinity) return;
+    const timer = window.setTimeout(() => setNow(new Date()), next - Date.now() + 50);
+    return () => window.clearTimeout(timer);
   }, [now, tasks]);
 
-  const dismissAlarm = () => {
-    vedicAlarmAudio.stop();
-    setActiveAlarmTask(null);
-  };
+  const dismissAlarm = () => setAlarmLine(line => line.slice(1));
 
   const snoozeAlarm = (minutes = 5) => {
     if (!activeAlarmTask) return;
     const snoozeUntil = Date.now() + minutes * 60 * 1000;
-    setTasks(prev =>
-      prev.map(item => (item.id === activeAlarmTask.id ? { ...item, snoozeUntil } : item))
-    );
-    vedicAlarmAudio.stop();
-    setActiveAlarmTask(null);
+    setTasks(prev => prev.map(item => (item.id === activeAlarmTask.id ? { ...item, snoozeUntil } : item)));
+    dismissAlarm();
   };
 
+  /** Ticks the day the alarm rang for, also when it is answered after midnight. */
   const completeAlarmTask = () => {
-    if (!activeAlarmTask) return;
+    if (!alarmLine.length) return;
+    const { task, at } = alarmLine[0];
+    const day = alarmDay(task, at);
     setTasks(prev =>
-      prev.map(item =>
-        item.id === activeAlarmTask.id
-          ? toggleTaskCompletionOnDate(item, now, now)
-          : item
-      )
+      prev.map(item => (item.id === task.id && !isTaskCompletedOnDate(item, day) ? toggleTaskCompletionOnDate(item, day, new Date()) : item))
     );
-    vedicAlarmAudio.stop();
-    setActiveAlarmTask(null);
+    dismissAlarm();
   };
 
   // ── Personal Custom Song Library (IndexedDB — supports up to 50 MB MP3/WAV/M4A!) ──
@@ -554,9 +415,6 @@ export const SmartVedicTodo: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
-  const [editTitleVal, setEditTitleVal] = useState('');
-  const [editTimeVal, setEditTimeVal] = useState('');
-  const [editPicker, setEditPicker] = useState(false);
   const [askClear, setAskClear] = useState(false);
 
   const getTaskTitle = (task: VedicTask) =>
@@ -602,9 +460,6 @@ export const SmartVedicTodo: React.FC = () => {
         const alarm = JSON.parse(json) as { taskId?: string };
         const task = tasksRef.current.find(t => t.id === alarm.taskId);
         if (!task) return false;
-        const key = `${task.id}_${alarmMinuteKey(new Date())}`;
-        if (triggeredAlarmsRef.current.has(key)) return true;
-        triggeredAlarmsRef.current.add(key);
         ringAlarm(task);
         return true;
       } catch {
@@ -621,28 +476,12 @@ export const SmartVedicTodo: React.FC = () => {
   useEffect(() => {
     if (!nativeAlarms || !nativeActionsRead) return;
     const timer = window.setTimeout(() => {
-      const plan = buildNativeAlarmPlan(tasksRef.current, new Date(), {
-        title: getTaskTitle,
-        body: task =>
-          `${L('ପ୍ଲାନର ଆଲାର୍ମ', 'प्लानर अलार्म', 'Planner alarm')} · ${fmtT(task.dueTime)}`,
-      });
-      sendNativeAlarms(plan, {
-        done: L('ହୋଇଗଲା', 'हो गया', 'Done'),
-        snooze: L(`${fmtN(5)} ମିନିଟ ପରେ`, `${fmtN(5)} मिनट बाद`, 'Snooze 5 min'),
-        stop: L('ବନ୍ଦ କରନ୍ତୁ', 'बंद करें', 'Stop'),
-        channel: L('ପ୍ଲାନର ଆଲାର୍ମ', 'प्लानर अलार्म', 'Planner alarms'),
-        channelDesc: L(
-          'ଆପଣଙ୍କ କାମର ସମୟରେ ବାଜେ, ଆପ୍ ବନ୍ଦ ଥିଲେ ମଧ୍ୟ',
-          'आपके काम के समय पर बजता है, ऐप बंद हो तब भी',
-          'Rings at the time of your tasks, even with the app closed'
-        ),
-        alarmTitle: L('ପ୍ଲାନର ଆଲାର୍ମ', 'प्लानर अलार्म', 'Planner alarm'),
-      });
+      sendAlarmPlan(tasksRef.current, language, fmtT);
       setNativeAlarmStatus(readNativeAlarmStatus());
     }, 600);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks, language, nativeAlarms, nativeActionsRead]);
+  }, [tasks, language, nativeAlarms, nativeActionsRead, todayKey, locationVersion]);
 
   const hasAlarmTasks = tasks.some(t => t.alarmEnabled && !!t.dueTime);
   // The card shows only while a must-have is missing (notifications, on-time alarms); the
@@ -704,11 +543,28 @@ export const SmartVedicTodo: React.FC = () => {
   const toneName = (isCustomTone && customAudioNameSel) || getBuiltinRingtone(ringtoneSel).name[language];
   const openTones = useCallback(() => setShowRingtoneStudio(true), []);
 
-  const [prefill, setPrefill] = useState({ title: '', n: 0 });
+  const [prefill, setPrefill] = useState<{ title: string; n: number; category?: TaskCategory; start?: PlannedStart }>({ title: '', n: 0 });
   const openFullTaskForm = (title: string) => {
     if (title) setPrefill(p => ({ title, n: p.n + 1 }));
     setFold('new', true);
   };
+  /** A good time picked on the Panchang or Calendar page opens the form with that day and time. */
+  const openGoodTime = (s: PlannerTaskStart) => {
+    const start = startInGoodTime(s, new Date(), windowsOf);
+    setPrefill(p => ({ title: s.title ?? '', category: s.category, start, n: p.n + 1 }));
+    setFold('new', true);
+  };
+  const openGoodTimeRef = useRef(openGoodTime);
+  openGoodTimeRef.current = openGoodTime;
+  useEffect(() => {
+    const take = () => {
+      const s = takePlannerTask();
+      if (s) openGoodTimeRef.current(s);
+    };
+    take();
+    window.addEventListener(PLANNER_TARGET_EVENT, take);
+    return () => window.removeEventListener(PLANNER_TARGET_EVENT, take);
+  }, []);
 
   const addTask = (draft: NewTaskDraft) => {
     const task: VedicTask = {
@@ -725,7 +581,7 @@ export const SmartVedicTodo: React.FC = () => {
     setTasks(prev => [task, ...prev]);
     setFold('new', false);
     showOnRing(task);
-    const day = task.frequency === 'specific_date' && task.dueDate && task.dueDate !== todayKey ? `, ${shortDateLabel(new Date(`${task.dueDate}T00:00:00`))}` : '';
+    const day = task.frequency === 'specific_date' && task.dueDate && task.dueDate !== todayKey ? `, ${shortDateLabel(dateOfKey(task.dueDate))}` : '';
     showToast(`${L('ରଖାଗଲା', 'रख दिया', 'Added')}: ${task.title}${day}, ${fmtT(task.dueTime)}`);
   };
   const addTaskRef = useRef(addTask);
@@ -764,6 +620,13 @@ export const SmartVedicTodo: React.FC = () => {
     tags: [...p.tags],
     createdAt: todayStr(),
   });
+
+  /** Said beside a routine whose time falls into Rahu Kaal or Yamagandam today. */
+  const presetCaution = (p: SadhanaPreset) => {
+    if (p.weekdays && !p.weekdays.includes(now.getDay())) return '';
+    const v = evaluateTaskTimeSafety(resolvePresetDueTime(p, liveWindows), liveWindows);
+    return v?.level === 'caution' ? v.label[language] : '';
+  };
 
   /** A routine counts as added while a task made from it is still on the list. */
   const isPresetAdded = (p: SadhanaPreset) => tasks.some(item => item.title === p.title.en || item.id === `real-init-${p.id}`);
@@ -847,7 +710,7 @@ export const SmartVedicTodo: React.FC = () => {
           ? {
               ...x,
               subtasks: x.subtasks.map(st =>
-                st.id === subId ? { ...st, done: !st.done } : st
+                st.id === subId ? (isStepDone(x, st, activeTargetDate) ? { ...st, done: false, doneOn: undefined } : { ...st, done: true, doneOn: dayKey(activeTargetDate) }) : st
               ),
             }
           : x
@@ -866,21 +729,28 @@ export const SmartVedicTodo: React.FC = () => {
   };
 
   const startEditTask = (task: VedicTask) => {
+    setMenuTaskId(null);
     setEditingTaskId(task.id);
-    setEditTitleVal(getTaskTitle(task));
-    setEditTimeVal(task.dueTime || '');
   };
 
-  const saveEditTask = (id: string) => {
-    setTasks(prev =>
-      prev.map(item => {
-        if (item.id !== id) return item;
-        const title = editTitleVal.trim();
-        const named = !title || title === getTaskTitle(item) ? item : { ...item, title, titleI18n: undefined };
-        return withTime(named, editTimeVal.trim() || item.dueTime);
-      })
-    );
+  const saveEditTask = (task: VedicTask, edit: TaskEdit) => {
+    const next = applyTaskEdit(task, edit, getTaskTitle(task), now);
+    setTasks(prev => prev.map(x => (x.id === task.id ? next : x)));
     setEditingTaskId(null);
+    const day = next.frequency === 'specific_date' && next.dueDate && next.dueDate !== todayKey ? `, ${shortDateLabel(dateOfKey(next.dueDate))}` : '';
+    showToast(`${L('ବଦଳିଗଲା', 'बदल गया', 'Changed')}: ${getTaskTitle(next)}${day}${next.dueTime ? `, ${fmtT(next.dueTime)}` : ''}`, () =>
+      setTasks(prev => prev.map(x => (x.id === task.id ? task : x)))
+    );
+  };
+
+  // ── Left over from the last days ──
+  const missed = useMemo(() => missedTasks(tasks, now), [tasks, todayKey]);
+  /** Puts back the tasks as they were before one tap. */
+  const undoFor = (before: VedicTask[]) => () => setTasks(prev => prev.map(x => before.find(b => b.id === x.id) ?? x));
+  const changeMissed = (ids: string[], change: (t: VedicTask) => VedicTask, text: string) => {
+    const before = tasks.filter(x => ids.includes(x.id));
+    setTasks(prev => prev.map(x => (ids.includes(x.id) ? change(x) : x)));
+    showToast(before.length === 1 ? `${text}: ${getTaskTitle(before[0])}` : text, undoFor(before));
   };
 
   // ── The list ──
@@ -982,21 +852,22 @@ export const SmartVedicTodo: React.FC = () => {
   };
 
   const startGhati = useCallback(() => {
-    setFocusTaskId(null);
-    setFocusTotalSec(24 * 60);
-    setFocusRemainingSec(24 * 60);
-    setFocusRunning(true);
+    focusTimer.start(24 * 60, null);
     setOpenFolds({ focus: true });
   }, []);
   const focusTouched = focusRunning || focusRemainingSec !== focusTotalSec;
   const leftToday = todayProgress.total - todayProgress.done;
+
+  /** The next task is japa or meditation: one button opens that page. */
+  const frontPractice = frontTask && !isTaskCompletedOnDate(frontTask, minute) ? practicePageOf(frontTask) : null;
+  const startFront = frontTask && frontPractice && <PracticeButton page={frontPractice} testId="planner-start-practice" name={look === 'nadi' ? getTaskTitle(frontTask) : undefined} />;
 
   const sceneTasks: SceneTask[] =
     look === 'ghadi'
       ? []
       : todayAgenda.map(x => {
           const minutes = x.dueTime ? timeStrToMinutes(x.dueTime) : -1;
-          const verdict = minutes < 0 ? null : evaluateTaskTimeSafety(x.dueTime, liveWindows, dayChronometry);
+          const verdict = minutes < 0 ? null : evaluateTaskTime(x, minute, liveWindows, dayChronometry);
           return {
             id: x.id,
             minutes,
@@ -1208,11 +1079,13 @@ export const SmartVedicTodo: React.FC = () => {
         const cat = kindOf(task.category);
         const isEditing = editingTaskId === task.id;
         // Judged by the day the task belongs to
-        const ownDay = task.frequency === 'specific_date' && task.dueDate ? new Date(`${task.dueDate}T00:00:00`) : activeTargetDate;
+        const ownDay = task.frequency === 'specific_date' && task.dueDate ? dateOfKey(task.dueDate) : activeTargetDate;
         const facts = dayFacts(ownDay);
-        const timeSafety = evaluateTaskTimeSafety(task.dueTime, facts.windows, facts.chronometry);
+        const dueTime = taskTimeOn(task, facts.windows);
+        const timeSafety = evaluateTaskTime({ ...task, dueTime }, ownDay, facts.windows, facts.chronometry);
         const gunaLabel = GUNA_LABEL[task.energyAlignment][language];
         const menuOpen = menuTaskId === task.id;
+        const practice = practicePageOf(task);
         const repeatLabel =
           task.frequency === 'daily'
             ? L('ଦୈନିକ', 'दैनिक', 'Daily')
@@ -1222,7 +1095,7 @@ export const SmartVedicTodo: React.FC = () => {
                   .join(', ') || L('ସାପ୍ତାହିକ', 'साप्ताहिक', 'Weekly')
               : task.frequency === 'specific_date'
                 ? task.dueDate
-                  ? shortDateLabel(new Date(`${task.dueDate}T00:00:00`))
+                  ? shortDateLabel(dateOfKey(task.dueDate))
                   : L('ଥରେ', 'एक बार', 'Once')
                 : L('ମୁହୂର୍ତ୍ତ ସହ', 'मुहूर्त के साथ', 'With muhurta');
         const gunaDot = GUNA_COLOR[task.energyAlignment];
@@ -1268,52 +1141,16 @@ export const SmartVedicTodo: React.FC = () => {
                 </button>
 
                 <div className="min-w-0 flex-1">
-                  {isEditing ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="text"
-                        value={editTitleVal}
-                        onChange={e => setEditTitleVal(e.target.value)}
-                        className="flex-1 min-w-[10rem] min-h-[2.75rem] bg-dj-surface-2 border border-dj-accent/50 rounded-xl px-3 text-[0.875rem] text-dj-text focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        data-testid="todo-edit-time"
-                        onClick={() => setEditPicker(true)}
-                        className="flex min-h-[2.75rem] items-center gap-1.5 rounded-xl border border-dj-accent/50 bg-dj-surface-2 px-3 text-[0.875rem] font-semibold text-dj-accent cursor-pointer"
-                      >
-                        <Clock className="w-4 h-4" aria-hidden="true" />
-                        {editTimeVal ? fmtT(editTimeVal) : L('ସମୟ', 'समय', 'Time')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => saveEditTask(task.id)}
-                        aria-label={L('ସେଭ୍', 'सेव', 'Save')}
-                        className="w-11 h-11 grid place-items-center rounded-xl bg-dj-accent text-dj-on-accent cursor-pointer"
-                      >
-                        <Check className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingTaskId(null)}
-                        aria-label={L('ବାତିଲ୍', 'रद्द', 'Cancel')}
-                        className="w-11 h-11 grid place-items-center rounded-xl bg-dj-surface-2 border border-dj-line text-dj-text cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
                     <div className={`text-[0.9375rem] font-semibold leading-snug ${isDone ? 'line-through text-dj-muted' : 'text-dj-text'}`}>
                       {getTaskTitle(task)}
                     </div>
-                  )}
 
                   {/* One quiet line of facts: time · repeat · category · guna · minutes */}
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-dj-muted">
                     {task.dueTime && (
                       <span className="inline-flex items-center gap-1 font-semibold text-dj-accent whitespace-nowrap">
                         {task.alarmEnabled ? <Bell className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-                        {fmtT(task.dueTime)}
+                        {fmtT(dueTime)}
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -1336,7 +1173,7 @@ export const SmartVedicTodo: React.FC = () => {
                   </div>
 
                   {/* Only a warning is loud: the time falls in Rahu Kaal / Yamaganda */}
-                  {!isDone && timeSafety?.level === 'caution' && (
+                  {!isDone && !isEditing && timeSafety?.level === 'caution' && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[0.75rem] text-dj-bad">
                       <span className="inline-flex items-center gap-1">
                         <AlertTriangle className="w-3.5 h-3.5" />
@@ -1350,7 +1187,7 @@ export const SmartVedicTodo: React.FC = () => {
                           }
                           className="min-h-[2.75rem] rounded-full bg-dj-good/15 border border-dj-good/40 px-2.5 text-[0.75rem] font-semibold text-dj-good cursor-pointer"
                         >
-                          {L('ଶୁଭ ସମୟକୁ ନିଅନ୍ତୁ', 'शुभ समय पर ले जाएँ', 'Move to a good time')}
+                          {L(`ଶୁଭ ସମୟ ${fmtT(timeSafety.suggestedTime12)}କୁ ନିଅନ୍ତୁ`, `शुभ समय ${fmtT(timeSafety.suggestedTime12)} पर ले जाएँ`, `Move to ${fmtT(timeSafety.suggestedTime12)}, a good time`)}
                         </button>
                       )}
                     </div>
@@ -1368,6 +1205,15 @@ export const SmartVedicTodo: React.FC = () => {
                   <MoreHorizontal className="w-5 h-5" />
                 </button>
             </div>
+
+            {isEditing && (
+              <TaskEditPanel task={task} title={getTaskTitle(task)} now={minute} windowsOf={windowsOf} onSave={edit => saveEditTask(task, edit)} onCancel={() => setEditingTaskId(null)} />
+            )}
+            {practice && !isDone && !isEditing && (
+              <div className="pr-1.5">
+                <PracticeButton page={practice} testId={`todo-start-${task.id}`} />
+              </div>
+            )}
 
             {/* Actions, one tap away (not five buttons on every card) */}
             {menuOpen && (
@@ -1436,7 +1282,7 @@ export const SmartVedicTodo: React.FC = () => {
                     type="button"
                     onClick={() => toggleSubtask(task.id, st.id)}
                     className={`px-2.5 py-1 rounded-lg border min-h-[2.75rem] text-[0.8125rem] flex items-center gap-1.5 transition-all cursor-pointer ${
-                      st.done
+                      isStepDone(task, st, activeTargetDate)
                         ? 'bg-dj-good/15 border-dj-good/35 text-dj-good line-through'
                         : 'bg-dj-surface-2 border-dj-line text-dj-text/85 hover:border-dj-accent/40'
                     }`}
@@ -1492,7 +1338,11 @@ export const SmartVedicTodo: React.FC = () => {
             data-testid="todo-sankalpa"
             value={dailySankalpaByDay[dayKey(activeTargetDate)] || ''}
             onChange={e => updateDailySankalpa(e.target.value)}
-            placeholder={L('ଆଜିର ସଂକଳ୍ପ ଲେଖନ୍ତୁ', 'आज का संकल्प लिखें', 'Write today’s intention')}
+            placeholder={
+              dayKey(activeTargetDate) === todayKey
+                ? L('ଆଜିର ସଂକଳ୍ପ ଲେଖନ୍ତୁ', 'आज का संकल्प लिखें', 'Write today’s intention')
+                : L('ଏହି ଦିନର ସଂକଳ୍ପ ଲେଖନ୍ତୁ', 'इस दिन का संकल्प लिखें', 'Write the intention for this day')
+            }
             className="h-12 min-w-0 flex-1 bg-transparent text-[0.9375rem] text-dj-text outline-none placeholder:text-dj-muted"
           />
         </label>
@@ -1588,6 +1438,7 @@ export const SmartVedicTodo: React.FC = () => {
                   <span className="text-[0.8125rem] text-dj-muted">
                     <b className="font-semibold text-dj-accent">{fmtT(resolvePresetDueTime(p, liveWindows))}</b> · {kind.label[language]}
                     {p.muhurtaKey === 'abhijit' && !liveWindows.abhijit.isAuspicious && ` · ${L('ବୁଧବାର ଅଭିଜିତ୍ ଶୁଭ ନୁହେଁ', 'बुधवार को अभिजित शुभ नहीं', 'Abhijit is not good on Wednesdays')}`}
+                    {presetCaution(p) && <span className="text-dj-bad"> · {presetCaution(p)}</span>}
                   </span>
                 </span>
                 <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${added ? 'dj-pl-gold' : 'border-2 border-dj-accent/70 text-dj-accent'}`} aria-hidden="true">
@@ -1638,16 +1489,13 @@ export const SmartVedicTodo: React.FC = () => {
             <button
               type="button"
               data-testid="todo-focus-start"
-              onClick={() => {
-                if (focusRemainingSec === 0) startFocusDuration(focusTotalSec / 60);
-                else setFocusRunning(r => !r);
-              }}
+              onClick={focusTimer.toggle}
               className="dj-pl-gold dj-3d-press flex min-h-[3.25rem] min-w-[10rem] cursor-pointer items-center justify-center gap-2 rounded-full px-6 text-[1.0625rem] font-bold"
             >
               {focusRunning ? <Pause className="h-5 w-5" aria-hidden="true" /> : <Play className="h-5 w-5" aria-hidden="true" />}
               {focusRunning ? L('ଅଟକାନ୍ତୁ', 'रोकें', 'Pause') : L('ଆରମ୍ଭ କରନ୍ତୁ', 'शुरू करें', 'Start')}
             </button>
-            <button type="button" onClick={resetFocusTimer} aria-label={L('ଆରମ୍ଭରୁ', 'शुरू से', 'Reset')} className="dj-pl-coin grid h-[3.25rem] w-[3.25rem] cursor-pointer place-items-center rounded-full text-dj-accent active:scale-95">
+            <button type="button" onClick={focusTimer.reset} aria-label={L('ଆରମ୍ଭରୁ', 'शुरू से', 'Reset')} className="dj-pl-coin grid h-[3.25rem] w-[3.25rem] cursor-pointer place-items-center rounded-full text-dj-accent active:scale-95">
               <RotateCcw className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
@@ -1661,7 +1509,7 @@ export const SmartVedicTodo: React.FC = () => {
                 { mins: 5, label: L('ବିଶ୍ରାମ · ୫ ମି', 'विश्राम · ५ मि', 'Break · 5 min') },
               ]
             ).map(x => (
-              <button key={x.mins} type="button" aria-pressed={focusTotalSec === x.mins * 60} onClick={() => startFocusDuration(x.mins, focusTaskId || undefined)} className="dj-pl-chip">
+              <button key={x.mins} type="button" aria-pressed={focusTotalSec === x.mins * 60} onClick={() => startFocusDuration(x.mins)} className="dj-pl-chip">
                 {x.label}
               </button>
             ))}
@@ -1679,6 +1527,7 @@ export const SmartVedicTodo: React.FC = () => {
         onOpenChange={o => setFold('stats', o)}
       >
         <PlannerProgress tasks={tasks} now={minute} streak={streak} focusSecondsByDay={focusSecondsByDay} onStartFocus={startGhati} />
+        <SmartBannerAd page="todo" place="progress" />
       </TodoFold>
 
       <TodoFold id="new" art="add" hideTile title={L('ନୂଆ କାମ', 'नया काम', 'New task')} open={!!openFolds['new']} onOpenChange={o => setFold('new', o)}>
@@ -1690,14 +1539,6 @@ export const SmartVedicTodo: React.FC = () => {
   return (
     <PlannerLookContext.Provider value={look}>
     <div data-testid="planner-page" className={`${plannerPageSkin(look)} dj-sky-hero relative overflow-x-clip animate-fade-in`}>
-      {editPicker && (
-        <VedicTimePickerModal
-          initialTime={editTimeVal || undefined}
-          windows={liveWindows}
-          onConfirm={setEditTimeVal}
-          onClose={() => setEditPicker(false)}
-        />
-      )}
       <VedicRingtoneStudioModal
         isOpen={showRingtoneStudio}
         activeRingtoneId={
@@ -1762,6 +1603,12 @@ export const SmartVedicTodo: React.FC = () => {
                   {L('ଆଲାର୍ମ ବନ୍ଦ', 'अलार्म बंद करें', 'Stop the alarm')}
                 </button>
               </div>
+              {alarmLine.length > 1 && (
+                <p data-testid="todo-alarm-more" className="text-[0.875rem] text-dj-muted">
+                  {L(`ଏହା ପରେ: ${getTaskTitle(alarmLine[1].task)}`, `इसके बाद: ${getTaskTitle(alarmLine[1].task)}`, `Next: ${getTaskTitle(alarmLine[1].task)}`)}
+                  {alarmLine.length > 2 && ` (+${fmtN(alarmLine.length - 2)})`}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -1769,9 +1616,9 @@ export const SmartVedicTodo: React.FC = () => {
 
       {toast && portalToBody(
         <div role="status" data-testid="planner-toast" className={`${plannerSkin(look)} dj-page pointer-events-none fixed inset-x-0 z-[10060] flex justify-center px-3 animate-fade-in`} style={{ bottom: 'calc(var(--dj-bottom-nav-h, 4.5rem) + 1.25rem)' }}>
-          <div className="dj-pl-window pointer-events-auto flex max-w-md items-center gap-2.5 rounded-2xl py-1.5 pl-3.5 pr-2 shadow-2xl">
+          <div className="dj-pl-window pointer-events-auto flex max-w-md flex-wrap items-center justify-end gap-x-2.5 rounded-2xl py-1.5 pl-3.5 pr-2 shadow-2xl">
             <CheckCircle2 className="h-5 w-5 shrink-0 text-dj-good" aria-hidden="true" />
-            <span className="line-clamp-2 min-w-0 flex-1 text-[0.875rem] font-semibold leading-snug text-dj-text">{toast.text}</span>
+            <span className="line-clamp-3 min-w-0 flex-1 basis-[9rem] text-[0.875rem] font-semibold leading-snug text-dj-text">{toast.text}</span>
             {toast.undo && (
               <button
                 type="button"
@@ -1838,7 +1685,7 @@ export const SmartVedicTodo: React.FC = () => {
               nowMinutes={nowMinutes}
               sunrise={timeStrToMinutes(liveWindows.sunrise)}
               sunset={timeStrToMinutes(liveWindows.sunset)}
-              line={nowLine(segments, nowMinutes)}
+              line={nowLine(segments, indian.getHours() * 60 + indian.getMinutes())}
               L={L}
               N={fmtN}
               timeOf={m => fmtT(formatMinutesTo12hTime(m))}
@@ -1855,9 +1702,19 @@ export const SmartVedicTodo: React.FC = () => {
         )}
 
         <div className="dj-pl-side mt-2 space-y-2.5">
+          <PlannerMissedLine
+            now={minute}
+            tasks={missed}
+            getTitle={getTaskTitle}
+            dayLabel={shortDateLabel}
+            onToday={ids => changeMissed(ids, x => moveToToday(x, new Date()), L('ଆଜି ପାଇଁ ରଖାଗଲା', 'आज के लिए रख दिया', 'Moved to today'))}
+            onDone={id => changeMissed([id], x => toggleTaskCompletionOnDate(x, dateOfKey(x.dueDate!), now), L('ହୋଇଗଲା', 'हो गया', 'Done'))}
+            onLeave={ids => changeMissed(ids, x => ({ ...x, leftBehind: true }), L('ଛାଡ଼ି ଦିଆଗଲା', 'रहने दिया', 'Left as they are'))}
+          />
           {look === 'ghadi' && nextCard}
           {look === 'kamal' && quickAdd}
           {look === 'kamal' && (frontTask ? <LookRows tasks={sceneTasks} nowMinutes={nowMinutes} L={L} onToggle={toggleTaskToday} onOpenAll={openAll} /> : nextCard)}
+          {startFront}
 
           {tools}
 
@@ -1948,10 +1805,10 @@ export const SmartVedicTodo: React.FC = () => {
             onOpenAll={openAll}
             onOpenRoutines={() => setFold('presets', true)}
           />}
-          <VedicWatchDetails now={now} windows={liveWindows} status={status} chronometry={liveChronometry} smoothSweep={smoothSweep} onToggleSweep={toggleSweep} />
+          <VedicWatchDetails windows={nowWindows} status={status} chronometry={liveChronometry} smoothSweep={smoothSweep} onToggleSweep={toggleSweep} />
 
       {/* Good times and good days have one home each: the Panchang page and the Calendar page */}
-      <div data-testid="todo-elsewhere" className="grid grid-cols-2 gap-2.5">
+      <div data-testid="todo-elsewhere" className="grid grid-cols-[repeat(auto-fit,minmax(min(9.5rem,100%),1fr))] gap-2.5">
         {(
           [
             {
@@ -1991,6 +1848,7 @@ export const SmartVedicTodo: React.FC = () => {
         ))}
       </div>
           <PlannerLookSwitch look={look} onChange={changeLook} />
+          <SmartBannerAd page="todo" place="page" />
           </div>
         </div>
       </div>

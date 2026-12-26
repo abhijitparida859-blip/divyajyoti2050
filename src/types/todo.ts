@@ -11,6 +11,15 @@ export interface TaskSubtask {
   text: string;
   textI18n?: { or: string; hi: string; en: string };
   done: boolean;
+  /** Day (YYYY-MM-DD) of the tick: the steps of a repeating task are open again on the next day. */
+  doneOn?: string;
+}
+
+/** A good time taken over from the Panchang or the Calendar: minutes after 00:00 of `date` (`to` may pass 1440). */
+export interface PickedGoodTime {
+  date: string;
+  from: number;
+  to: number;
 }
 
 export interface VedicTask {
@@ -48,6 +57,9 @@ export interface VedicTask {
   customAudioName?: string;
   customAudioData?: string; // Legacy fallback data URI
   snoozeUntil?: number; // epoch ms
+  /** A missed one-day task the user chose to leave: the Planner does not ask about it again. */
+  leftBehind?: boolean;
+  goodTime?: PickedGoodTime;
 }
 
 export interface CustomRingtoneRecord {

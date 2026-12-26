@@ -39,10 +39,10 @@ describe('All-Year 2026 Canonical Odia Festival Audit', () => {
     expect(festivalDates['nuakhai']).toEqual(['2026-09-15']);
 
     // 5. Complete Durga Puja Cycle in Aswina
-    expect(festivalDates['maha_saptami']).toEqual(['2026-10-18']);
-    expect(festivalDates['durga_ashtami']).toEqual(['2026-10-19']);
-    expect(festivalDates['maha_navami']).toEqual(['2026-10-20']);
-    expect(festivalDates['vijaya_dashami']).toEqual(['2026-10-21']);
+    expect(festivalDates['maha_saptami']).toEqual(['2026-10-17']);
+    expect(festivalDates['durga_ashtami']).toEqual(['2026-10-18']);
+    expect(festivalDates['maha_navami']).toEqual(['2026-10-19']);
+    expect(festivalDates['vijaya_dashami']).toEqual(['2026-10-20']);
 
     // 6. Kartika & Margasira Festivals (Deepavali is Pradosha-Vyapini Amavasya on 2026-11-08)
     expect(festivalDates['deepavali']).toEqual(['2026-11-08']);

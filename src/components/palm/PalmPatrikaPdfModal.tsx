@@ -8,7 +8,8 @@ import { entitlementService } from '../../core/commerce/entitlementService';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { useAdPdf } from '../commerce/useAdPdf';
+import { priceOf } from '../../core/commerce/bookShop';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { BookScreen } from '../book/BookScreen';
@@ -65,8 +66,6 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
 
   const [theme, setTheme] = useState<CertThemeKey>('saffron');
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [rewardOpen, setRewardOpen] = useState(false);
-  const [pendingWhatsApp, setPendingWhatsApp] = useState(false);
   const [notice2, setNotice2] = useState<{ good: boolean; text: string } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [pics, setPics] = useState<PalmPaperPictures | null>(null);
@@ -84,8 +83,11 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, reading, language]);
 
-  const certKey = `palm|single|${dateLabel}|${(nativeName || 'palm').trim().toLowerCase()}`;
-  const access = entitlementService.getPalmPatrikaAccess(certKey);
+  const certKey = `palm|single|${reading.id}`;
+  const { access, guard, adWindow } = useAdPdf('palm', certKey, L('ମୋ ହାତର PDF', 'मेरी हथेली की PDF', 'PDF of my palm'));
+  /** A sheet that was really saved, sent or printed takes its place in the pack of ten. */
+  const noteDone = () => entitlementService.takeFromPasses({ of: 'palm', doc: certKey });
+  const pack = priceOf('palm_pdf_10_29', formatNumber);
   const ink = CERT_THEMES[theme];
   const acharyaBrand = entitlementService.getActiveAcharyaBranding();
   const qrValue = acharyaBrand ? resolveSmartQrTarget(acharyaBrand.qrLink, acharyaBrand.phone) || APP_PLAY_STORE_URL : APP_PLAY_STORE_URL;
@@ -110,15 +112,16 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
         const h = canvas.height * ratio;
         pdf.addImage(canvas.toDataURL('image/png', 0.98), 'PNG', (pdfW - w) / 2, (pdfH - h) / 2, w, h, undefined, 'FAST');
       }
-      const fileName = `DivyaJyoti_Palm_${dateLabel}.pdf`;
+      const fileName = `DivyaJyoti_Palm_${reading.date}.pdf`;
       const blob = pdf.output('blob');
       if (share) {
         const msg = `${L('ମୋ ହାତର ପଢ଼ା (ସାମୁଦ୍ରିକ ପରମ୍ପରା)', 'मेरी हथेली की पढ़ाई (सामुद्रिक परंपरा)', 'My palm reading (Samudrika tradition)')}: ${name}\n${APP_PLAY_STORE_URL}`;
-        await sharePdfBlob({ blob, fileName, title: fileName, caption: msg });
+        if ((await sharePdfBlob({ blob, fileName, title: fileName, caption: msg })) === 'cancelled') return;
       } else {
         await savePdfBlob(blob, fileName);
         setNotice2({ good: true, text: L(`"${fileName}" ସେଭ୍ ହେଲା।`, `"${fileName}" सेव हो गई।`, `"${fileName}" saved.`) });
       }
+      noteDone();
     } catch {
       setNotice2({ good: false, text: L('PDF ତିଆରି ହୋଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', 'PDF नहीं बन सकी। फिर कोशिश करें।', "Couldn't make the PDF. Try again.") });
     } finally {
@@ -126,14 +129,7 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
     }
   };
 
-  const onExport = (share: boolean) => {
-    if (!access.allowed) {
-      setPendingWhatsApp(share);
-      setRewardOpen(true);
-      return;
-    }
-    void runExport(share);
-  };
+  const onExport = (share: boolean) => guard(() => void runExport(share));
 
   const item = (it: PalmPdfItem, pic?: string, big?: boolean) => (
     <div key={it.key} className={`flex gap-3 rounded-lg border border-stone-200 bg-white leading-snug ${big ? 'p-3 text-[0.8125rem]' : 'p-2 text-[0.6875rem]'}`}>
@@ -208,10 +204,30 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
             saveTestId="palm-pdf-download-btn"
             onSave={() => onExport(false)}
             onShare={() => onExport(true)}
-            onPrint={() => triggerNativeOrBrowserPrint(`DivyaJyoti_Palm_${dateLabel}`, () => window.print())}
+            onPrint={() =>
+              guard(() => {
+                triggerNativeOrBrowserPrint(`DivyaJyoti_Palm_${reading.date}`, () => window.print());
+                noteDone();
+              })
+            }
           />
         }
-        panel={<CertificatePanel themes={themes} theme={theme} onTheme={id => setTheme(id as CertThemeKey)} />}
+        panel={
+          <CertificatePanel
+            themes={themes}
+            theme={theme}
+            onTheme={id => setTheme(id as CertThemeKey)}
+            buy={
+              access.allowed
+                ? undefined
+                : {
+                    testId: 'palm-pack-buy',
+                    label: L(`ବିନା ବିଜ୍ଞାପନ: ୧୦ଟି PDF ${pack}`, `बिना विज्ञापन: १० PDF ${pack}`, `No ads: 10 PDFs for ${pack}`),
+                    onClick: () => entitlementService.openModal({ tab: 'plans', focusSku: 'palm_pdf_10_29' }),
+                  }
+            }
+          />
+        }
         source={
           <div ref={rootRef} className="space-y-4">
             <div data-book-sheet="" data-testid="palm-pdf-page-1" className={`${SHEET} ${ink.border} pb-14`}>
@@ -220,7 +236,7 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
               <div className="flex items-start justify-between gap-3 rounded-xl border border-stone-300 bg-stone-50 p-3 text-xs">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="break-words text-base font-black text-stone-900">{name}</div>
-                  <div className="font-semibold text-stone-700">{handLabel} · {formatNumber(dateLabel)}</div>
+                  <div className="font-semibold text-stone-700">{handLabel} · {dateLabel}</div>
                   <div className="text-stone-800">{summary}</div>
                 </div>
                 {palmPhotoUrl && <img src={palmPhotoUrl} alt="" className="h-24 w-20 shrink-0 rounded-lg border-2 border-stone-300 object-cover" />}
@@ -253,13 +269,16 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
                   <strong className={ink.ink}>{L('ଚିହ୍ନ', 'निशान', 'Marks')}:</strong> {marks.join(' · ')}
                 </div>
               )}
-              <div className="rounded-lg border border-stone-300 bg-stone-50 p-2.5 text-[0.6875rem] text-stone-700 space-y-1">
-                <div className={`font-black ${ink.ink}`}>{L('ଏହି ଅର୍ଥ କେଉଁଠୁ', 'ये अर्थ कहाँ से', 'Where these meanings come from')}</div>
-                {books.map(b => <div key={b}>• {b}</div>)}
-              </div>
-              <div className="rounded-lg border border-stone-300 bg-white p-2.5 text-[0.6875rem] text-stone-700 space-y-1" data-disclaimer="palm">
-                {notice.map(n => <div key={n}>{n}</div>)}
-                {never.map(n => <div key={n}>• {n}</div>)}
+              {/* side by side: a page with every mount picked stays near A4, so the print keeps its letters large */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-lg border border-stone-300 bg-stone-50 p-2.5 text-[0.6875rem] text-stone-700 space-y-1">
+                  <div className={`font-black ${ink.ink}`}>{L('ଏହି ଅର୍ଥ କେଉଁଠୁ', 'ये अर्थ कहाँ से', 'Where these meanings come from')}</div>
+                  {books.map(b => <div key={b}>• {b}</div>)}
+                </div>
+                <div className="rounded-lg border border-stone-300 bg-white p-2.5 text-[0.6875rem] text-stone-700 space-y-1" data-disclaimer="palm">
+                  {notice.map(n => <div key={n}>{n}</div>)}
+                  {never.map(n => <div key={n}>• {n}</div>)}
+                </div>
               </div>
               <Foot n={3} />
             </div>
@@ -267,16 +286,7 @@ export const PalmPatrikaPdfModal: React.FC<Props> = ({ reading, open, onClose, n
         }
       />
 
-      <RewardedAdModal
-        open={rewardOpen}
-        passKey="palm_patrika_pdf_ad"
-        rewardTitle={L('ହାତର ପଢ଼ା PDF ଖୋଲନ୍ତୁ', 'हथेली की पढ़ाई PDF खोलें', 'Open the palm report PDF')}
-        onClose={() => setRewardOpen(false)}
-        onUnlocked={() => {
-          setRewardOpen(false);
-          void runExport(pendingWhatsApp);
-        }}
-      />
+      {adWindow}
     </>
   );
 };

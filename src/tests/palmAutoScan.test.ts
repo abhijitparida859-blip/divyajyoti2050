@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzePalmImage, toRekhaObs, type LineDet } from '../components/palm/palmAutoScan';
 import { evenPath, LINE_PATH, modelMask, MASK_COLS } from '../components/palm/palmGeometry';
 import { skinMask, type Img } from '../components/palm/palmPixel';
-import { fitHand } from '../components/palm/palmTrace';
+import { fitHand, oneNameEach } from '../components/palm/palmTrace';
 
 const W0 = 432;
 const H0 = 576;
@@ -99,6 +99,19 @@ describe('Palm scan: the lines of a real hand', () => {
         expect(d / 240, k).toBeLessThan(0.045);
       }
     }
+  });
+
+  it('one crease is never called two lines, but lines that only cross or touch both stay', () => {
+    const way = (p: readonly (readonly [number, number])[]) => evenPath(p, 11).map(([x, y]) => [(x + 0.9) / 1.8, (1.2 - y) / 2.4] as [number, number]);
+    const line = (path: [number, number][], cover: number, dark: number): LineDet => ({ cover, reach: cover, dark, gaps: 0, path });
+    const none = line([], 0, 0);
+    const lines = { ayu: none, buddhi: none, hridaya: line(way(LINE_PATH.hridaya), 0.9, 9), bhagya: line(way(LINE_PATH.bhagya), 0.8, 7), surya: none, vivaha: none, swasthya: line(way(LINE_PATH.bhagya).slice(3, 9), 0.3, 6) };
+    const out = oneNameEach(lines, 1800, 2400, 1000);
+    expect(out.swasthya.path).toEqual([]);
+    expect(out.bhagya.path).toHaveLength(11);
+    expect(out.hridaya.path).toHaveLength(11);
+    // The Mercury line on its own way is another crease
+    expect(oneNameEach({ ...lines, swasthya: line(way(LINE_PATH.swasthya), 0.5, 6) }, 1800, 2400, 1000).swasthya.path).toHaveLength(11);
   });
 
   it('a line cut in two is called broken', () => {

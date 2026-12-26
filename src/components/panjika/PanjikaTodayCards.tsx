@@ -32,6 +32,7 @@ import {
 } from '../home/choghadiyaClock';
 import { toClockLabel } from '../home/divineTime';
 import { timeRange } from '../../core/ui/timeRange';
+import { KeepTaskButton } from '../common/KeepTaskButton';
 import {
   TWELVE_RASHIS,
   computeDailyRashiReading,
@@ -414,6 +415,14 @@ function withAvoidNotes(items: TimingItem[], avoid: AvoidWindow[], language: Lan
     if (!parts.length) return it;
     const text = parts
       .map((w) => {
+        // Vijaya Muhurta on a Thursday, for one: nothing of it is left, so do not say "that part"
+        if (w.startMin <= (it.startMin ?? 0) + 2 && w.endMin >= (it.endMin ?? 0) - 2) {
+          return pick(language, {
+            or: `ଏହି ପୂରା ସମୟ ${w.label}ରେ ପଡ଼େ, ନୂଆ କାମ ଟାଳନ୍ତୁ`,
+            hi: `यह पूरा समय ${w.label} में है, नया काम टालें`,
+            en: `All of it is in ${w.label}: start nothing new`,
+          });
+        }
         const when = timeRange(formatTime(istMinutesToClock(w.startMin)), formatTime(istMinutesToClock(w.endMin)));
         return pick(language, { or: `${when} ${w.label}, ସେତିକି ଛାଡ଼ନ୍ତୁ`, hi: `${when} ${w.label} है, उतना छोड़ दें`, en: `${w.label} ${when}: leave that part out` });
       })
@@ -573,6 +582,15 @@ interface ShubhAshubhProps {
   showFinished?: boolean;
   /** Shown as a button once every time of today is over. */
   onNextDay?: () => void;
+  /** The day shown (YYYY-MM-DD), when it is today or later: a good time then offers to keep a task at it. */
+  planDate?: string;
+}
+
+/** Something of a good time is still ahead and outside Rahu Kaal and Yamagandam. */
+export function canPlanAt(it: TimingItem, items: TimingItem[]): boolean {
+  if (it.tone !== 'good' || it.startMin === undefined || it.endMin === undefined || it.endMin <= it.startMin) return false;
+  const bad = avoidPartsIn(it.startMin, it.endMin, avoidWindowsOf('en', avoidOf(items)));
+  return it.endMin - it.startMin - bad.reduce((sum, w) => sum + w.endMin - w.startMin, 0) >= 5;
 }
 
 const STATUS_ORDER: Record<WindowStatus, number> = { live: 0, upcoming: 1, done: 2 };
@@ -586,6 +604,7 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
   onSeeAll,
   showFinished = false,
   onNextDay,
+  planDate,
 }) => {
   // Today: what is running now first, then what is still to come, finished windows last (dimmed).
   const rows = items
@@ -628,7 +647,7 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
           <li
             key={it.key}
             data-testid={`panjika-timing-${it.key}`}
-            className={`${status === 'done' && !showDone ? 'hidden' : 'flex'} items-center gap-3 py-2.5 min-h-[3rem]`}
+            className={`${status === 'done' && !showDone ? 'hidden' : 'flex'} flex-wrap items-center gap-x-3 gap-y-2 py-2.5 min-h-[3rem]`}
           >
             <span className={`w-2.5 h-2.5 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
             <div className={`min-w-0 flex-1 ${status === 'done' ? 'opacity-60' : ''}`}>
@@ -649,6 +668,15 @@ export const PanjikaShubhAshubhCard: React.FC<ShubhAshubhProps> = ({
               <span className="shrink-0 text-xs text-dj-muted">
                 {pick(language, { or: 'ସରିଗଲା', hi: 'बीत गया', en: 'Over' })}
               </span>
+            )}
+            {planDate && status !== 'done' && canPlanAt(it, items) && (
+              <KeepTaskButton
+                language={language}
+                testId={`panjika-keep-task-${it.key}`}
+                name={it.label}
+                start={{ date: planDate, from: it.startMin!, to: it.endMin! }}
+                className="ml-[1.375rem]"
+              />
             )}
           </li>
         );
@@ -721,7 +749,7 @@ export const PanjikaRulesCard: React.FC<{ language: Language; rules: DayRule[] }
             <div className="min-w-0 flex-1">
               <div className="text-sm text-dj-muted leading-snug">{r.label}</div>
               <div className="text-base font-medium leading-snug break-words">{r.value}</div>
-              {r.note && <div className="mt-0.5 text-sm text-dj-muted leading-snug break-words">{r.note}</div>}
+              {r.note && <div className="mt-0.5 whitespace-pre-line text-sm text-dj-muted leading-snug break-words">{r.note}</div>}
             </div>
           </li>
         ))}
@@ -907,7 +935,7 @@ export const PanjikaNextFestivalsCard: React.FC<NextFestivalsProps> = ({
       : pick(language, {
           or: `${formatNumber(n)} ଦିନ ପରେ`,
           hi: `${formatNumber(n)} दिन बाद`,
-          en: `in ${n} days`,
+          en: `in ${n} ${n === 1 ? 'day' : 'days'}`,
         });
 
   return (

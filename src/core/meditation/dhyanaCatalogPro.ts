@@ -126,7 +126,7 @@ export const GRAHA_SOUND_PRESETS: GrahaSoundPreset[] = [
     color: '#EF4444',
     icon: '🔴',
     name: { or: 'ମଙ୍ଗଳ ଧ୍ୟାନ', hi: 'मंगल ध्यान', en: 'Mangala meditation' },
-    mantra: { or: 'ଓଁ ଅଂ ଅଙ୍ଗାରକାୟ ନମଃ', hi: 'ॐ अं अंगारकाय नमः', en: 'Om Ang Angarakaya Namah' },
+    mantra: { or: 'ଓଁ ଅଂ ଅଙ୍ଗାରକାୟ ନମଃ', hi: 'ॐ अं अंगारकाय नमः', en: 'Om Am Angarakaya Namah' },
     benefit: { or: 'ପରମ୍ପରାରେ ମଙ୍ଗଳ ସାହସର ଗ୍ରହ; ଉଜ୍ଜାୟୀ ଶ୍ୱାସ ସହ ତାଙ୍କ ମନ୍ତ୍ର ଜପନ୍ତୁ।', hi: 'परंपरा में मंगल साहस के ग्रह हैं; उज्जायी श्वास के साथ उनका मंत्र जपें।', en: 'In tradition Mars stands for courage; chant its mantra with Ujjayi breath.' },
   },
   {

@@ -4,7 +4,6 @@ import { ANTI_SCREENSHOT_LOCK_ENABLED, useAntiScreenshotGuard } from './core/sec
 import { Header } from './components/layout/Header';
 import type { NavTab } from './components/layout/navTab';
 import { BottomNav } from './components/layout/BottomNav';
-import { SettingsSheet } from './components/settings/SettingsSheet';
 import { FirstLaunchSetup } from './components/onboarding/FirstLaunchSetup';
 import { isFirstLaunchSetupNeeded } from './core/ui/firstLaunch';
 import { AppTour } from './components/onboarding/AppTour';
@@ -19,11 +18,8 @@ import { LocationGuessBanner } from './components/layout/LocationGuessBanner';
 import { isAppTourDone, markAppTourDone, START_APP_TOUR_EVENT } from './core/ui/appTour';
 import { applyAppearanceToDocument, loadAppearance } from './core/ui/appearance';
 import { PanjikaView } from './components/panjika/PanjikaView';
-import { OdiaCalendarView } from './components/calendar/OdiaCalendarView';
 import { AccountVaultModal } from './components/commerce/AccountVaultModal';
-import { PaidAccountCaptureModal } from './components/commerce/PaidAccountCaptureModal';
 import { WelcomeOnboardingModal } from './components/commerce/WelcomeOnboardingModal';
-import { SmartBannerAd } from './components/commerce/SmartBannerAd';
 import { entitlementService } from './core/commerce/entitlementService';
 import {
   buildBriefingFromSavedProfile,
@@ -39,14 +35,22 @@ import { OPEN_VIVAH_STUDIO_EVENT } from './core/ui/vivahStudio';
 import { OPEN_SUPPORT_EVENT, supportReady } from './core/support/support';
 import { OPEN_JOURNEY_EVENT, OPEN_TITHI_YAAD_EVENT } from './core/ui/dailyScreens';
 import { useDailyReminderSync } from './core/daily/useDailyReminderSync';
+import { useAlarmPlanSync } from './core/todo/useAlarmPlanSync';
 import { useHomeWidgetSync } from './core/widget/useHomeWidgetSync';
 import { useBackToClose } from './core/ui/useBackToClose';
 import { useVisibilitySafeInterval } from './core/perf/useFrameThrottle';
+import { whenQuiet } from './core/perf/whenQuiet';
+import { SoundPageHost } from './components/layout/SoundPageHost';
+import { RunningBar } from './components/layout/RunningBar';
 import { getSavedUserLocation, LOCATION_CHANGED_EVENT } from './core/geo/mobileLocationService';
 import { inferStateFromLocation, ODISHA_CITIES } from './core/panjika/odia_calendar_engine';
 import { reportWebError } from './core/crash/crashReports';
 
 // Code-split heavy secondary suites so initial PC & Mobile boot parses <40% JS and uses minimal RAM
+const loadCalendar = () => import('./components/calendar/OdiaCalendarView');
+const OdiaCalendarView = lazy(() => loadCalendar().then(m => ({ default: m.OdiaCalendarView })));
+const loadSettings = () => import('./components/settings/SettingsSheet');
+const SettingsSheet = lazy(() => loadSettings().then(m => ({ default: m.SettingsSheet })));
 const KundaliRenderer = lazy(() => import('./components/jataka/KundaliRenderer').then(m => ({ default: m.KundaliRenderer })));
 const MilanMatchView = lazy(() => import('./components/milan/MilanMatchView').then(m => ({ default: m.MilanMatchView })));
 const DigitalMala108 = lazy(() => import('./components/mala/DigitalMala108').then(m => ({ default: m.DigitalMala108 })));
@@ -165,6 +169,11 @@ const MainAppContent: React.FC = () => {
   });
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Drawn from the first time it is opened
+  const [settingsUsed, setSettingsUsed] = useState(false);
+  if (settingsOpen && !settingsUsed) setSettingsUsed(true);
+  // Not part of the first file any more; fetched in the first quiet moment, so they still open at once
+  useEffect(() => whenQuiet(() => void Promise.all([loadCalendar(), loadSettings()]).catch(() => undefined)), []);
   const [backupOpen, setBackupOpen] = useState(false);
   useAutoBackup();
   const [setupOpen, setSetupOpen] = useState(false);
@@ -219,7 +228,7 @@ const MainAppContent: React.FC = () => {
 
   // No ad when the app opens (owner decision, Dec 2026): a full-screen ad seconds after the
   // Panchang appears interrupts reading, and Google Play discourages unexpected interstitials.
-  // Ads stay in the small bottom strip (SmartBannerAd) and in rewarded ads the user chooses.
+  // Each page places its own quiet strip (core/commerce/adPlaces.ts); other ads open only from the user's own button.
 
   const scrollPageToTop = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -417,14 +426,36 @@ const MainAppContent: React.FC = () => {
     };
   }, []);
   // Android app: keeps the reminders (family dates, morning note) planned ahead
+  // Paid while the app was closed, or before it was installed anew: Google Play knows it
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === 'visible') void entitlementService.restoreFromPlay();
+    };
+    const first = window.setTimeout(look, 4000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.clearTimeout(first);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
   useDailyReminderSync(language);
+  useAlarmPlanSync(activeTab === 'todo', language, formatTime);
   // Android app: today's Panchang on the home screen widget
   useHomeWidgetSync(language, { tTithiFromKey, tNakshatra, formatTime, formatNumber });
+
+  const pageWait = (
+    <div className="min-h-[420px] flex flex-col items-center justify-center gap-3 text-dj-muted py-16">
+      <div className="w-9 h-9 rounded-full border-2 border-dj-line border-t-dj-accent animate-spin" />
+      <span className="text-[0.875rem] font-semibold">
+        {language === 'or' ? 'ଖୋଲୁଛି…' : language === 'hi' ? 'खुल रहा है…' : 'Opening…'}
+      </span>
+    </div>
+  );
 
   return (
     <div
       className="min-h-screen min-h-dvh overflow-x-clip text-slate-100 flex flex-col font-sans bg-dj-bg selection:bg-cosmic-gold selection:text-cosmic-950"
-      style={{ paddingBottom: 'calc(var(--dj-bottom-nav-h, 4.5rem) + var(--dj-peek-h, 0px))' }}
+      style={{ paddingBottom: 'calc(var(--dj-bottom-nav-h, 4.5rem) + var(--dj-peek-h, 0px) + var(--dj-running-h, 0px))' }}
     >
       {/* Fixed top bar (brand + city + settings). Page switching lives in the bottom navigation. */}
       <div
@@ -450,31 +481,32 @@ const MainAppContent: React.FC = () => {
           REDESIGNED_TABS.has(activeTab) ? 'dj-page pb-4 md:pb-8' : 'dj-legacy-page pb-16 md:pb-12'
         } flex-1 max-w-[1440px] w-full min-w-0 mx-auto p-3 sm:p-5 md:p-7 relative z-10`}
       >
+        {/* A japa or a meditation that runs goes on unseen while another page is open */}
+        <SoundPageHost page="mala" activeTab={activeTab}>
+          <ErrorBoundary language={language}>
+            <Suspense fallback={pageWait}>
+              <DigitalMala108 />
+            </Suspense>
+          </ErrorBoundary>
+        </SoundPageHost>
+        <SoundPageHost page="meditation" activeTab={activeTab}>
+          <ErrorBoundary language={language}>
+            <Suspense fallback={pageWait}>
+              <CalmStudio />
+            </Suspense>
+          </ErrorBoundary>
+        </SoundPageHost>
         <ErrorBoundary key={activeTab} language={language}>
-          <Suspense
-            fallback={
-              <div className="min-h-[420px] flex flex-col items-center justify-center gap-3 text-dj-muted py-16">
-                <div className="w-9 h-9 rounded-full border-2 border-dj-line border-t-dj-accent animate-spin" />
-                <span className="text-[0.875rem] font-semibold">
-                  {language === 'or' ? 'ଖୋଲୁଛି…' : language === 'hi' ? 'खुल रहा है…' : 'Opening…'}
-                </span>
-              </div>
-            }
-          >
+          <Suspense fallback={pageWait}>
             <TabScrollReset activeTab={activeTab} onReset={scrollPageToTop} />
             {activeTab === 'panjika' && <PanjikaView onNavigate={handleTabChange} />}
             {activeTab === 'calendar' && <OdiaCalendarView onNavigate={handleTabChange} />}
             {activeTab === 'jataka' && <KundaliRenderer onNavigate={handleTabChange} />}
             {activeTab === 'milan' && <MilanMatchView onNavigate={handleTabChange} />}
-            {activeTab === 'mala' && <DigitalMala108 />}
-            {activeTab === 'meditation' && <CalmStudio />}
             {activeTab === 'todo' && <SmartVedicTodo />}
             {activeTab === 'palm' && <AdvancePalmReader onNavigate={handleTabChange} />}
           </Suspense>
         </ErrorBoundary>
-
-        {/* Polite Non-Intrusive Bottom Strip for Free Users (Zero Ads on Japa Mala, Meditation, or PRO) */}
-        <SmartBannerAd activeTab={activeTab} />
       </main>
 
       {/* Saved Kundalis, purchases, plans (when prices are on) and the way to Acharya Studio */}
@@ -491,6 +523,9 @@ const MainAppContent: React.FC = () => {
 
       {/* Thumb navigation: Panchang · Calendar · Planner · Kundali · Services */}
       <BottomNav activeTab={activeTab} onSelectTab={handleTabChange} onOpenSettings={() => setSettingsOpen(true)} />
+
+      {/* What the user started and still runs on another page */}
+      <RunningBar activeTab={activeTab} onOpen={handleTabChange} />
 
       {compassOpen && (
         <ErrorBoundary language={language}>
@@ -541,7 +576,13 @@ const MainAppContent: React.FC = () => {
       )}
 
       {/* Settings: language, city, colour theme, text size, 3D quality */}
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      {settingsUsed && (
+        <ErrorBoundary language={language}>
+          <Suspense fallback={null}>
+            <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
 
       {/* First launch only: language → state / city */}
       <FirstLaunchSetup open={setupOpen} onDone={() => setSetupOpen(false)} />
@@ -569,7 +610,6 @@ const MainAppContent: React.FC = () => {
       <BackupSheet open={backupOpen} onClose={() => setBackupOpen(false)} />
 
       {/* Mandatory Account Data Gate Triggered Automatically Whenever Guest Buys Paid Plan */}
-      <PaidAccountCaptureModal />
 
       {/* Anti-Screenshot Privacy Shield Curtain (Paused until final release via ANTI_SCREENSHOT_LOCK_ENABLED) */}
       {ANTI_SCREENSHOT_LOCK_ENABLED && captureAlertVisible && (

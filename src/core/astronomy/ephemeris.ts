@@ -1,5 +1,15 @@
 import { getCalibratedEphemerisJulianDay, getJulianCenturies } from './julian';
 import { getLahiriAyanamsha } from './ayanamsha';
+import {
+  EARTH_DISTANCE_PULLS,
+  JUPITER_PULLS,
+  MARS_PULLS,
+  MERCURY_PULLS,
+  SATURN_PULLS,
+  VENUS_PULLS,
+  sumPulls,
+  type PlanetPulls,
+} from './planetPulls';
 
 export function normalizeDegrees(deg: number): number {
   let d = deg % 360;
@@ -96,6 +106,21 @@ function jupiterSaturnMeanAnomalies(T: number): { Mj: number; Ms: number; Mu: nu
     Mu: toRadians(142.5905 + 0.011725806 * d),
   };
 }
+
+/** The pulls of the other planets as a correction to the Kepler orbit, after `before` if there is one. */
+const withPulls =
+  (pulls: PlanetPulls, before?: HelioPerturbation): HelioPerturbation =>
+  (T) => {
+    const b = before?.(T);
+    return {
+      dLon: (b?.dLon ?? 0) + sumPulls(pulls.lon, T) / 3600,
+      dLat: (b?.dLat ?? 0) + sumPulls(pulls.lat, T) / 3600,
+      dR: (b?.dR ?? 0) + sumPulls(pulls.r, T) / 206265,
+    };
+  };
+const MERCURY_PERTURBATION = withPulls(MERCURY_PULLS);
+const VENUS_PERTURBATION = withPulls(VENUS_PULLS);
+const MARS_PERTURBATION = withPulls(MARS_PULLS);
 
 /** One residual term: [power of T, multiplier of Mj, of Ms, of Mu, sin coefficient, cos coefficient]. */
 type HelioResidualTerm = readonly [number, number, number, number, number, number];
@@ -235,7 +260,7 @@ const SHANI_DE441_RESIDUAL: HelioResidual = {
  * smallest around the present: against NASA/JPL Horizons 1900–2150, 0.020° rms, ≤ 0.036° for 1950–2050).
  * GURU_DE441_RESIDUAL then removes most of what is left (see above).
  */
-const JUPITER_PERTURBATION: HelioPerturbation = (T) => {
+const JUPITER_PERTURBATION: HelioPerturbation = withPulls(JUPITER_PULLS, (T) => {
   const { Mj, Ms, Mu } = jupiterSaturnMeanAnomalies(T);
   const dLon =
     -0.056 * Math.sin(2 * Mj - 2 * Ms + toRadians(21)) +
@@ -249,7 +274,7 @@ const JUPITER_PERTURBATION: HelioPerturbation = (T) => {
     dLat: evaluateHelioResidual(GURU_DE441_RESIDUAL.lat, T, Mj, Ms, Mu),
     dR: evaluateHelioResidual(GURU_DE441_RESIDUAL.r, T, Mj, Ms, Mu),
   };
-};
+});
 
 /**
  * Jupiter–Saturn mutual perturbations of Shani (P. Schlyter's series, including the 2:5 great
@@ -258,7 +283,7 @@ const JUPITER_PERTURBATION: HelioPerturbation = (T) => {
  * 0.024° rms / 0.065° max error, versus 0.055° rms with a slow drift using Table 2b.
  * SHANI_DE441_RESIDUAL then removes most of what is left (see above).
  */
-const SATURN_PERTURBATION: HelioPerturbation = (T) => {
+const SATURN_PERTURBATION: HelioPerturbation = withPulls(SATURN_PULLS, (T) => {
   const { Mj, Ms, Mu } = jupiterSaturnMeanAnomalies(T);
   const dLon =
     0.812 * Math.sin(2 * Mj - 5 * Ms - toRadians(67.6)) -
@@ -274,7 +299,7 @@ const SATURN_PERTURBATION: HelioPerturbation = (T) => {
     dLat: dLat + evaluateHelioResidual(SHANI_DE441_RESIDUAL.lat, T, Mj, Ms, Mu),
     dR: evaluateHelioResidual(SHANI_DE441_RESIDUAL.r, T, Mj, Ms, Mu),
   };
-};
+});
 
 /**
  * Calculates geocentric ecliptic longitude for an exterior or interior planet
@@ -320,7 +345,7 @@ function calculateGeocentricLongitude(
     let hz = (Math.sin(wArg) * Math.sin(I)) * xPrime
            + (Math.cos(wArg) * Math.sin(I)) * yPrime;
 
-    // Periodic perturbations by the other giant planets (Guru / Shani only)
+    // Periodic pulls of the other planets
     if (perturb) {
       const { dLon, dLat, dR = 0 } = perturb(Tc);
       const r0 = Math.hypot(hx, hy, hz);
@@ -443,31 +468,89 @@ export function calculateLunarNodesSidereal(date: Date): { meanRahu: number; tru
 }
 
 /**
- * Multi-Century Astronomical Ephemeris Engine (1900–2150+)
- * - Secular NASA Espenak–Meeus Delta-T tidal correction anchored at the 2026 Indian Panchang epoch
- * - NASA JPL Standish Table 2a+2b (3000 BC – 3000 AD) 2:5 Jupiter–Saturn Great Inequality for Guru & Shani
- * - Converts Tropical Coordinates to Sidereal (Nirayana) with Lahiri Ayanamsha (where nutation cancels identically)
+ * Small pulls of the planets and the Moon on the Earth that the short Meeus ch. 25 formula of the Sun leaves out
+ * (up to 34" = 14 minutes in a Sankranti). [frequency in rad per 1000 years, cos, sin in arcseconds]; the
+ * frequencies are those of VSOP87, the amounts a least-squares fit to Swiss Ephemeris 1899-2151 (every 3.4 days).
+ * With them the Sun is within 0.65" rms and 2.7" at most of Swiss Ephemeris (checked on other days: `sunAccuracy.test.ts`).
  */
-function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRetrograde'> {
-  const jd = getCalibratedEphemerisJulianDay(date);
-  const T = getJulianCenturies(jd);
-  const ayanamsa = getLahiriAyanamsha(jd);
+const SUN_PULLS: readonly (readonly [number, number, number])[] = [
+  [5753.3849, -6.65, -2.79],
+  [77713.7715, -5.72, 3.01],
+  [7860.4194, -1.6, 5.28],
+  [3930.2097, 4.78, 0.71],
+  [11506.7698, 2.01, -1.85],
+  [529.691, -1.16, -2.35],
+  [1577.3435, 1.11, -2.21],
+  [5884.9268, 1.01, 1.76],
+  [26.2983, -0.77, -1.7],
+  [398.149, -1.66, 0.64],
+  [5223.6939, 0.61, -1.49],
+  [5507.5532, -1.27, -0.89],
+  [775.5226, -0.52, 0.86],
+  [11790.6291, 0.6, 0.28],
+  [796.298, -0.17, -0.41],
+  [10977.0788, 0.53, -0.18],
+  [5486.7778, 0.48, -0.17],
+  [2544.3144, 0.05, 0.42],
+  [5573.1428, -0.13, -0.41],
+  [6069.7768, -0.33, -0.28],
+  [213.2991, 0.22, -0.22],
+  [2942.4634, -0.27, 0.07],
+];
 
+/** Geometric longitude of the Sun (mean equinox of date) and its mean anomaly, in degrees; T = Julian centuries TT. */
+function sunGeometric(T: number): { longitude: number; meanAnomaly: number; meanLongitude: number } {
+  const meanLongitude = normalizeDegrees(280.46646 + 36000.76983 * T + 0.0003032 * T * T);
+  const meanAnomaly = normalizeDegrees(357.52911 + 35999.05029 * T - 0.0001537 * T * T);
+  const centre =
+    (1.914602 - 0.004817 * T - 0.000014 * T * T) * Math.sin(toRadians(meanAnomaly)) +
+    (0.019993 - 0.000101 * T) * Math.sin(toRadians(2 * meanAnomaly)) +
+    0.000289 * Math.sin(toRadians(3 * meanAnomaly));
+  const t = T / 10;
+  let pulls = -0.6 - 0.45 * T + 7.05 * Math.cos(2.8289 + 3.5231 * t);
+  for (const [w, c, s] of SUN_PULLS) pulls += c * Math.cos(w * t) + s * Math.sin(w * t);
+  return { longitude: normalizeDegrees(meanLongitude + centre + pulls / 3600), meanAnomaly, meanLongitude };
+}
+
+/** Annual aberration of the Sun: -20.49" (Meeus ch. 25). */
+const SUN_ABERRATION = -0.00569;
+
+/** Declination (degrees) and equation of time (minutes) of the Sun at a moment (Julian day, UT). */
+export function sunDeclinationAndEquationOfTime(jdUt: number, deltaTSeconds: number): { declination: number; equationOfTime: number } {
+  const T = getJulianCenturies(jdUt + deltaTSeconds / 86400);
+  const sun = sunGeometric(T);
+  const node = toRadians(125.04 - 1934.136 * T);
+  // Apparent longitude and true obliquity (Meeus ch. 25: nutation from the Moon's node alone)
+  const lambda = toRadians(sun.longitude + SUN_ABERRATION - 0.00478 * Math.sin(node));
+  const eps = toRadians(23.4392911 - 0.0130042 * T + 0.00256 * Math.cos(node));
+  const ra = toDegrees(Math.atan2(Math.cos(eps) * Math.sin(lambda), Math.cos(lambda)));
+  const nutationInRa = -0.00478 * Math.sin(node) * Math.cos(eps);
+  const diff = ((((sun.meanLongitude - 0.0057183 - ra + nutationInRa + 180) % 360) + 360) % 360) - 180;
+  return { declination: toDegrees(Math.asin(Math.sin(eps) * Math.sin(lambda))), equationOfTime: diff * 4 };
+}
+
+/**
+ * The smaller terms of the Moon's longitude (the tail of Meeus table 47.A and a few beyond it):
+ * [D, M, M', F, arcseconds], amounts fitted to Swiss Ephemeris 1899-2151. Without them a Tithi or Nakshatra
+ * could end up to a minute early or late; with them the Moon is within 2" rms and 10" at most (`sunAccuracy.test.ts`).
+ */
+const MOON_SMALL_TERMS: readonly (readonly [number, number, number, number, number])[] = [
+  [3, 0, -1, 0, -3.21], [2, 1, 1, 0, -2.91], [4, -1, -2, 0, 2.73], [0, 2, -1, 0, -2.56], [2, 2, -1, 0, -2.52],
+  [2, 1, -2, 0, 2.49], [2, -1, 0, -2, 2.15], [4, 0, 1, 0, 1.98], [0, 0, 4, 0, 1.93], [4, -1, 0, 0, 1.87],
+  [1, 0, -2, 0, -1.75], [2, 1, 0, -2, -1.43], [0, 0, 2, -2, -1.37], [1, 1, 1, 0, 1.26], [3, 0, -2, 0, -1.23],
+  [4, 0, -3, 0, 1.19], [2, -1, 2, 0, 1.18], [0, 2, 1, 0, -1.16], [1, 1, -1, 0, 1.07], [2, 0, 3, 0, 1.06],
+  [2, 0, 1, 2, -0.99], [2, 0, -4, 0, 0.95], [2, -2, 1, 0, 0.75], [0, 1, -3, 0, -0.67], [4, 1, -1, 0, -0.64],
+  [1, 0, 0, -2, -0.58], [1, -1, 0, 0, -0.57], [1, 0, 2, 0, -0.58], [6, 0, -2, 0, 0.57], [2, 0, -2, -2, -0.56],
+  [0, 1, 3, 0, -0.55], [2, 0, -2, 2, -0.54], [2, -1, -3, 0, 0.48], [2, 0, 2, -2, -0.45],
+];
+
+/** Apparent tropical longitudes of the Sun and the Moon, mean equinox of date; T = Julian centuries TT. */
+function sunAndMoonTropical(T: number) {
   // 1. Sun Geometric Mean Longitude & Earth Heliocentric Position
-  const L0_sun = normalizeDegrees(280.46646 + 36000.76983 * T + 0.0003032 * T * T);
-  const M_sun = normalizeDegrees(357.52911 + 35999.05029 * T - 0.0001537 * T * T);
-  const C_sun = (1.914602 - 0.004817 * T - 0.000014 * T * T) * Math.sin(toRadians(M_sun))
-              + (0.019993 - 0.000101 * T) * Math.sin(toRadians(2 * M_sun))
-              + 0.000289 * Math.sin(toRadians(3 * M_sun));
-  // Apparent tropical longitude of Sun includes -20.49" (-0.00569°) annual aberration (Meeus Ch. 25)
-  const sunTropical = normalizeDegrees(L0_sun + C_sun - 0.00569);
-  const sunSidereal = normalizeDegrees(sunTropical - ayanamsa);
-
-  // Earth heliocentric position (opposite of Sun's geometric geocentric direction)
-  const earthSunDist = 1.000001018 * (1 - 0.016708634 * Math.cos(toRadians(M_sun)));
-  const earthHelioLon = normalizeDegrees(L0_sun + C_sun + 180);
-  const xEarth = earthSunDist * Math.cos(toRadians(earthHelioLon));
-  const yEarth = earthSunDist * Math.sin(toRadians(earthHelioLon));
+  const sunNow = sunGeometric(T);
+  const M_sun = sunNow.meanAnomaly;
+  // Apparent tropical longitude of the Sun with annual aberration
+  const sunTropical = normalizeDegrees(sunNow.longitude + SUN_ABERRATION);
 
   // 2. Moon Mean Longitude & Periodic Perturbations (Jean Meeus Ch. 47, Table 47.A)
   // NOTE: Eccentricity factor E applies ONLY to terms containing Sun's mean anomaly M_sun (once for ±M_sun, E² for ±2*M_sun).
@@ -525,8 +608,42 @@ function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRet
     + 0.003958 * Math.sin(toRadians(A1))
     + 0.001962 * Math.sin(toRadians(L_moon - F_moon))
     + 0.000318 * Math.sin(toRadians(A2));
-  const moonTropical = normalizeDegrees(L_moon + moonPerturbations);
+  let moonSmall = 0.39 + 0.14 * T - 0.24 * T * T;
+  for (const [d, m, mp, f, k] of MOON_SMALL_TERMS) moonSmall += k * Math.sin(toRadians(d * D_moon + m * M_sun + mp * M_moon + f * F_moon));
+  const moonTropical = normalizeDegrees(L_moon + moonPerturbations + moonSmall / 3600);
+  return { sunNow, sunTropical, moonTropical };
+}
+
+/** Sun and Moon alone (the same values as calculateSiderealLongitudes, about ten times faster): for Tithi, Nakshatra, Yoga, Sankranti. */
+export function calculateSunMoonSidereal(date: Date): { sun: number; moon: number; ayanamsa: number } {
+  const jd = getCalibratedEphemerisJulianDay(date);
+  const ayanamsa = getLahiriAyanamsha(jd);
+  const { sunTropical, moonTropical } = sunAndMoonTropical(getJulianCenturies(jd));
+  return { sun: normalizeDegrees(sunTropical - ayanamsa), moon: normalizeDegrees(moonTropical - ayanamsa), ayanamsa };
+}
+
+/**
+ * Multi-Century Astronomical Ephemeris Engine (1900–2150+)
+ * - Delta-T of `julian.ts` (measured values up to the present)
+ * - NASA JPL Standish Table 2a+2b (3000 BC – 3000 AD) 2:5 Jupiter–Saturn Great Inequality for Guru & Shani
+ * - Converts Tropical Coordinates to Sidereal (Nirayana) with Lahiri Ayanamsha (where nutation cancels identically)
+ */
+function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRetrograde'> {
+  const jd = getCalibratedEphemerisJulianDay(date);
+  const T = getJulianCenturies(jd);
+  const ayanamsa = getLahiriAyanamsha(jd);
+
+  // 1. and 2. Sun and Moon
+  const { sunNow, sunTropical, moonTropical } = sunAndMoonTropical(T);
+  const M_sun = sunNow.meanAnomaly;
+  const sunSidereal = normalizeDegrees(sunTropical - ayanamsa);
   const moonSidereal = normalizeDegrees(moonTropical - ayanamsa);
+
+  // Earth heliocentric position (opposite of Sun's geometric geocentric direction)
+  const earthSunDist = 1.000001018 * (1 - 0.016708634 * Math.cos(toRadians(M_sun))) + sumPulls(EARTH_DISTANCE_PULLS, T) / 206265;
+  const earthHelioLon = normalizeDegrees(sunNow.longitude + 180);
+  const xEarth = earthSunDist * Math.cos(toRadians(earthHelioLon));
+  const yEarth = earthSunDist * Math.sin(toRadians(earthHelioLon));
 
   // 3. True Geocentric Coordinates for All Planets (NASA JPL Standish Multi-Century Elements)
   // Mercury
@@ -538,7 +655,9 @@ function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRet
     252.25032350, 149472.67411175,
     77.45779628, 0.16047689,
     48.33076593, -0.12534081,
-    xEarth, yEarth
+    xEarth, yEarth,
+    0,
+    MERCURY_PERTURBATION
   );
 
   // Venus
@@ -550,7 +669,9 @@ function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRet
     181.97909950, 58517.81538729,
     131.60246718, 0.00268329,
     76.67984255, -0.27769418,
-    xEarth, yEarth
+    xEarth, yEarth,
+    0,
+    VENUS_PERTURBATION
   );
 
   // Mars
@@ -562,7 +683,9 @@ function _calculateBasePositions(date: Date): Omit<PlanetaryPositionsRaw, 'isRet
     -4.55343205, 19140.30268499,
     -23.94362959, 0.44441088,
     49.55953891, -0.29257343,
-    xEarth, yEarth
+    xEarth, yEarth,
+    0,
+    MARS_PERTURBATION
   );
 
   // Jupiter (NASA JPL Standish Table 2a + 2b 3000 BC – 3000 AD with 2:5 Great Inequality for 1900–2150+ Rashi accuracy)

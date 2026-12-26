@@ -3,12 +3,10 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../localization/i18n';
 import { findPersonalMuhurtas } from '../core/muhurta/muhurta_finder_engine';
-import { COMMERCIAL_PLANS, formatPlanPrice, getPlanBySku } from '../core/commerce/plans';
-import { buildProfileKey, entitlementService } from '../core/commerce/entitlementService';
+import { formatPlanPrice, getPlanBySku } from '../core/commerce/plans';
+import { adDocKey, buildProfileKey, entitlementService } from '../core/commerce/entitlementService';
 import { toolPassKey } from '../core/commerce/toolLocks';
-import { SmartBannerAd } from '../components/commerce/SmartBannerAd';
 import { WelcomeOnboardingModal } from '../components/commerce/WelcomeOnboardingModal';
-import { PaidAccountCaptureModal } from '../components/commerce/PaidAccountCaptureModal';
 import { KundaliPrintView } from '../components/jataka/KundaliPrintView';
 import { calculateBirthChart, parseDateTimeWithTimezone } from '../core/jataka/kundali_engine';
 
@@ -30,7 +28,7 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
     entitlementService.resetSandboxState();
   });
 
-  it('finds real auspicious Vivaha & Business Muhurtas excluding Rikta tithis & Amavasya', () => {
+  it('finds real auspicious Vivaha & Business Muhurtas from the published rules', () => {
     // Odisha gives no wedding day while Guru is in Simha (31 Oct 2026 - 25 Jan 2027); New Delhi does
     const inSimha = { eventType: 'vivaha' as const, startDate: new Date(2026, 10, 1), scanDays: 80, natalNakshatraIndex: 25, natalMoonSignIndex: 11 };
     expect(findPersonalMuhurtas({ ...inSimha, lat: 19.8135, lon: 85.8312 }).candidates).toHaveLength(0);
@@ -47,34 +45,23 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
     });
     expect(vivaha.scannedDays).toBe(90);
     expect(vivaha.candidates.length).toBeGreaterThan(0);
-    const forbiddenTithis = new Set([4, 9, 14, 19, 24, 29, 30]);
     for (const c of vivaha.candidates) {
-      expect(forbiddenTithis.has(c.tithiNum)).toBe(false);
-      expect(c.weekdayIndex).not.toBe(2); // No Tuesday
-      expect(c.weekdayIndex).not.toBe(6); // No Saturday
-      expect(c.score).toBeGreaterThanOrEqual(64);
+      // The published wedding lists leave out Krishna Chaturdashi and Amavasya, not Tuesday or Saturday
+      expect([29, 30]).not.toContain(c.tithiNum);
+      expect(['good', 'middling']).toContain(c.fit);
       expect(c.reasons.or.length).toBeGreaterThan(5);
       expect(c.reasons.hi.length).toBeGreaterThan(5);
       expect(c.reasons.en.length).toBeGreaterThan(5);
     }
   });
 
-  it('verifies commercial catalog India INR & Global USD pricing matches approved blueprint', () => {
-    const proAnnual = getPlanBySku('pro_annual')!;
-    const acharyaAnnual = getPlanBySku('acharya_annual')!;
-    const fullPdf = getPlanBySku('pdf_full_life')!;
-    const yearPdf = getPlanBySku('pdf_year_365')!;
-    const milanPdf = getPlanBySku('pdf_milan_3p')!;
-    expect(COMMERCIAL_PLANS.length).toBe(10);
-    expect(formatPlanPrice(proAnnual, 'INR')).toBe('₹499');
-    expect(formatPlanPrice(proAnnual, 'USD')).toBe('$24.99');
-    expect(formatPlanPrice(acharyaAnnual, 'INR')).toBe('₹2,999');
-    expect(formatPlanPrice(fullPdf, 'INR')).toBe('₹149');
-    expect(formatPlanPrice(yearPdf, 'INR')).toBe('₹99');
-    expect(formatPlanPrice(milanPdf, 'INR')).toBe('₹79');
+  it('writes the prices in rupees', () => {
+    expect(formatPlanPrice(getPlanBySku('pro_12m_999')!)).toBe('₹999');
+    expect(formatPlanPrice(getPlanBySku('pandit_both_12m_4499')!)).toBe('₹4,499');
+    expect(formatPlanPrice(getPlanBySku('pdf_full_life')!)).toBe('₹149');
   });
 
-  it('enforces Free vs Rewarded Ad vs Sachet vs PRO vs Acharya entitlements & Vault quotas', () => {
+  it('free, one ad, PRO and a pandit pass open what they should, and Kundalis are saved without a limit', () => {
     const key = buildProfileKey('Abhijit Parida', '2000-04-04', '00:15');
 
     // Guest Free baseline
@@ -84,10 +71,9 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
     expect(entitlementService.canAccessJatakaTab('kp')).toBe(false);
     expect(entitlementService.canExportKundaliPdf('short', key).allowed).toBe(false);
     expect(entitlementService.canExportKundaliPdf('full', key).allowed).toBe(false);
-    expect(entitlementService.canScanMuhurtaDays(7)).toBe(true);
+    expect(entitlementService.canScanMuhurtaDays(30)).toBe(true);
     expect(entitlementService.canScanMuhurtaDays(90)).toBe(false);
 
-    // Free vault quota = 1
     const r1 = entitlementService.saveVaultProfile({
       nativeName: 'Abhijit Parida',
       dob: '2000-04-04',
@@ -111,42 +97,27 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
       lon: 85.8312,
       tz: 5.5,
     });
-    expect(r2.ok).toBe(false);
-    expect(r2.reason).toBe('quota_exceeded');
+    expect(r2.ok).toBe(true);
+    expect(entitlementService.getState().vault.length).toBe(2);
 
     // Opt-in Rewarded Ad pass unlocks 1 advance tab & short PDF for 24h
     entitlementService.grantRewardedPass(toolPassKey('kundali:kp'), 24);
-    entitlementService.grantRewardedPass('short_pdf', 24);
+    entitlementService.grantRewardedPass(adDocKey('short_pdf', key), 24);
     expect(entitlementService.canAccessJatakaTab('kp')).toBe(true);
     expect(entitlementService.isToolOpen('kundali:jaimini', key)).toBe(false);
     const shortAccess = entitlementService.canExportKundaliPdf('short', key);
     expect(shortAccess.allowed).toBe(true);
     expect(shortAccess.via).toBe('rewarded');
 
-    // 3 Referrals grant 1 Free Full Life PDF Credit
-    entitlementService.recordReferralInvite();
-    entitlementService.recordReferralInvite();
-    const ref3 = entitlementService.recordReferralInvite();
-    expect(ref3.earnedCredit).toBe(true);
-    expect(entitlementService.canExportKundaliPdf('full', key).via).toBe('credit');
-    expect(entitlementService.consumeReferralPdfCredit(key)).toBe(true);
-    expect(entitlementService.canExportKundaliPdf('full', key).via).toBe('sachet');
-
-    // Soft sign-in preserves saved vault profiles
-    entitlementService.signInAccount({ provider: 'google', displayName: 'Abhijit', email: 'abhijit@example.com' });
-    expect(entitlementService.getState().account.isGuest).toBe(false);
-    expect(entitlementService.getState().vault.length).toBe(1);
-
-    // PRO Annual unlocks all tabs, ad-free, 90/365 Muhurta, 15 vault profiles, but NOT Acharya branding
-    entitlementService.applyVerifiedPlan('pro_annual', 'TEST-PRO-1', 'sandbox_preview');
+    // PRO: no ads, every tool, long search, but no own pandit name
+    entitlementService.applyVerifiedPlan('pro_12m_999', 'TEST-PRO-1', 'sandbox_preview');
     expect(entitlementService.isAdFree()).toBe(true);
     expect(entitlementService.isToolOpen('kundali:jaimini', key)).toBe(true);
     expect(entitlementService.canScanMuhurtaDays(365)).toBe(true);
-    expect(entitlementService.getVaultLimit()).toBe(15);
     expect(entitlementService.getActiveAcharyaBranding()).toBeNull();
 
-    // Acharya Annual unlocks 500 vault profiles & custom studio PDF branding
-    entitlementService.applyVerifiedPlan('acharya_annual', 'TEST-ACH-1', 'sandbox_preview');
+    // A pandit pass prints the own name on its page, and only there
+    entitlementService.applyVerifiedPlan('pandit_kundali_1m_399', 'TEST-ACH-1', 'sandbox_preview');
     entitlementService.updateAcharyaBranding({
       enabled: true,
       studioName: 'Shri Jagannath Jyotish Kendra',
@@ -154,35 +125,13 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
       phone: '+91 9861000000',
       address: 'Puri, Odisha',
     });
-    expect(entitlementService.getVaultLimit()).toBe(500);
-    expect(entitlementService.getActiveAcharyaBranding()?.studioName).toBe('Shri Jagannath Jyotish Kendra');
-  });
-
-  it('strictly hides SmartBannerAd on Japa Mala, Meditation, and PRO/Acharya accounts', () => {
-    localStorage.setItem('divyajyoti_lang', 'en');
-    const htmlMala = renderToStaticMarkup(
-      <I18nProvider><SmartBannerAd activeTab="mala" /></I18nProvider>
-    );
-    const htmlMed = renderToStaticMarkup(
-      <I18nProvider><SmartBannerAd activeTab="meditation" /></I18nProvider>
-    );
-    const htmlCal = renderToStaticMarkup(
-      <I18nProvider><SmartBannerAd activeTab="calendar" /></I18nProvider>
-    );
-    expect(htmlMala).toBe('');
-    expect(htmlMed).toBe('');
-    expect(htmlCal).toContain('Remove Ads');
-
-    entitlementService.applyVerifiedPlan('pro_annual', 'TEST-PRO-2', 'sandbox_preview');
-    const htmlCalPro = renderToStaticMarkup(
-      <I18nProvider><SmartBannerAd activeTab="calendar" /></I18nProvider>
-    );
-    expect(htmlCalPro).toBe('');
+    expect(entitlementService.getActiveAcharyaBranding('milan')).toBeNull();
+    expect(entitlementService.getActiveAcharyaBranding('kundali')?.studioName).toBe('Shri Jagannath Jyotish Kendra');
   });
 
   it('renders Acharya White-Label Studio Name & Phone directly on exported Kundali A4 PDF', () => {
     localStorage.setItem('divyajyoti_lang', 'en');
-    entitlementService.applyVerifiedPlan('acharya_annual', 'TEST-ACH-2', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('pandit_kundali_try_199', 'TEST-ACH-2', 'sandbox_preview');
     entitlementService.updateAcharyaBranding({
       enabled: true,
       studioName: 'Kalinga Jyotish Vidyapeeth',
@@ -202,12 +151,11 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
     expect(html).toContain('+91 9437000000');
   });
 
-  it('supports Guest Welcome Profile Photo & enforces Mandatory Account Capture on Paid Plan purchase', async () => {
+  it('keeps the own name and photo on the phone, and buying asks for no name, mail or phone', async () => {
     // 1. Fresh state starts in Guest Mode with welcomeSeen = false
     const initial = entitlementService.getState().account;
     expect(initial.isGuest).toBe(true);
     expect(initial.welcomeSeen).toBe(false);
-    expect(entitlementService.hasVerifiedPaidProfile()).toBe(false);
 
     // 2. Guest saves welcome screen profile photo + city + name while remaining Guest
     entitlementService.updateUserProfile({
@@ -223,47 +171,12 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
     expect(guestUpdated.displayName).toBe('Rohan');
     expect(guestUpdated.photoDataUrl).toContain('data:image/jpeg');
     expect(guestUpdated.welcomeSeen).toBe(true);
-    expect(entitlementService.hasVerifiedPaidProfile()).toBe(false);
 
-    // 3. Attempting paid plan while Guest triggers Mandatory Account Capture Handler
-    (globalThis as unknown as { window?: unknown; document?: unknown }).window = {
-      dispatchEvent: () => true,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      setTimeout: globalThis.setTimeout.bind(globalThis),
-      clearTimeout: globalThis.clearTimeout.bind(globalThis),
-    };
-    (globalThis as unknown as { document?: unknown }).document = {};
-
-    // Cancelled account capture aborts checkout safely without charging
-    let capturedSku = '';
-    entitlementService.registerAccountCaptureHandler(async (plan) => {
-      capturedSku = plan.sku;
-      return false;
-    });
-    const cancelledRes = await entitlementService.purchasePlan('pro_annual');
-    expect(capturedSku).toBe('pro_annual');
-    expect(cancelledRes.success).toBe(false);
-    expect(cancelledRes.cancelled).toBe(true);
-    expect(entitlementService.getActiveTier()).toBe('free');
-
-    // Completing account capture links verified user and completes paid plan checkout
-    entitlementService.registerAccountCaptureHandler(async () => {
-      entitlementService.signInAccount({
-        provider: 'google',
-        displayName: 'Rohan Das',
-        email: 'rohan@gmail.com',
-        homeCity: 'Puri',
-      });
-      return true;
-    });
-    const paidRes = await entitlementService.purchasePlan('pro_annual');
+    // 3. Buying goes straight to the shop
+    const paidRes = await entitlementService.purchasePlan('pro_1m_149');
     expect(paidRes.success).toBe(true);
-    expect(entitlementService.hasVerifiedPaidProfile()).toBe(true);
     expect(entitlementService.getActiveTier()).toBe('pro');
-
-    entitlementService.registerAccountCaptureHandler(null);
-    delete (globalThis as unknown as { document?: unknown }).document;
+    expect(entitlementService.getState().account.displayName).toBe('Rohan');
 
     // 4. Components stay cleanly SSR-safe across or, hi, en
     for (const lng of ['or', 'hi', 'en'] as const) {
@@ -272,7 +185,6 @@ describe('Commercial Engine, Cloud Vault, Acharya Branding & Personal Muhurta Fi
         renderToStaticMarkup(
           <I18nProvider>
             <WelcomeOnboardingModal open={true} onClose={() => {}} />
-            <PaidAccountCaptureModal />
           </I18nProvider>
         )
       ).not.toThrow();

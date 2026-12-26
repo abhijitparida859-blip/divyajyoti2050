@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, BellOff, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { DetailScreen } from '../ui/DetailScreen';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { BottomSheet } from '../ui/BottomSheet';
 import { SevaIcon } from '../layout/SevaIcons';
 import { Segments } from '../calendar/calendarUi';
@@ -21,8 +22,9 @@ import {
   type TithiYaadEntry,
   type TithiYaadKind,
 } from '../../core/family/tithiYaad';
-import { DAILY_DATA_CHANGED_EVENT, announceDailyChange, dailyPlace, dateKey, localDigits, longDate, whenWords } from '../../core/daily/dailyCommon';
+import { DAILY_DATA_CHANGED_EVENT, announceDailyChange, dailyPlace, localDigits, longDate, whenWords } from '../../core/daily/dailyCommon';
 import { ReminderPermissionCard } from './ReminderPermissionCard';
+import { useToday } from './useToday';
 import { FamilyTithiCard } from './FamilyTithiCard';
 
 const inputClass = 'min-h-[3rem] w-full rounded-2xl border border-dj-line bg-dj-surface-2 px-3 text-base text-dj-text placeholder:text-dj-muted';
@@ -77,7 +79,7 @@ export const TithiYaadScreen: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const { language } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const [entries, setEntries] = useState<TithiYaadEntry[]>(() => loadTithiYaad());
-  const today = useMemo(() => dateKey(new Date()), []);
+  const today = useToday();
   const { of, place } = useNextDates(entries, today);
   const [cardOpen, setCardOpen] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -277,6 +279,7 @@ export const TithiYaadScreen: React.FC<{ onClose: () => void }> = ({ onClose }) 
           </button>
         ))}
 
+      <SmartBannerAd page="calendar" place="family" />
       <BottomSheet
         open={draft !== null}
         onClose={() => setDraft(null)}

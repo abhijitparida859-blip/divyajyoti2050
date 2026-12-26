@@ -7,7 +7,7 @@
 //  • Gand Mool: the three pairs Ashlesha–Magha, Jyeshtha–Mula, Revati–Ashwini
 //  Checked against times published for New Delhi 2026 (src/tests/doshaWindows.test.tsx).
 // ============================================================================
-import { calculateSiderealLongitudes, normalizeDegrees } from '../astronomy/ephemeris';
+import { calculateSunMoonSidereal, normalizeDegrees } from '../astronomy/ephemeris';
 import { getCivilWeekday, getIstCivilDateParts } from '../astronomy/istTime';
 
 export type DoshaKind = 'panchak' | 'bhadra' | 'gandmool';
@@ -34,10 +34,10 @@ const DAY = 86400000;
 const NAK = 360 / 27;
 type Angle = { at: (ms: number) => number; perDay: number };
 
-const MOON: Angle = { at: (ms) => calculateSiderealLongitudes(new Date(ms)).moon, perDay: 13.176 };
+const MOON: Angle = { at: (ms) => calculateSunMoonSidereal(new Date(ms)).moon, perDay: 13.176 };
 const ELONGATION: Angle = {
   at: (ms) => {
-    const p = calculateSiderealLongitudes(new Date(ms));
+    const p = calculateSunMoonSidereal(new Date(ms));
     return normalizeDegrees(p.moon - p.sun);
   },
   perDay: 12.191,

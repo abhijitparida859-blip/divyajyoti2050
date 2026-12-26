@@ -401,5 +401,42 @@ function settle(g: Float32Array, w: number, h: number, fit: HandFit): HandFit {
 export function traceLines(gray: Float32Array, w: number, h: number, outline: HandFit): Record<RekhaKey, TracedLine> {
   const g = boxMean(gray, w, h, Math.max(1, Math.round(outline.scale * 0.004)));
   const fit = settle(g, w, h, outline);
-  return Object.fromEntries((Object.keys(LINE_PATH) as RekhaKey[]).map((k) => [k, traceWay(g, w, h, fit, LINE_PATH[k], REACH[k] ?? BAND)])) as Record<RekhaKey, TracedLine>;
+  const lines = Object.fromEntries((Object.keys(LINE_PATH) as RekhaKey[]).map((k) => [k, traceWay(g, w, h, fit, LINE_PATH[k], REACH[k] ?? BAND)])) as Record<RekhaKey, TracedLine>;
+  return oneNameEach(lines, w, h, fit.scale);
+}
+
+/** Two ways closer than this (units of the model) run on the same crease. */
+const SAME_CREASE = 0.03;
+
+/**
+ * One crease is one line. The strips of the thin lines cross those of others, so a piece of the fate line could be
+ * found a second time as the Mercury line: such a second find is taken back, the stronger one stays.
+ */
+export function oneNameEach(lines: Record<RekhaKey, TracedLine>, w: number, h: number, scale: number): Record<RekhaKey, TracedLine> {
+  const px = (p: [number, number]) => [p[0] * w, p[1] * h];
+  const gap = (p: [number, number], way: [number, number][]) => {
+    const [x, y] = px(p);
+    let best = Infinity;
+    for (let i = 1; i < way.length; i++) {
+      const [ax, ay] = px(way[i - 1]);
+      const [bx, by] = px(way[i]);
+      const l = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l));
+      best = Math.min(best, Math.hypot(ax + t * (bx - ax) - x, ay + t * (by - ay) - y));
+    }
+    return best / scale;
+  };
+  const out = { ...lines };
+  const thin: RekhaKey[] = ['bhagya', 'surya', 'vivaha', 'swasthya'];
+  for (const k of thin) {
+    const a = out[k];
+    if (!a.path.length) continue;
+    const twin = (Object.keys(out) as RekhaKey[]).some((o) => {
+      const b = out[o];
+      if (o === k || !b.path.length || (thin.includes(o) && b.cover * b.dark < a.cover * a.dark)) return false;
+      return a.path.filter((q) => gap(q, b.path) < SAME_CREASE).length > a.path.length / 2;
+    });
+    if (twin) out[k] = { cover: 0, reach: 0, dark: 0, gaps: 0, path: [] };
+  }
+  return out;
 }

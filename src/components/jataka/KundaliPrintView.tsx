@@ -38,7 +38,7 @@ import { buildMahaPages, MAHA_CONTENTS, MahaContents } from './KundaliMahaPages'
 import { yogasNotFormed } from '../../core/jataka/yogaRules';
 import { YearScoreMap } from './KundaliYearScoreMap';
 import { useCommerce } from '../../core/commerce/useCommerce';
-import { entitlementService } from '../../core/commerce/entitlementService';
+import { buildProfileKey, entitlementService } from '../../core/commerce/entitlementService';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
@@ -171,7 +171,9 @@ export const KundaliPrintView: React.FC<Props> = ({
 }) => {
   const { language, tRashi, tGraha, tNakshatra, formatNumber } = useI18n();
   useCommerce();
-  const acharyaBrand = entitlementService.getActiveAcharyaBranding();
+  // The pandit's name is printed when this very book comes from a pandit pass
+  const bookOf = buildProfileKey(chartData.nativeName, chartData.dateTime.slice(0, 10), chartData.dateTime.slice(11, 16));
+  const acharyaBrand = entitlementService.getActiveAcharyaBranding('kundali', entitlementService.canExportKundaliPdf(mode, bookOf, chosenYear));
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 

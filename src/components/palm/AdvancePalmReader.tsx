@@ -1,6 +1,6 @@
 // Palm page (`#palm`), rebuilt 18 Dec 2026 (owner: "hame koi jhoot nehi bolna hai").
 //
-// Welcome → camera scan (PalmScanScreen: dashed hand outline, scan hum, shutter) or a gallery
+// Welcome → camera scan (PalmScanScreen: outline of a hand, scan hum, shutter) or a gallery
 // photo or filling by hand → home with the 3D hand, plain counts and six option cards; each
 // option opens its tools on a full screen. Every item says whether the photo guessed it or the
 // user picked it, every meaning names its book (palmSources.ts), and nothing gives an age, an
@@ -19,6 +19,8 @@ import { analyzePalmImage, type AutoPalm } from './palmAutoScan';
 import { Palm3D } from './PalmHero3D';
 import { PalmScanScreen, type ScanAnalyzeResult } from './PalmScanScreen';
 import { ViralPalmCardModal } from './ViralPalmCardModal';
+import { isUnnamed } from '../settings/ProfileFace';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { PalmPatrikaPdfModal, type PalmPdfItem } from './PalmPatrikaPdfModal';
 import type { ParvatKey, RekhaKey } from './palmShastra1';
 import {
@@ -228,7 +230,8 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
       }
       const r = readingFromScan(ap, h, await smallPhoto(url));
       if (ap.hand && ap.hand !== h) r.seenHand = ap.hand;
-      return { result: { ok: true }, reading: r };
+      const lines = REKHA_KEYS.filter(k => ap.lines[k] && r.rekha[k].visible !== 'absent').map(key => ({ key, path: ap.lines[key].path }));
+      return { result: { ok: true, lines }, reading: r };
     } catch {
       return { result: { ok: false, message: T({ or: 'ଫଟୋ ପଢ଼ି ହେଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।', hi: 'फोटो पढ़ी नहीं जा सकी। फिर कोशिश करें।', en: "Couldn't read the photo. Try again." }) } };
     }
@@ -287,7 +290,8 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
     return formatNumber(`${dd}-${m}-${y}`);
   };
 
-  const name = (commerce.vault?.[0]?.nativeName || '').trim() || T({ or: 'ମୋ ହାତ', hi: 'मेरी हथेली', en: 'My palm' });
+  // The user's own name from the profile, never the name of a saved Kundali: that may be somebody else
+  const name = (isUnnamed(commerce.account) ? '' : commerce.account.displayName.trim()) || T({ or: 'ମୋ ହାତ', hi: 'मेरी हथेली', en: 'My palm' });
 
   // Only lines and mounts the photo measured or the user picked are drawn on the 3D hand.
   const hero3D = (r: PalmReading | null, tall?: boolean) => {
@@ -610,6 +614,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           on3D={() => setReal3D(true)}
         />
       )}
+      {shown && <div className="px-3"><SmartBannerAd page="palm" place="page" /></div>}
     </PalmLookPage>
   ) : (
     <div className="mx-auto w-full max-w-xl space-y-3 px-3 pb-4 pt-3">
@@ -642,6 +647,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           onSources={() => setTool('sources')}
         />
       )}
+      {shown && <SmartBannerAd page="palm" place="page" />}
     </div>
   );
 
@@ -664,6 +670,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
         createPortal(
           <PalmScanScreen
             lang={lang}
+            look={look}
             hand={hand}
             onHandChange={setHand}
             analyze={async url => {
@@ -692,7 +699,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           onClose={() => setPdfOpen(false)}
           nativeName={name}
           handLabel={T(HAND_LABEL[reading.hand])}
-          dateLabel={reading.date}
+          dateLabel={fmtDate(reading.date)}
           summary={readingSummary(lang, reading)}
           palmPhotoUrl={reading.photo}
           {...pdfData}
@@ -708,8 +715,8 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
           shapeLabel={itemOrigin(reading, 'shape:hasta') === 'none' ? '' : reading.shape.hasta === 'akasha' ? T({ or: 'ସାମୁଦ୍ରିକ ପରମ୍ପରା', hi: 'सामुद्रिक परंपरा', en: 'Samudrika tradition' }) : T(HASTA_SHAPE[reading.shape.hasta].name)}
           summary={readingSummary(lang, reading)}
           lines={cardLines}
-          sourcesLine={T({ or: 'ଅର୍ଥର ଗ୍ରନ୍ଥ: ବୃହତ୍ ସଂହିତା · କାଇରୋ (୧୯୧୬)', hi: 'अर्थ के ग्रंथ: बृहत् संहिता · कीरो (1916)', en: 'Meanings from: Brihat Samhita · Cheiro (1916)' })}
-          dateLabel={reading.date}
+          sourcesLine={T({ or: 'ଅର୍ଥର ଗ୍ରନ୍ଥ: ବୃହତ୍ ସଂହିତା · କାଇରୋ (୧୯୧୬)', hi: 'अर्थ के ग्रंथ: बृहत् संहिता · कीरो (१९१६)', en: 'Meanings from: Brihat Samhita · Cheiro (1916)' })}
+          dateLabel={fmtDate(reading.date)}
           palmPhotoUrl={reading.photo}
         />
       )}

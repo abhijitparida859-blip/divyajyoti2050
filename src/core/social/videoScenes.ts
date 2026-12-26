@@ -20,7 +20,7 @@ import { getOriginalTrackDef } from '../audio/originalMusicScore';
 import { getOfficialAppBrandName, getWishOccasionMeta, type LangCode, type TrilingualString, type WishOccasionId } from './royalWishCatalog';
 import { getDailyGreetingPreset, getScenicFrameById, localizeClockForScenic, type DailyGreetingId } from './scenicFramesCatalog';
 import { drawScenicLandscape } from './scenicCanvasPainter';
-import { coupleNameHint, festivalGreetingTitle } from './posterContent';
+import { coupleNameHint, defaultBlessingOf, festivalGreetingTitle, isSolemnDay, topLineOf } from './posterContent';
 import {
   drawDiya,
   drawFlower,
@@ -61,6 +61,8 @@ export interface SceneVideoInput {
   gitaReference?: string;
   headline?: string;
   blessing?: string;
+  /** English name of the festival the video is for. */
+  festivalNameEn?: string;
   recipientName?: string;
   partnerOneName?: string;
   partnerTwoName?: string;
@@ -118,6 +120,8 @@ export interface SceneWords {
   day: string;
   monthYear: string;
   dateLine: string;
+  /** Time and place of an invitation (housewarming, naming); empty for every other video. */
+  event: string;
   tithi: string;
   rows: { label: string; value: string; bad?: boolean }[];
   sender: string;
@@ -142,8 +146,9 @@ export function sceneWords(s: SceneVideoInput): SceneWords {
   const kind = s.occasion === 'panchang' ? 'panchang' : s.occasion === 'anniversary' ? 'couple' : 'greeting';
   const fest = s.occasion === 'festival' ? d.festivals?.[0] : undefined;
   const festTitle = fest ? festivalGreetingTitle(lang === 'or' ? fest.nameOr : lang === 'hi' ? fest.nameHi : fest.nameEn, fest.nameEn, lang) : '';
+  const festEn = s.festivalNameEn || fest?.nameEn || '';
   const headline = (s.headline || '').trim() || festTitle || (preset ? preset.headline[lang] : meta.defaultHeadline[lang]);
-  const blessing = (s.blessing || '').trim() || (preset ? preset.blessing[lang] : meta.defaultBlessing[lang]);
+  const blessing = (s.blessing || '').trim() || (preset ? preset.blessing[lang] : defaultBlessingOf(s.occasion, festEn, lang));
   const p1 = (s.partnerOneName || '').trim() || coupleNameHint(s.occasion, 1, lang);
   const p2 = (s.partnerTwoName || '').trim() || coupleNameHint(s.occasion, 2, lang);
   const rise = d.panjika?.sunrise ? (lang === 'en' ? d.panjika.sunrise : localizeClockForScenic(d.panjika.sunrise, lang)) : '';
@@ -154,7 +159,7 @@ export function sceneWords(s: SceneVideoInput): SceneWords {
   if (rahu) rows.push({ label: tr(lang, 'ରାହୁ କାଳ', 'राहु काल', 'Rahu Kaal'), value: rahu, bad: true });
   const gita = s.gitaMeaning || s.gitaSanskrit || '';
   const sender = (s.senderName || '').trim()
-    ? `${s.occasion === 'shraddhanjali' ? tr(lang, 'ଶ୍ରଦ୍ଧାଞ୍ଜଳି', 'श्रद्धावनत', 'In loving memory') : tr(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभेच्छु', 'Warm wishes from')}: ${(s.senderName || '').trim()}`
+    ? `${s.occasion === 'festival' && isSolemnDay(festEn) ? tr(lang, 'ସାଦର', 'सादर', 'With respect') : s.occasion === 'shraddhanjali' ? tr(lang, 'ଶ୍ରଦ୍ଧାଞ୍ଜଳି', 'श्रद्धावनत', 'In loving memory') : tr(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभेच्छु', 'Warm wishes from')}: ${(s.senderName || '').trim()}`
     : '';
   const appName = getOfficialAppBrandName(lang, s.stateEn);
   return {
@@ -163,7 +168,7 @@ export function sceneWords(s: SceneVideoInput): SceneWords {
       ? preset.shortLabel[lang]
       : s.occasion === 'panchang'
         ? tr(lang, `ଶୁଭ ${wd}`, `शुभ ${wd}`, `Happy ${wd}`)
-        : (meta.topMantra[lang].split('•')[0] || '').replace(/[॥|]/g, '').trim(),
+        : (topLineOf(s.occasion, festEn, lang).split('•')[0] || '').replace(/[॥|]/g, '').trim(),
     title: kind === 'panchang' ? s.tithiLabel : kind === 'couple' ? `${p1} & ${p2}` : headline,
     name: kind === 'greeting' ? (s.recipientName || '').trim() : kind === 'couple' ? headline : '',
     body: kind === 'panchang' ? gita : blessing,
@@ -171,6 +176,7 @@ export function sceneWords(s: SceneVideoInput): SceneWords {
     day,
     monthYear,
     dateLine,
+    event: meta.needsVenueTime ? [s.eventTimeStr, s.eventVenue].map((x) => (x || '').trim()).filter(Boolean).join('  •  ') : '',
     tithi: s.tithiLabel,
     rows,
     sender,
@@ -521,9 +527,10 @@ function deepjyoti(ctx: Ctx, W: number, H: number, t: number, w: SceneWords, img
   const oRow = (bad?: boolean): TextOpts => ({ size: 32, min: 22, family: SANS, weight: '600', color: bad ? '#ffa8a8' : '#ffffff', maxW: inner - 60, maxLines: 1 });
   const oName: TextOpts = { size: 42, min: 28, family: SERIF, weight: '700', color: '#ffffff', maxW: inner - 60, maxLines: 2 };
   const oBody: TextOpts = { size: 29, min: 21, family: SERIF, weight: '600', color: '#fff3e0', maxW: inner - 80, maxLines: 4, lead: 1.35 };
+  const oEvent: TextOpts = { size: 34, min: 24, family: SANS, weight: '700', color: '#ffe08a', maxW: inner - 60, maxLines: 3, lead: 1.25 };
   const mid =
     w.kind === 'panchang' ? w.rows.reduce((a, r) => a + 8 + textHeight(ctx, `${r.label} ${r.value}`, oRow(r.bad)), 0) : w.name ? 6 + textHeight(ctx, w.name, oName) : 0;
-  const cardH = 30 + textHeight(ctx, w.dateLine, oDate) + 6 + textHeight(ctx, w.title, oTitle) + mid + (w.body ? 18 + textHeight(ctx, w.body, oBody) : 0) + 34;
+  const cardH = 30 + textHeight(ctx, w.dateLine, oDate) + 6 + textHeight(ctx, w.title, oTitle) + mid + (w.body ? 18 + textHeight(ctx, w.body, oBody) : 0) + (w.event ? 16 + textHeight(ctx, w.event, oEvent) : 0) + 34;
   if (cp > 0) {
     ctx.save();
     ctx.globalAlpha = cp;
@@ -544,7 +551,8 @@ function deepjyoti(ctx: Ctx, W: number, H: number, t: number, w: SceneWords, img
   } else if (w.name) {
     y = wordsIn(ctx, w.name, cx, y + 6, oName, 4.4, t, 0.15);
   }
-  wordsIn(ctx, w.body, cx, y + 18, oBody, 5.6, t, 0.07);
+  y = wordsIn(ctx, w.body, cx, y + 18, oBody, 5.6, t, 0.07);
+  if (w.event) fadeText(ctx, w.event, cx, y + 16, oEvent, span(t, 5.0, 5.6));
   wordsIn(ctx, w.sender, cx, Math.min(cardY + cardH + 24, footTop(H) - 90), { size: 36, min: 24, family: SERIF, weight: '700', color: '#ffe08a', maxW: inner, maxLines: 2 }, 7.2, t, 0.15);
   endCard(ctx, W, H, w, img, ease(span(t, 8.6, 9.3)));
   ctx.fillStyle = `rgba(0,0,0,${1 - ease(span(t, 0, 0.5))})`;
@@ -577,7 +585,8 @@ function pushpdwar(ctx: Ctx, W: number, H: number, t: number, w: SceneWords, img
   let y = wordsIn(ctx, w.kind === 'panchang' ? w.kicker : w.title, cx, H * 0.48 + 22, { size: 46, min: 30, family: DISPLAY, weight: '400', color: '#ffe08a', maxW: inner, maxLines: 2, lead: 1.15 }, 3.0, t, 0.2);
   y = wordsIn(ctx, w.kind === 'panchang' ? w.title : w.name, cx, y + 4, { size: 42, min: 28, family: SERIF, weight: '700', color: '#ffffff', maxW: inner, maxLines: 2 }, 3.9, t, 0.18);
   y = wordsIn(ctx, w.body, cx, y + 10, { size: 27, min: 21, family: SANS, weight: '500', color: '#ffe3ec', maxW: inner - 20, maxLines: 3, lead: 1.35 }, 4.6, t, 0.06);
-  y = wordsIn(ctx, w.dateLine, cx, y + 8, { size: 26, min: 20, family: SANS, weight: '600', color: '#f6d9a8', maxW: inner, maxLines: 1 }, 6.4, t, 0.1);
+  y = wordsIn(ctx, w.dateLine, cx, y + 8, { size: 26, min: 20, family: SANS, weight: '600', color: '#f6d9a8', maxW: inner, maxLines: 1 }, w.event ? 5.2 : 6.4, t, 0.1);
+  if (w.event) y = fadeText(ctx, w.event, cx, y + 8, { size: 34, min: 24, family: SANS, weight: '700', color: '#ffffff', maxW: inner, maxLines: 3, lead: 1.25 }, span(t, 5.6, 6.2));
   wordsIn(ctx, w.sender, cx, Math.min(y + 8, footTop(H) - 80), { size: 30, min: 21, family: SANS, weight: '700', color: '#ffd27a', maxW: inner, maxLines: 2 }, 7.0, t, 0.12);
   petals(ctx, W, H, t, 14, 8, 220, 18, 0.9);
   const open = ease(span(t, 0.4, 2.0));
@@ -632,7 +641,8 @@ function patang(ctx: Ctx, W: number, H: number, t: number, w: SceneWords, img: S
   const oD: TextOpts = { size: 32, min: 22, family: SANS, weight: '600', color: '#ffffff', maxW: inner - 40, maxLines: 1 };
   const oB: TextOpts = { size: 27, min: 21, family: SANS, weight: '500', color: '#ffe8cc', maxW: inner - 60, maxLines: 4, lead: 1.35 };
   const oS: TextOpts = { size: 32, min: 22, family: SERIF, weight: '700', color: '#ffe08a', maxW: inner - 40, maxLines: 2 };
-  const ph = 26 + textHeight(ctx, w.dateLine, oD) + (w.body ? 8 + textHeight(ctx, w.body, oB) : 0) + (w.sender ? 8 + textHeight(ctx, w.sender, oS) : 0) + 26;
+  const oE: TextOpts = { size: 34, min: 24, family: SANS, weight: '700', color: '#ffe08a', maxW: inner - 40, maxLines: 3, lead: 1.25 };
+  const ph = 26 + textHeight(ctx, w.dateLine, oD) + (w.event ? 6 + textHeight(ctx, w.event, oE) : 0) + (w.body ? 8 + textHeight(ctx, w.body, oB) : 0) + (w.sender ? 8 + textHeight(ctx, w.sender, oS) : 0) + 26;
   const pTop = footTop(H) - ph - 8;
   const bp = ease(span(t, 4.8, 5.6));
   if (bp > 0) {
@@ -644,6 +654,7 @@ function patang(ctx: Ctx, W: number, H: number, t: number, w: SceneWords, img: S
     ctx.restore();
   }
   let y = wordsIn(ctx, w.dateLine, cx, pTop + 26, oD, 5.0, t, 0.12);
+  if (w.event) y = fadeText(ctx, w.event, cx, y + 6, oE, span(t, 5.2, 5.8));
   y = wordsIn(ctx, w.body, cx, y + 8, oB, 5.5, t, 0.06);
   wordsIn(ctx, w.sender, cx, y + 8, oS, 7.0, t, 0.15);
   endCard(ctx, W, H, w, img, ease(span(t, 8.6, 9.3)));
@@ -687,7 +698,8 @@ function status3(ctx: Ctx, W: number, H: number, t: number, w: SceneWords, img: 
     } else {
       y = drawText(ctx, w.title, cx, y + 40, { size: 84, min: 44, family: DISPLAY, weight: '400', color: '#ffffff', maxW: inner, maxLines: 3, lead: 1.15 });
       y = drawText(ctx, w.name, cx, y + 10, { size: 54, min: 32, family: SERIF, weight: '700', color: '#ffd43b', maxW: inner, maxLines: 2 });
-      drawText(ctx, w.dateLine, cx, y + 16, { size: 36, min: 24, family: SANS, weight: '600', color: '#ffe3c2', maxW: inner, maxLines: 1 });
+      y = drawText(ctx, w.dateLine, cx, y + 16, { size: 36, min: 24, family: SANS, weight: '600', color: '#ffe3c2', maxW: inner, maxLines: 1 });
+      if (w.event) drawText(ctx, w.event, cx, y + 14, { size: 38, min: 26, family: SANS, weight: '700', color: '#ffd27a', maxW: inner, maxLines: 3, lead: 1.25 });
     }
     ctx.restore();
   }
@@ -700,6 +712,8 @@ function status3(ctx: Ctx, W: number, H: number, t: number, w: SceneWords, img: 
   }
   let y = wordsIn(ctx, w.body, cx, H * 0.2, { size: 40, min: 26, family: SERIF, weight: '600', color: '#fff3e0', maxW: inner - 20, maxLines: 6, lead: 1.4 }, 6.6, t, 0.08);
   if (w.bodyRef) y = fadeText(ctx, w.bodyRef, cx, y + 16, { size: 32, min: 24, family: SANS, weight: '700', color: '#ffd27a', maxW: inner, maxLines: 1 }, span(t, 7.8, 8.2));
+  // The time and place stay to be read to the end of the video
+  if (w.event) y = fadeText(ctx, w.event, cx, y + 20, { size: 36, min: 24, family: SANS, weight: '700', color: '#ffd27a', maxW: inner, maxLines: 3, lead: 1.25 }, span(t, 7.2, 7.8));
   wordsIn(ctx, w.sender, cx, y + 28, { size: 38, min: 24, family: SERIF, weight: '700', color: '#ffe08a', maxW: inner, maxLines: 2 }, 8.0, t, 0.12);
   endCard(ctx, W, H, w, img, ease(span(t, 8.6, 9.3)));
 }

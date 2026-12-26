@@ -1,18 +1,48 @@
-// Does the hand sit inside the dashed outline? Pure maths on a small camera frame, so the scan
-// screen can take the photo by itself once the hand fits and holds still (owner, 18 Dec 2026:
-// "dash dash … usi ke under show karega tab uska haat scan hoga").
-import { skinMask, toGray, type Img } from './palmPixel';
-
-/** The dashed hand outline, as parts of the frame (0..1). Same box the SVG outline is drawn in. */
-export const GUIDE_BOX = { x0: 0.16, y0: 0.1, x1: 0.84, y1: 0.9 } as const;
+// Does the hand lie inside the drawn hand? Pure maths on a small camera frame, so the scan screen can take the
+// photo by itself once the hand fits and holds still (owner, 18 Dec 2026). Since 26 Dec 2026 the guide is the
+// outline of a real hand, so the skin is compared with that shape and no longer with a box.
+import { skinMask, toGray, type Box, type Img } from './palmPixel';
 
 export type FitState = 'none' | 'dark' | 'far' | 'off' | 'ok';
 
+/** The drawn hand on a frame of the camera: its cells and the box round them (both in cells). */
+export interface FitGuide {
+  mask: Uint8Array;
+  box: Box;
+}
+
+/** The cells of a w x h frame that lie inside the outline (points in shares of the frame, 0..1). */
+export function guideOf(outline: readonly (readonly [number, number])[], w: number, h: number): FitGuide {
+  const mask = new Uint8Array(w * h);
+  const box: Box = { x0: w, y0: h, x1: 0, y1: 0 };
+  for (let y = 0; y < h; y++) {
+    const py = (y + 0.5) / h;
+    const cuts: number[] = [];
+    outline.forEach(([ax, ay], i) => {
+      const [bx, by] = outline[(i + 1) % outline.length];
+      if (ay > py !== by > py) cuts.push(ax + ((py - ay) / (by - ay)) * (bx - ax));
+    });
+    cuts.sort((a, b) => a - b);
+    for (let x = 0; x < w; x++) {
+      const px = (x + 0.5) / w;
+      if (cuts.filter(c => c < px).length % 2 === 0) continue;
+      mask[y * w + x] = 1;
+      box.x0 = Math.min(box.x0, x);
+      box.y0 = Math.min(box.y0, y);
+      box.x1 = Math.max(box.x1, x + 1);
+      box.y1 = Math.max(box.y1, y + 1);
+    }
+  }
+  return { mask, box };
+}
+
 export interface FitResult {
   state: FitState;
-  /** Share of the outline box covered by skin (0..1). */
-  inside: number;
-  /** Share of the area outside the box covered by skin (0..1). */
+  /** Share of the drawn hand that is covered by skin (0..1). */
+  filled: number;
+  /** Share of the place between and beside the fingers, inside the box, that is skin (0..1). */
+  between: number;
+  /** Share of the frame outside the box that is skin (0..1). */
   outside: number;
   /** Mean brightness of the frame (0..255). */
   light: number;
@@ -21,48 +51,38 @@ export interface FitResult {
 /** Limits, kept together so the test reads them too. */
 export const FIT_LIMITS = {
   minLight: 45,
-  minInside: 0.12,
-  okInside: 0.38,
+  minFilled: 0.25,
+  okFilled: 0.72,
+  maxBetween: 0.55,
   maxOutside: 0.22,
 } as const;
 
-export function checkFit(img: Img, box: { x0: number; y0: number; x1: number; y1: number } = GUIDE_BOX): FitResult {
+export function checkFit(img: Img, guide: FitGuide): FitResult {
   const { width: w, height: h } = img;
-  const mask = skinMask(img);
+  const skin = skinMask(img);
   const gray = toGray(img);
-  const bx0 = Math.round(box.x0 * w);
-  const bx1 = Math.round(box.x1 * w);
-  const by0 = Math.round(box.y0 * h);
-  const by1 = Math.round(box.y1 * h);
-  let inSkin = 0;
-  let inN = 0;
-  let outSkin = 0;
-  let outN = 0;
+  const { mask, box } = guide;
+  const on = [0, 0, 0];
+  const all = [0, 0, 0];
   let light = 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       light += gray[i];
-      const inBox = x >= bx0 && x < bx1 && y >= by0 && y < by1;
-      if (inBox) {
-        inN++;
-        inSkin += mask[i];
-      } else {
-        outN++;
-        outSkin += mask[i];
-      }
+      const part = mask[i] ? 0 : x >= box.x0 && x < box.x1 && y >= box.y0 && y < box.y1 ? 1 : 2;
+      all[part]++;
+      on[part] += skin[i];
     }
   }
-  const inside = inN ? inSkin / inN : 0;
-  const outside = outN ? outSkin / outN : 0;
+  const [filled, between, outside] = on.map((n, i) => (all[i] ? n / all[i] : 0));
   const meanLight = w * h ? light / (w * h) : 0;
   let state: FitState;
   if (meanLight < FIT_LIMITS.minLight) state = 'dark';
-  else if (inside < FIT_LIMITS.minInside) state = 'none';
-  else if (outside > FIT_LIMITS.maxOutside) state = 'off';
-  else if (inside < FIT_LIMITS.okInside) state = 'far';
+  else if (filled < FIT_LIMITS.minFilled) state = 'none';
+  else if (outside > FIT_LIMITS.maxOutside || between > FIT_LIMITS.maxBetween) state = 'off';
+  else if (filled < FIT_LIMITS.okFilled) state = 'far';
   else state = 'ok';
-  return { state, inside, outside, light: meanLight };
+  return { state, filled, between, outside, light: meanLight };
 }
 
 /** Mean absolute difference of two gray frames of the same size (0..255). */

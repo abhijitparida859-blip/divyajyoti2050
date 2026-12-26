@@ -28,9 +28,15 @@ const GROUPS: { id: string; title: Tri; rows: { name: string; what: Tri; licence
     id: 'books',
     title: { or: 'ଗ୍ରନ୍ଥ', hi: 'ग्रंथ', en: 'Books' },
     rows: [
-      { name: 'Brihat Jataka, tr. N. Chidambaram Iyer (1885)', what: { or: 'ବଡ଼ କୁଣ୍ଡଳୀ ପୁସ୍ତକ', hi: 'बड़ी कुण्डली पुस्तक', en: 'The big Kundali book' }, licence: 'Public domain' },
-      { name: 'Brihat Samhita, tr. N. Chidambaram Iyer (1884)', what: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm reading' }, licence: 'Public domain' },
+      { name: 'Brihat Jataka, tr. N. Chidambaram Iyer (1885)', what: { or: 'ବଡ଼ କୁଣ୍ଡଳୀ ପୁସ୍ତକ, ଗ୍ରହଙ୍କ ରଙ୍ଗ ଓ ଦିଗ, ଲଗ୍ନ', hi: 'बड़ी कुण्डली पुस्तक, ग्रहों के रंग और दिशा, लग्न', en: 'The big Kundali book, colours and directions of the planets, Lagna' }, licence: 'Public domain' },
+      { name: 'Brihat Samhita, tr. N. Chidambaram Iyer (1884)', what: { or: 'ହସ୍ତରେଖା, ରାଶିଫଳ, ହୋରାର କାମ', hi: 'हस्तरेखा, राशिफल, होरा के काम', en: 'Palm reading, Rashifal, works of the Hora' }, licence: 'Public domain' },
+      { name: 'Brahma Vaivarta Purana, Brahma Khanda', what: { or: 'ତିଥି ଅନୁସାରେ ଖାଇବା ନିୟମ', hi: 'तिथि के अनुसार खान-पान', en: 'Food rule by Tithi' }, licence: 'Read for facts' },
+      { name: 'Muhurta Chintamani, Daivagya Rama; tika of Mahidhar Sharma', what: { or: 'ହୋରା, ଦିଗଶୂଳ, ଲଗ୍ନ', hi: 'होरा, दिशाशूल, लग्न', en: 'Hora, Dishashool, Lagna' }, licence: 'Read for facts' },
       { name: 'Cheiro, Palmistry for All (1916)', what: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm reading' }, licence: 'Public domain' },
+      { name: 'Brihat Stotra Ratnakara, Nirnayasagar Press (1912)', what: { or: 'ସ୍ତୋତ୍ରର ପାଠ ଯାଞ୍ଚ', hi: 'स्तोत्रों के पाठ की जाँच', en: 'Check of the stotra texts' }, licence: 'Public domain' },
+      { name: 'Works of Sri Sankaracharya, vol. 18, Vani Vilas Press (1910)', what: { or: 'ସ୍ତୋତ୍ରର ପାଠ ଯାଞ୍ଚ', hi: 'स्तोत्रों के पाठ की जाँच', en: 'Check of the stotra texts' }, licence: 'Public domain' },
+      { name: 'Pancharatna Gita, Durga Saptashati, Vedic Sukta Sangrah, Ramcharitmanas, Hanuman Chalisa', what: { or: 'ଗୀତା, ମନ୍ତ୍ର ଓ ସୂକ୍ତର ପାଠ ଯାଞ୍ଚ', hi: 'गीता, मंत्र और सूक्तों के पाठ की जाँच', en: 'Check of the Gita, mantra and sukta texts' }, licence: 'Gita Press, Gorakhpur' },
+      { name: 'Nitya Karma Puja Prakash', what: { or: 'ପୂଜା ସାମଗ୍ରୀ ଓ ବିଧିର ଯାଞ୍ଚ', hi: 'पूजा सामग्री और विधि की जाँच', en: 'Check of the puja items and steps' }, licence: 'Gita Press, Gorakhpur' },
     ],
   },
   {
@@ -55,7 +61,7 @@ export const DATA_NOTE: { title: Tri; lines: Tri[] } = {
   title: { or: 'ଉତ୍ତର କେଉଁଠାରୁ ଆସେ', hi: 'जवाब कहाँ से आते हैं', en: 'Where the answers come from' },
   lines: [
     {
-      or: 'ଏହି ଆପରେ AI କୌଣସି ଉତ୍ତର ତିଆରି କରେ ନାହିଁ। ପଞ୍ଚାଙ୍ଗ, କୁଣ୍ଡଳୀ ଓ ମିଳନର ଅଙ୍କ ଆପଣଙ୍କ ଫୋନ୍ ଗଣିତର ସୂତ୍ରରୁ ବାହାର କରେ।',
+      or: 'ଏହି ଆପରେ AI କୌଣସି ଉତ୍ତର ତିଆରି କରେ ନାହିଁ। ପଞ୍ଚାଙ୍ଗ, କୁଣ୍ଡଳୀ ଓ ମେଳକର ଅଙ୍କ ଆପଣଙ୍କ ଫୋନ୍ ଗଣିତର ସୂତ୍ରରୁ ବାହାର କରେ।',
       hi: 'इस ऐप में AI कोई जवाब नहीं बनाता। पंचांग, कुण्डली और मिलान के अंक आपका फ़ोन गणित के सूत्रों से निकालता है।',
       en: 'No AI makes up answers in this app. Your phone works out the numbers of the Panchang, Kundali and matching from formulas.',
     },

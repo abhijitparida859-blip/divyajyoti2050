@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
-import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { useAdPdf } from '../commerce/useAdPdf';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
+import { dayLabel } from '../../core/ui/dayLabel';
 import { BookScreen } from '../book/BookScreen';
 import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
 import { APP_PLAY_STORE_URL } from '../../core/appLinks';
@@ -84,6 +84,8 @@ interface Props {
   grahaFreqLabel?: string;
   grahaMantra?: string;
   grahaAdvice?: string;
+  /** The graha was picked from a Kundali, not from today's nakshatra. */
+  fromKundali?: boolean;
 }
 
 export const DhyanaCertificateModal: React.FC<Props> = ({
@@ -104,43 +106,38 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
   grahaFreqLabel,
   grahaMantra,
   grahaAdvice,
+  fromKundali = false,
 }) => {
   const { language, formatNumber } = useI18n();
-  useCommerce();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
   const [theme, setTheme] = useState<CertThemeKey>(mode === 'graha_rx' ? 'saffron' : 'indigo');
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [rewardOpen, setRewardOpen] = useState(false);
-  const [pendingWhatsApp, setPendingWhatsApp] = useState(false);
   const certRef = useRef<HTMLDivElement>(null);
 
   const [notice, setNotice] = useState<{ good: boolean; text: string } | null>(null);
 
   const certKey = `dhyana|${mode}|${dateLabel}|${(practitionerName || 'sadhaka').trim().toLowerCase()}`;
-  const diplomaAccess = entitlementService.getDhyanaCertificateAccess(certKey);
-  const grahaUnlocked = entitlementService.canUseGrahaDhyana();
-  const access =
-    mode === 'graha_rx'
-      ? grahaUnlocked
-        ? { allowed: true, watermark: false, via: 'sachet' as const }
-        : diplomaAccess
-      : diplomaAccess;
+  const { access, guard, adWindow } = useAdPdf(mode === 'graha_rx' ? 'graha' : 'dhyana', certKey, mode === 'graha_rx' ? L('ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ (PDF)', 'ग्रह-शांति ध्यान (PDF)', 'Graha-Shanti Dhyana (PDF)') : L('ଧ୍ୟାନ ପ୍ରମାଣପତ୍ର (PDF)', 'ध्यान प्रमाणपत्र (PDF)', 'Dhyana certificate (PDF)'));
 
   const activeTheme = CERT_THEMES[theme];
   const acharyaBrand = entitlementService.getActiveAcharyaBranding();
-  const panditQuota = entitlementService.getKundaliPanditQuota();
   const qrValue = acharyaBrand
     ? resolveSmartQrTarget(acharyaBrand.qrLink, acharyaBrand.phone) || PLAY_STORE_QR_URL
     : PLAY_STORE_QR_URL;
 
+  // The sheet says where its graha comes from: the Kundali, or only today's nakshatra
+  const headline =
+    mode === 'graha_rx'
+      ? fromKundali
+        ? L('କୁଣ୍ଡଳୀ ଅନୁସାରେ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ', 'कुण्डली अनुसार ग्रह-शांति ध्यान', 'Graha-Shanti meditation from the Kundali')
+        : L('ଆଜିର ନକ୍ଷତ୍ର ସ୍ୱାମୀଙ୍କ ଧ୍ୟାନ', 'आज के नक्षत्र स्वामी का ध्यान', 'Meditation for the lord of today’s nakshatra')
+      : L('ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର', 'दिव्यज्योति ध्यान साधना प्रमाणपत्र', 'DivyaJyoti Dhyana certificate');
+
   const runExport = async (shareViaWhatsApp: boolean) => {
     const el = certRef.current;
     if (!el) return;
-    if (access.via === 'pandit_pack') {
-      entitlementService.consumeKundaliPanditPrint();
-    }
     setPdfBusy(true);
     setNotice(null);
     try {
@@ -159,11 +156,15 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
       const drawW = canvas.width * ratio;
       const drawH = canvas.height * ratio;
       pdf.addImage(imgData, 'PNG', (pdfW - drawW) / 2, (pdfH - drawH) / 2, drawW, drawH, undefined, 'FAST');
-      const fileName = `DivyaJyoti_${mode === 'graha_rx' ? 'Graha_Dhyana_Rx' : 'Dhyana_Diploma'}_${dateLabel}.pdf`;
+      const fileName = `DivyaJyoti_${mode === 'graha_rx' ? 'Graha_Dhyana_Rx' : 'Dhyana_Certificate'}_${dateLabel}.pdf`;
       const pdfBlob = pdf.output('blob');
 
       if (shareViaWhatsApp) {
-        const msg = `${L('📜 ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର:', '📜 दिव्यज्योति ध्यान साधना प्रमाणपत्र:', '📜 DivyaJyoti Dhyana Certificate:')} *${practitionerName || 'Sadhaka'}* — ${formatNumber(totalMinutes)} min (${cityLabel})\n${PLAY_STORE_QR_URL}`;
+        const who = practitionerName.trim() || L('ସାଧକ', 'साधक', 'Sadhaka');
+        const msg =
+          mode === 'graha_rx'
+            ? `${headline}: ${grahaTitle ?? ''}\n${grahaMantra ?? ''}\n${PLAY_STORE_QR_URL}`
+            : `${L('📜 ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ପ୍ରମାଣପତ୍ର:', '📜 दिव्यज्योति ध्यान साधना प्रमाणपत्र:', '📜 DivyaJyoti Dhyana Certificate:')} *${who}*, ${formatNumber(totalMinutes)} ${L('ମିନିଟ୍', 'मिनट', 'min')} (${cityLabel})\n${PLAY_STORE_QR_URL}`;
         await sharePdfBlob({ blob: pdfBlob, fileName, title: fileName, caption: msg });
       } else {
         await savePdfBlob(pdfBlob, fileName);
@@ -176,16 +177,8 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
     }
   };
 
-  const handleExportClick = (shareViaWhatsApp: boolean) => {
-    if (!access.allowed) {
-      setPendingWhatsApp(shareViaWhatsApp);
-      setRewardOpen(true);
-      return;
-    }
-    void runExport(shareViaWhatsApp);
-  };
+  const handleExportClick = (shareViaWhatsApp: boolean) => guard(() => void runExport(shareViaWhatsApp));
 
-  const buySku = mode === 'graha_rx' ? 'graha_dhyana_49' : 'dhyana_cert_19';
 
   // A certificate only for meditation that was really done (the Graha-Shanti sheet is a plan, not a certificate)
   const nothingYet = mode !== 'graha_rx' && sessionsCount <= 0;
@@ -211,7 +204,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             saveTestId="dhyana-cert-download-btn"
             onSave={() => handleExportClick(false)}
             onShare={() => handleExportClick(true)}
-            onPrint={() => triggerNativeOrBrowserPrint(`DivyaJyoti_Dhyana_${dateLabel}`, () => window.print())}
+            onPrint={() => guard(() => triggerNativeOrBrowserPrint(`DivyaJyoti_Dhyana_${dateLabel}`, () => window.print()))}
           />
         }
         panel={
@@ -219,18 +212,6 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             themes={themes}
             theme={theme}
             onTheme={(id) => setTheme(id as CertThemeKey)}
-            buy={!access.allowed || access.watermark ? { testId: 'dhyana-cert-buy-btn', label: mode === 'graha_rx' ? L('₹୪୯ ଗ୍ରହ-ଶାନ୍ତି PDF', '₹४९ ग्रह-शांति PDF', '₹49 Graha PDF') : L('₹୧୯ ବିନା ଛାପ', '₹१९ बिना छाप', '₹19 without stamp'), onClick: () => void entitlementService.purchasePlan(buySku, certKey) } : undefined}
-            pandit={
-              panditQuota.hasUnlimited
-                ? undefined
-                : {
-                    onClick: () => void entitlementService.purchasePlan('kundali_pandit_print_5'),
-                    label:
-                      panditQuota.remaining > 0
-                        ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
-                        : L('ପଣ୍ଡିତ / ଯୋଗ ଷ୍ଟୁଡିଓ ₹୯୯', 'पंडित / योग स्टूडियो ₹९९', 'Yoga Studio 5-Pack ₹99'),
-                  }
-            }
           />
         }
         source={
@@ -266,9 +247,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
               </div>
               <h2 className="text-lg font-black leading-snug text-white break-words">
                 {acharyaBrand?.studioName ||
-                  (mode === 'graha_rx'
-                    ? L('କୁଣ୍ଡଳୀ ଅନୁସାରେ ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ', 'कुण्डली अनुसार ग्रह-शांति ध्यान', 'Graha-Shanti meditation from the Kundali')
-                    : L('ଦିବ୍ୟଜ୍ୟୋତି ଧ୍ୟାନ ସାଧନା ଡିପ୍ଲୋମା', 'दिव्यज्योति ध्यान साधना डिप्लोमा', 'DivyaJyoti Dhyana Sadhana Diploma'))}
+                  headline}
               </h2>
               {acharyaBrand && (
                 <div className="text-[10px] font-bold text-amber-100 truncate">
@@ -294,7 +273,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             {mode === 'graha_rx' ? (
               <>
                 <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
-                  <span className="font-bold text-stone-600">{L('ମୁଖ୍ୟ ସନ୍ତୁଳନ ଗ୍ରହ:', 'मुख्य संतुलन ग्रह:', 'Recommended Graha Focus:')}</span>
+                  <span className="font-bold text-stone-600">{L('ଗ୍ରହ:', 'ग्रह:', 'Graha:')}</span>
                   <span className={`font-black ${activeTheme.titleInk}`}>{grahaTitle}</span>
                 </div>
                 <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
@@ -303,7 +282,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
                 </div>
                 {grahaMantra && (
                   <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
-                    <span className="font-bold text-stone-600">{L('ଗ୍ରହ-ଶାନ୍ତି ବୀଜ ମନ୍ତ୍ର:', 'ग्रह-शांति बीज मंत्र:', 'Balancing Mantra:')}</span>
+                    <span className="font-bold text-stone-600">{L('ଗ୍ରହ-ଶାନ୍ତି ବୀଜ ମନ୍ତ୍ର:', 'ग्रह-शांति बीज मंत्र:', 'Beej mantra:')}</span>
                     <span className="font-bold text-stone-900">{grahaMantra}</span>
                   </div>
                 )}
@@ -325,13 +304,15 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
               </>
             )}
 
+            {mode !== 'graha_rx' && (
             <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ପ୍ରାଣାୟାମ ଅଭ୍ୟାସ:', 'प्राणायाम अभ्यास:', 'Core Breath Practice:')}</span>
               <span className="font-bold text-stone-900">{programName}</span>
             </div>
+            )}
             <div className="flex justify-between gap-3 [&>:last-child]:text-right border-b border-stone-300/70 pb-1.5">
               <span className="font-bold text-stone-600">{L('ସ୍ଥାନ ଓ ତାରିଖ:', 'स्थान एवं दिनांक:', 'Location & Date:')}</span>
-              <span className="font-bold text-stone-900">{cityLabel} • {formatNumber(dateLabel)}</span>
+              <span className="font-bold text-stone-900">{cityLabel} • {formatNumber(dayLabel(dateLabel, language))}</span>
             </div>
             <div className="flex justify-between">
               <span className="font-bold text-stone-600">{L('ପଞ୍ଚାଙ୍ଗ ଯୋଗ:', 'पंचांग योग:', 'Panchanga Tithi & Star:')}</span>
@@ -344,9 +325,9 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             {mode === 'graha_rx' && grahaAdvice
               ? grahaAdvice
               : L(
-                  'ପ୍ରାଣାୟାମ, ଶାନ୍ତ ନାଦ ଏବଂ ନିୟମିତ ଧ୍ୟାନ ଅଭ୍ୟାସ ଦ୍ୱାରା ଚିତ୍ତ ସ୍ଥିର, ବୁଦ୍ଧି ପ୍ରସନ୍ନ ଓ ଜୀବନ ଶାନ୍ତିମୟ ହୁଏ।',
-                  'प्राणायाम, शांत नाद व नियमित ध्यान अभ्यास से चित्त स्थिर, बुद्धि प्रसन्न व जीवन शांतिमय होता है।',
-                  'Through regular breathwork, resonant stillness, and disciplined meditation, awareness grows radiant and calm.'
+                  'ନିୟମିତ ଧ୍ୟାନରେ ମନ ସ୍ଥିର ଓ ଜୀବନ ଶାନ୍ତିମୟ ରହୁ, ଏହି ପ୍ରାର୍ଥନା।',
+                  'नियमित ध्यान से मन स्थिर और जीवन शांतिमय रहे, यही प्रार्थना।',
+                  'May regular meditation keep the mind steady and life peaceful.'
                 )}
           </p>
 
@@ -355,26 +336,13 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             className="border-t border-stone-300 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[9px] text-stone-600"
           >
             <DivyaJyotiCoBrandStamp language={language} />
-            <span>{L('ଆପ୍‌ରେ ଗଣାଯାଇଥିବା ଧ୍ୟାନ ସମୟ', 'ऐप में गिना गया ध्यान समय', 'Meditation time counted in the app')}</span>
+            <span>{mode === 'graha_rx' ? L('ପରମ୍ପରା ଅନୁସାରେ', 'परंपरा के अनुसार', 'By tradition') : L('ଆପ୍‌ରେ ଗଣାଯାଇଥିବା ଧ୍ୟାନ ସମୟ', 'ऐप में गिना गया ध्यान समय', 'Meditation time counted in the app')}</span>
           </div>
         </div>
         }
       />
 
-      <RewardedAdModal
-        open={rewardOpen}
-        passKey={mode === 'graha_rx' ? 'dhyana_graha_24h' : 'dhyana_cert_ad'}
-        rewardTitle={
-          mode === 'graha_rx'
-            ? L('ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ PDF ଅନଲକ୍ କରନ୍ତୁ', 'ग्रह-शांति ध्यान PDF अनलॉक करें', 'Unlock Graha-Shanti meditation PDF')
-            : L('ଧ୍ୟାନ ସାଧନା ଡିପ୍ଲୋମା PDF ଅନଲକ୍ କରନ୍ତୁ', 'ध्यान साधना डिप्लोमा PDF अनलॉक करें', 'Unlock Dhyana Diploma PDF')
-        }
-        onClose={() => setRewardOpen(false)}
-        onUnlocked={() => {
-          setRewardOpen(false);
-          void runExport(pendingWhatsApp);
-        }}
-      />
+      {adWindow}
     </>
   );
 };

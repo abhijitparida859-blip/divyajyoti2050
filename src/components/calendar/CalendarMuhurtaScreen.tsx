@@ -7,8 +7,11 @@ import { CalendarPlus, Heart, Mail } from 'lucide-react';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
 import { useI18n } from '../../localization/i18n';
 import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
+import { ruleNoteFor } from '../../core/panjika/ruleNote';
 import type { ShubhaMuhurta } from '../../core/panjika/odia_calendar_engine';
 import { MuhurtaFinderPanel } from '../todo/MuhurtaFinderPanel';
+import { KeepTaskButton } from '../common/KeepTaskButton';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { Chips, rowButtonClass, Segments, Stepper } from './calendarUi';
 import { addToCalendar, buildMonth, clampMonthIndex, MAX_MONTH_INDEX, MIN_MONTH_INDEX, MONTH_NAMES, monthIndex, monthOf, pickTri, WEEKDAY_SHORT, type CalendarPlace, type MonthData, type Tri } from './calendarShared';
 
@@ -77,6 +80,8 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
   /** Guru in Simha: Odisha's almanacs give no wedding or Upanayana day then. */
   const simhastha =
     (kind === 'vivaha' || kind === 'bratopanayana' || kind === 'all') && keepsSimhasthaGuru(place.stateEn) && [2, 15, 27].some((day) => isSimhasthaGuru(Date.UTC(year, month, day, 6)));
+
+  const ruleNote = ruleNoteFor(kind, place.stateEn);
 
   // Some ceremonies have only a few days a year: look through the coming months, one at a time.
   const [search, setSearch] = useState<'idle' | 'busy' | 'none'>('idle');
@@ -209,6 +214,15 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
                       {L('ମନେ ପକାଅ', 'याद दिलाएँ', 'Add reminder')}
                     </button>
                   </div>
+                  {m.startMinutes !== undefined && m.endMinutes !== undefined && !isOver(m) && (
+                    <KeepTaskButton
+                      language={language}
+                      testId="muhurta-keep-task"
+                      name={type}
+                      start={{ date: isoDay(m.date), from: m.startMinutes, to: m.endMinutes, title: type, category: m.type === 'vahana' || m.type === 'sampatti' ? 'finance' : 'family' }}
+                      className="mt-2 w-full"
+                    />
+                  )}
                   {m.type === 'vivaha' && !isOver(m) && (
                     <button
                       type="button"
@@ -254,6 +268,7 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
               )}
             </p>
           )}
+          {ruleNote && <p data-testid="muhurta-rule-note" className="text-xs leading-snug text-dj-muted">{ruleNote[language]}</p>}
           <p className="text-xs leading-snug text-dj-muted">
             {L(
               'ଏହା ସାଧାରଣ ତାଲିକା। ବିବାହ, ବ୍ରତଘର, ଗୃହପ୍ରବେଶ ଓ ଶିଶୁ ସଂସ୍କାର ପୂର୍ବରୁ ନିଜ ପଣ୍ଡିତଙ୍କୁ ପଚାରନ୍ତୁ।',
@@ -261,6 +276,7 @@ export const CalendarMuhurtaScreen: React.FC<Props> = ({ place, placeLabel, inde
               'This is a general list. Ask your own priest before a wedding, Upanayana, housewarming or a child ceremony.'
             )}
           </p>
+          {data && <SmartBannerAd page="calendar" place="good-days" />}
         </>
       )}
     </div>

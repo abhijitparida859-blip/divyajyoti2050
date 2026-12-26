@@ -166,7 +166,7 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, p
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 md:flex-row md:items-start md:justify-center md:gap-8">
       <div className="relative w-full max-w-[min(26rem,58vh)] shrink-0 aspect-square md:w-1/2">
-        <svg viewBox="0 0 400 400" className="h-full w-full" role="group" aria-label={L('୮ ଦିଗର କମ୍ପାସ୍', '8 दिशाओं का कंपास', 'Compass with 8 directions')}>
+        <svg viewBox="0 0 400 400" className="h-full w-full" role="group" aria-label={L('୮ ଦିଗର କମ୍ପାସ୍', '८ दिशाओं का कंपास', 'Compass with 8 directions')}>
           <g ref={dialRef} style={{ transform: `rotate(${live ? -angle : 0}deg)`, transformOrigin: '200px 200px', willChange: live ? 'transform' : undefined }}>
             {ring}
             {sectors}
@@ -207,7 +207,7 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, p
 
         {weak && live && !tilted && (
           <p data-testid="compass-weak" role="status" className="rounded-2xl border border-dj-accent bg-dj-accent/15 px-4 py-2.5 font-semibold text-dj-text">
-            {L('ସଠିକ୍ ଦିଗ ପାଇଁ ଫୋନ୍‌କୁ ହାୱାରେ ୮ ଆକାରରେ ଘୁରାନ୍ତୁ।', 'सही दिशा के लिए फ़ोन को हवा में 8 के आकार में घुमाएँ।', 'For a right reading, move the phone in a figure of 8.')}
+            {L('ସଠିକ୍ ଦିଗ ପାଇଁ ଫୋନ୍‌କୁ ହାୱାରେ ୮ ଆକାରରେ ଘୁରାନ୍ତୁ।', 'सही दिशा के लिए फ़ोन को हवा में ८ के आकार में घुमाएँ।', 'For a right reading, move the phone in a figure of 8.')}
           </p>
         )}
 
@@ -281,7 +281,7 @@ export const CompassBody: React.FC<BodyProps> = ({ state, angle, tilted, weak, p
         <p className="px-1 text-dj-muted">
           {L(
             'କମ୍ପାସ୍ ଚୁମ୍ବକୀୟ ଉତ୍ତର ଦେଖାଏ। ଲୁହା, ଚୁମ୍ବକ ଓ ଚୁମ୍ବକ ଥିବା କଭର୍‌ଠାରୁ ଦୂରେଇ ରଖନ୍ତୁ। ଦିଗ ଭୁଲ ଲାଗିଲେ ଫୋନ୍‌କୁ ହାୱାରେ ୮ ଆକାରରେ ଘୁରାନ୍ତୁ।',
-            'कंपास चुंबकीय उत्तर दिखाता है। लोहे, चुंबक और चुंबक वाले कवर से दूर रखें। दिशा गलत लगे तो फ़ोन को हवा में 8 के आकार में घुमाएँ।',
+            'कंपास चुंबकीय उत्तर दिखाता है। लोहे, चुंबक और चुंबक वाले कवर से दूर रखें। दिशा गलत लगे तो फ़ोन को हवा में ८ के आकार में घुमाएँ।',
             'The compass shows magnetic north. Keep away from iron, magnets and magnetic covers. If it looks wrong, move the phone in a figure of 8.'
           )}
         </p>
@@ -321,7 +321,10 @@ export const FullCompass: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       tabIndex={-1}
       data-testid="full-compass"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
+        if (e.key !== 'Escape') return;
+        // Only the compass closes: the sheet it was opened from listens for Escape too
+        e.stopPropagation();
+        onClose();
       }}
       className="dj-page fixed inset-0 z-[10050] flex flex-col bg-dj-bg text-dj-text outline-none"
     >

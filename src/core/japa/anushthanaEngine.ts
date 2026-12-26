@@ -1,4 +1,5 @@
 import type { Mantra } from './mantra_types';
+import { getMantraById } from './mantra_library';
 
 export interface AnushthanaVow {
   id: string;
@@ -65,7 +66,7 @@ export const ANUSHTHANA_TEMPLATES: AnushthanaTemplate[] = [
     mantraId: 'graha-shani',
     kind: 'navagraha',
     title: { or: 'ଶନି ଶାନ୍ତି ୨୩,୦୦୦ ଜପ', hi: 'शनि शांति २३,००० जप', en: 'Shani Shanti 23,000 Japa' },
-    subtitle: { or: 'ସାଢ଼େସାତୀ ଉପାୟ (~୫ ମାଳା/ଦିନ)', hi: 'साढ़ेसाती उपाय (~५ माला/दिन)', en: 'Sade-Sati Remedy (~5 Malas/day)' },
+    subtitle: { or: 'ପରମ୍ପରାରେ ସାଢ଼େସାତୀରେ କରାଯାଏ (~୫ ମାଳା/ଦିନ)', hi: 'परंपरा में साढ़ेसाती में किया जाता है (~५ माला/दिन)', en: 'By tradition, during Sade Sati (~5 malas a day)' },
   },
   {
     id: 'graha_rahu_18k',
@@ -74,7 +75,7 @@ export const ANUSHTHANA_TEMPLATES: AnushthanaTemplate[] = [
     mantraId: 'graha-rahu',
     kind: 'navagraha',
     title: { or: 'ରାହୁ ଶାନ୍ତି ୧୮,୦୦୦ ଜପ', hi: 'राहु शांति १८,००० जप', en: 'Rahu Shanti 18,000 Japa' },
-    subtitle: { or: 'ରାହୁ ମହାଦଶା ଶାନ୍ତି (~୫ ମାଳା/ଦିନ)', hi: 'राहु महादशा शांति (~५ माला/दिन)', en: 'Rahu Remedy (~5 Malas/day)' },
+    subtitle: { or: 'ପରମ୍ପରାରେ ରାହୁ ଦଶାରେ କରାଯାଏ (~୫ ମାଳା/ଦିନ)', hi: 'परंपरा में राहु की दशा में किया जाता है (~५ माला/दिन)', en: 'By tradition, during the Dasha of Rahu (~5 malas a day)' },
   },
   {
     id: 'graha_guru_19k',
@@ -82,8 +83,8 @@ export const ANUSHTHANA_TEMPLATES: AnushthanaTemplate[] = [
     chants: 19000,
     mantraId: 'graha-guru',
     kind: 'navagraha',
-    title: { or: 'ଗୁରୁ ବୃହସ୍ପତି ୧୯,୦୦୦ ଜପ', hi: 'गुरु बृहस्पति १९,००० जप', en: 'Guru Brihaspati 19,000' },
-    subtitle: { or: 'ବିଦ୍ୟା-ବିବାହ ଓ ଧନ ବୃଦ୍ଧି (~୫ ମାଳା/ଦିନ)', hi: 'विद्या, विवाह व सौभाग्य (~५ माला/दिन)', en: 'Wisdom & Grace (~5 Malas/day)' },
+    title: { or: 'ଗୁରୁ ବୃହସ୍ପତି ୧୯,୦୦୦ ଜପ', hi: 'गुरु बृहस्पति १९,००० जप', en: 'Guru Brihaspati 19,000 Japa' },
+    subtitle: { or: 'ପରମ୍ପରାରେ ଗୁରୁ ଗ୍ରହଙ୍କ ପାଇଁ (~୫ ମାଳା/ଦିନ)', hi: 'परंपरा में गुरु ग्रह के लिए (~५ माला/दिन)', en: 'By tradition, for the planet Jupiter (~5 malas a day)' },
   },
   {
     id: 'graha_mangala_10k',
@@ -91,10 +92,40 @@ export const ANUSHTHANA_TEMPLATES: AnushthanaTemplate[] = [
     chants: 10000,
     mantraId: 'graha-mangala',
     kind: 'navagraha',
-    title: { or: 'ମଙ୍ଗଳ ଶାନ୍ତି ୧୦,୦୦୦ ଜପ', hi: 'मंगल शांति १०,००० जप', en: 'Mangala Shanti 10,000' },
-    subtitle: { or: 'ମାଙ୍ଗଳିକ ଦୋଷ ଶାନ୍ତି (~୫ ମାଳା/ଦିନ)', hi: 'मांगलिक दोष शांति (~५ माला/दिन)', en: 'Mangalik Relief (~5 Malas/day)' },
+    title: { or: 'ମଙ୍ଗଳ ଶାନ୍ତି ୧୦,୦୦୦ ଜପ', hi: 'मंगल शांति १०,००० जप', en: 'Mangala Shanti 10,000 Japa' },
+    subtitle: { or: 'ପରମ୍ପରାରେ ମଙ୍ଗଳ ଗ୍ରହଙ୍କ ପାଇଁ (~୫ ମାଳା/ଦିନ)', hi: 'परंपरा में मंगल ग्रह के लिए (~५ माला/दिन)', en: 'By tradition, for the planet Mars (~5 malas a day)' },
   },
 ];
+
+type Lang = 'or' | 'hi' | 'en';
+
+/** The template a vow was started from (its id carries it), or undefined. */
+export const vowTemplate = (v: AnushthanaVow): AnushthanaTemplate | undefined =>
+  ANUSHTHANA_TEMPLATES.find(t => v.id.startsWith(`vow_${t.id}_`));
+
+/** Name of the vow's mantra in the language of now (it was kept in the language of the day it began). */
+export function vowMantraName(v: AnushthanaVow, language: Lang): string {
+  const m = getMantraById(v.mantraId);
+  return m ? m.name[language] || m.name.en : v.mantraName;
+}
+
+export function vowTitle(v: AnushthanaVow, language: Lang): string {
+  const t = vowTemplate(v);
+  return t ? `${t.title[language]} — ${vowMantraName(v, language)}` : v.title;
+}
+
+export const isVowDone = (v: AnushthanaVow): boolean => v.completedChants >= v.targetChants;
+
+/** A list kept on the phone; anything that is not a list counts as empty, so a broken value cannot stop the page. */
+function readList<T>(key: string): T[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const v: unknown = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(v) ? (v.filter(x => x && typeof x === 'object') as T[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 const VOWS_KEY = 'divyajyoti_anushthana_vows_v1';
 const CUSTOM_MANTRAS_KEY = 'divyajyoti_custom_guru_mantras_v1';
@@ -108,13 +139,7 @@ export function formatLocalDateKey(d = new Date()): string {
 }
 
 export function loadAnushthanaVows(): AnushthanaVow[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(VOWS_KEY);
-    return raw ? (JSON.parse(raw) as AnushthanaVow[]) : [];
-  } catch {
-    return [];
-  }
+  return readList<AnushthanaVow>(VOWS_KEY);
 }
 
 export function saveAnushthanaVows(vows: AnushthanaVow[]): void {
@@ -128,13 +153,7 @@ export function saveAnushthanaVows(vows: AnushthanaVow[]): void {
 }
 
 export function loadCustomGuruMantras(): CustomGuruMantraRecord[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(CUSTOM_MANTRAS_KEY);
-    return raw ? (JSON.parse(raw) as CustomGuruMantraRecord[]) : [];
-  } catch {
-    return [];
-  }
+  return readList<CustomGuruMantraRecord>(CUSTOM_MANTRAS_KEY);
 }
 
 export function saveCustomGuruMantras(list: CustomGuruMantraRecord[]): void {
@@ -162,11 +181,7 @@ export function customRecordToMantra(rec: CustomGuruMantraRecord): Mantra {
     category: 'deity',
     name: { or: rec.name, hi: rec.name, en: rec.name },
     devata: { or: rec.devata || 'ଇଷ୍ଟଦେବ / ଗୁରୁଦେବ', hi: rec.devata || 'इष्टदेव / गुरुदेव', en: rec.devata || 'Personal Ishta Devata' },
-    rishi: { or: 'ଗୁରୁ ପରମ୍ପରା', hi: 'गुरु परंपरा', en: 'Guru Parampara' },
-    chhanda: { or: 'ବ୍ୟକ୍ତିଗତ ଦୀକ୍ଷା ମନ୍ତ୍ର', hi: 'व्यक्तिगत दीक्षा मंत्र', en: 'Personal Diksha Mantra' },
-    shastraSource: { or: 'ସ୍ୱ-ସଂକଳ୍ପିତ ଗୁରୁ ମନ୍ତ୍ର', hi: 'स्व-संकल्पित गुरु मंत्र', en: 'Personal Sadhana Collection' },
-    rudrakshaMukhi: { or: '୫ ମୁଖୀ ରୁଦ୍ରାକ୍ଷ / ତୁଳସୀ', hi: '५ मुखी रुद्राक्ष / तुलसी', en: '5 Mukhi Rudraksha / Tulasi' },
-    sankalpaMudra: { or: 'ଧ୍ୟାନ ମୁଦ୍ରା (ପୂର୍ବ-ଉତ୍ତର ମୁଖ)', hi: 'ध्यान मुद्रा (ईशान मुख)', en: 'Dhyana Mudra (Face North-East)' },
+    // No seer, metre, source, rudraksha or mudra: the user did not say them, so none is shown
     bestTime: { or: 'ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ ଓ ସନ୍ଧ୍ୟା', hi: 'ब्रह्म मुहूर्त व संध्या', en: 'Brahma Muhurta & dusk' },
     recommendedCount: rec.targetCount || 108,
     benefit: { or: rec.meaning || 'ଆତ୍ମିକ ଉନ୍ନତି ଓ ଗୁରୁ କୃପା', hi: rec.meaning || 'आत्मिक उन्नति व गुरु कृपा', en: rec.meaning || 'Spiritual growth & Guru grace' },

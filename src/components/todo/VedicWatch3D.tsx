@@ -1,16 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Palette, Share2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
+import { entitlementService } from '../../core/commerce/entitlementService';
+import { useCommerce } from '../../core/commerce/useCommerce';
 import type { DayPanchangaSummary, DayWindows, LiveAstroChronometry } from '../../core/todo/todoPlanner';
-import { VEDIC_WATCH_LOGOS, getDefaultWatchLogoForState, getWatchLogoById, renderLuxuryVedicWatch } from '../../core/todo/vedicWatchLogos';
+import { FREE_WATCH_LOGO_IDS, VEDIC_WATCH_LOGOS, getDefaultWatchLogoForState, getWatchLogoById, renderLuxuryVedicWatch } from '../../core/todo/vedicWatchLogos';
 import { VedicWatchLogoModal } from './VedicWatchLogoModal';
 import { StarfieldCanvas } from '../common/StarfieldCanvas';
 import { DayRing, type DayRingProps } from './DayRing';
 import { usePlannerLook } from './plannerSkin';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
+import { isLightPhone } from '../../core/perf/webgl';
 
 const WATCH_LOGO_STORAGE_KEY = 'vedic_watch_active_logo_v2';
 const SWEEP_KEY = 'vedic_watch_sweep_mode';
-const FRAME_MS = 1000 / 30;
+/** The tip of the gliding hand goes about one dot of the screen in this time; a weak phone gets half as many. */
+const sweepGapMs = () => (isLightPhone() ? 1000 / 10 : 1000 / 20);
 
 function readKey(key: string): string | null {
   try {
@@ -68,9 +73,12 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
   const { formatNumber, language } = useI18n();
   const L = (orText: string, hiText: string, enText: string) => (language === 'or' ? orText : language === 'hi' ? hiText : enText);
 
+  useCommerce();
   // The state's own dial until the user picks one
   const [pickedLogo, setPickedLogo] = useState<string | null>(() => readKey(WATCH_LOGO_STORAGE_KEY));
-  const activeLogo = getWatchLogoById(pickedLogo || getDefaultWatchLogoForState(activeStateEn));
+  // A dial opened with an ad goes back to the free one after its 24 hours; the pick is kept for the next time
+  const mayWear = !!pickedLogo && entitlementService.canUseWatchLogo(pickedLogo, FREE_WATCH_LOGO_IDS);
+  const activeLogo = getWatchLogoById(mayWear ? pickedLogo : getDefaultWatchLogoForState(activeStateEn));
   const [facesOpen, setFacesOpen] = useState(false);
   const closeFaces = useCallback(() => setFacesOpen(false), []);
 
@@ -82,11 +90,6 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    let raf = 0;
-    let last = 0;
-    let lastSec = -1;
-    let seen = true;
-
     const draw = () => {
       const size = Math.max(160, Math.round(canvas.clientWidth || 272));
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -99,34 +102,14 @@ export const VedicWatch3D: React.FC<VedicWatch3DProps> = ({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       renderLuxuryVedicWatch(ctx, size, cur.logo, { ...cur, now: new Date() });
     };
-    const loop = (at: number) => {
-      raf = requestAnimationFrame(loop);
-      const sec = new Date().getSeconds();
-      if (stateRef.current.smoothSweep ? at - last < FRAME_MS - 2 : sec === lastSec) return;
-      last = at;
-      lastSec = sec;
-      draw();
-    };
-    const run = () => {
-      cancelAnimationFrame(raf);
-      if (seen && !resting && document.visibilityState === 'visible') raf = requestAnimationFrame(loop);
-    };
     draw();
-    run();
-    const io =
-      typeof IntersectionObserver === 'undefined'
-        ? null
-        : new IntersectionObserver(([e]) => {
-            seen = e.isIntersecting;
-            run();
-          });
-    io?.observe(canvas);
-    document.addEventListener('visibilitychange', run);
+    // A hand that steps once a second needs one picture a second, just after the second changes
+    const sweepGap = sweepGapMs();
+    const gap = () => (stateRef.current.smoothSweep ? sweepGap : 1008 - (Date.now() % 1000));
+    const end = resting ? undefined : loopWhileSeen(canvas, draw, gap);
     window.addEventListener('resize', draw);
     return () => {
-      cancelAnimationFrame(raf);
-      io?.disconnect();
-      document.removeEventListener('visibilitychange', run);
+      end?.();
       window.removeEventListener('resize', draw);
     };
   }, [activeLogo.id, language, resting]);

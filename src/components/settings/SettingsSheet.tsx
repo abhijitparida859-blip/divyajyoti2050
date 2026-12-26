@@ -32,7 +32,7 @@ import { BACKUP_EVENT, autoState } from '../../core/backup/autoBackup';
 import { driveBackupReady, lastBackupAt, quietBackupPossible } from '../../core/backup/googleDrive';
 import { crashReportsAvailable } from '../../core/crash/crashReports';
 import { dailyPlace, dateKey, localDigits, shortDate } from '../../core/daily/dailyCommon';
-import { hasNativeReminders, morningTimeLabel } from '../../core/daily/dailyReminders';
+import { hasNativeReminders, morningTimeLabel, remindersAllowed } from '../../core/daily/dailyReminders';
 import { openSupport, supportReady } from '../../core/support/support';
 import { openTithiYaad } from '../../core/ui/dailyScreens';
 import { useBackToClose } from '../../core/ui/useBackToClose';
@@ -45,10 +45,10 @@ import {
 } from '../../core/geo/mobileLocationService';
 import { ODISHA_CITIES, PAN_INDIA_PANCHANG_EDITIONS, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
 import { ODIA_TRADITION } from '../../core/panjika/odiaTradition';
-import { THEMES, THREE_D_QUALITIES, useAppearance } from '../../core/ui/appearance';
+import { THEMES, THREE_D_QUALITIES, isLowEndDevice, useAppearance } from '../../core/ui/appearance';
 import { requestAppTour } from '../../core/ui/appTour';
 import { saveLensSetting, useLensOn } from '../../core/ui/zoomLens';
-import { PAGE_TURN_SPEED_MAX, PAGE_TURN_SPEED_MIN, savePageTurn, usePageTurn } from '../../core/ui/pageTurn';
+import { LensChoices, TurnChoices } from '../book/BookSettings';
 import { AllIndiaLocationPickerModal } from '../calendar/AllIndiaLocationPickerModal';
 import { FamilyDatesSwitch, MorningNoteSwitch, useReminderSettings } from '../daily/ReminderSwitches';
 import { ReminderPermissionCard } from '../daily/ReminderPermissionCard';
@@ -144,7 +144,7 @@ function backupLine(language: Language, pick: (t: Tri) => string): { ok: boolean
     return { ok: Boolean(date), title: pick({ or: 'ବ୍ୟାକଅପ୍ ନିଜେ ନିଜେ ଚାଲୁ', hi: 'बैकअप अपने-आप चालू', en: 'Backup runs by itself' }), note: last };
   }
   if (date) return { ok: Date.now() - at < 30 * 86_400_000, title: pick({ or: 'ବ୍ୟାକଅପ୍ ନିଆଯାଇଛି', hi: 'बैकअप लिया हुआ है', en: 'A backup is kept' }), note: last };
-  return { ok: false, title: pick({ or: 'ବ୍ୟାକଅପ୍ ନିଆଯାଇନାହିଁ', hi: 'बैकअप नहीं लिया गया', en: 'No backup yet' }), note: pick({ or: 'ଫୋନ୍ ବଦଳାଇଲେ ଜିନିଷ ଫେରାଇବା ପାଇଁ', hi: 'फ़ोन बदलने पर चीज़ें वापस लाने के लिए', en: 'It brings your things back on a new phone' }) };
+  return { ok: false, title: pick({ or: 'ଏହି ଫୋନର ବ୍ୟାକଅପ୍ ନାହିଁ', hi: 'इस फ़ोन का बैकअप नहीं है', en: 'This phone has no backup yet' }), note: pick({ or: 'ଫୋନ୍ ବଦଳାଇଲେ ଜିନିଷ ଫେରାଇବା ପାଇଁ', hi: 'फ़ोन बदलने पर चीज़ें वापस लाने के लिए', en: 'It brings your things back on a new phone' }) };
 }
 
 /**
@@ -155,7 +155,6 @@ function backupLine(language: Language, pick: (t: Tri) => string): { ok: boolean
 export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) => {
   const { language, setLanguage } = useI18n();
   const commerce = useCommerce();
-  const pageTurn = usePageTurn();
   const [appearance, setAppearance] = useAppearance();
   const lensOn = useLensOn();
   const [reminders] = useReminderSettings();
@@ -237,6 +236,8 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
     look: pick({ or: `${localDigits('or', String(THEMES.length))}ଟି ରଙ୍ଗ`, hi: `${localDigits('hi', String(THEMES.length))} रंग`, en: `${THEMES.length} colours` }),
     notify: !native
       ? pick({ or: 'Android ଆପରେ ଚାଲେ', hi: 'Android ऐप में चलती हैं', en: 'Work in the Android app' })
+      : (reminders.morning || reminders.family) && !remindersAllowed()
+        ? pick({ or: 'ଫୋନରେ ବନ୍ଦ ଅଛି', hi: 'फ़ोन में बंद हैं', en: 'Switched off in the phone' })
       : reminders.morning
         ? morningTimeLabel(language, reminders.morningTime)
         : pick({ or: 'ସକାଳର ସୂଚନା ବନ୍ଦ', hi: 'सुबह की सूचना बंद', en: 'Morning note off' }),
@@ -342,49 +343,18 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           </span>
         </button>
 
-        {/* Page turn (calendar months and every book) */}
-        <Section id="pageTurn" focus={focus} icon={<BookOpen className="h-5 w-5" />} title={pick({ or: 'ପୃଷ୍ଠା ଓଲଟା', hi: 'पन्ना पलटना', en: 'Page turn' })}>
-          <div className="grid grid-cols-2 gap-2">
-            {(['curl', 'swing'] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                data-testid={`settings-page-turn-${st}`}
-                aria-pressed={pageTurn.style === st}
-                onClick={() => savePageTurn({ style: st })}
-                className={chip(pageTurn.style === st)}
-              >
-                {st === 'curl'
-                  ? pick({ or: 'କାଗଜ ମୋଡ଼', hi: 'कागज़ मुड़े', en: 'Paper curl' })
-                  : pick({ or: 'ପୂରା ପୃଷ୍ଠା ଘୂରେ', hi: 'पूरा पन्ना घूमे', en: 'Whole page swings' })}
-              </button>
-            ))}
+        {lensOn && (
+          <div className="space-y-3 rounded-2xl border border-dj-line bg-dj-surface p-4">
+            <LensChoices />
           </div>
-          <label className="block">
-            <span className="flex items-center justify-between text-sm text-dj-muted">
-              <span>{pick({ or: 'ଗତି', hi: 'गति', en: 'Speed' })}</span>
-              <span className="font-semibold text-dj-text">
-                {pageTurn.speed < 0.85
-                  ? pick({ or: 'ଧୀରେ', hi: 'धीरे', en: 'Slow' })
-                  : pageTurn.speed > 1.25
-                  ? pick({ or: 'ଶୀଘ୍ର', hi: 'तेज़', en: 'Fast' })
-                  : pick({ or: 'ସାଧାରଣ', hi: 'सामान्य', en: 'Normal' })}
-              </span>
-            </span>
-            <input
-              type="range"
-              data-testid="settings-page-turn-speed"
-              min={PAGE_TURN_SPEED_MIN}
-              max={PAGE_TURN_SPEED_MAX}
-              step={0.25}
-              value={pageTurn.speed}
-              onChange={(e) => savePageTurn({ speed: Number(e.target.value) })}
-              className="mt-1 h-11 w-full cursor-pointer accent-[rgb(var(--dj-accent))]"
-            />
-          </label>
+        )}
+
+        {/* Page turn and its sound (calendar months and every book) */}
+        <Section id="pageTurn" focus={focus} icon={<BookOpen className="h-5 w-5" />} title={pick({ or: 'ବହି: ପୃଷ୍ଠା ଓଲଟା ଓ ଶବ୍ଦ', hi: 'किताब: पन्ना पलटना और आवाज़', en: 'Books: page turn and sound' })}>
+          <TurnChoices />
         </Section>
 
-        <Section id="threeD" focus={focus} icon={<Box className="h-5 w-5" />} title={pick({ or: '3D ଗୁଣବତ୍ତା', hi: '3D क्वालिटी', en: '3D quality' })}>
+        <Section id="threeD" focus={focus} icon={<Box className="h-5 w-5" />} title={pick({ or: '3D ଓ ଆନିମେସନ୍', hi: '3D और एनिमेशन', en: '3D and animation' })}>
           <div className="grid grid-cols-3 gap-2">
             {THREE_D_QUALITIES.map((q) => (
               <button
@@ -401,11 +371,18 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           </div>
           <p className="text-sm text-dj-muted">
             {pick({
-              or: 'ଫୋନ୍ ଗରମ ହେଲେ ବା ଅଟକିଲେ "ହାଲୁକା" ବାଛନ୍ତୁ।',
-              hi: 'फ़ोन गरम हो या अटके तो "लाइट" चुनें।',
-              en: 'Pick "Lite" if your phone heats up or lags.',
+              or: 'ଫୋନ୍ ଗରମ ହେଲେ ବା ଅଟକିଲେ "ହାଲୁକା" ବାଛନ୍ତୁ। ସେଥିରେ ସଜାଣିର ଚଳନ ଅଟକେ ଓ 3D ହାଲୁକା ଚାଲେ; କୌଣସି ସୁବିଧା କମେ ନାହିଁ।',
+              hi: 'फ़ोन गरम हो या अटके तो "लाइट" चुनें। उसमें सजावट की हलचल रुकती है और 3D हल्का चलता है; कोई सुविधा कम नहीं होती।',
+              en: 'Pick "Lite" if your phone heats up or lags. It holds the decoration still and draws 3D lighter; no feature goes missing.',
             })}
           </p>
+          {appearance.threeD === 'auto' && (
+            <p data-testid="settings-3d-auto" className="text-sm font-semibold text-dj-text">
+              {isLowEndDevice()
+                ? pick({ or: 'ଏହି ଫୋନ୍ ପାଇଁ ଏବେ "ହାଲୁକା" ଚାଲୁଛି।', hi: 'इस फ़ोन पर अभी "लाइट" चल रहा है।', en: 'On this phone it now runs as "Lite".' })
+                : pick({ or: 'ଏହି ଫୋନ୍ ପାଇଁ ଏବେ "ପୂର୍ଣ୍ଣ" ଚାଲୁଛି।', hi: 'इस फ़ोन पर अभी "फुल" चल रहा है।', en: 'On this phone it now runs as "Full".' })}
+            </p>
+          )}
         </Section>
 
         <Section id="widget" focus={focus} icon={<LayoutGrid className="h-5 w-5" />} title={pick({ or: 'ହୋମ୍ ସ୍କ୍ରିନ୍ ୱିଜେଟ୍', hi: 'होम स्क्रीन विजेट', en: 'Home screen widget' })}>
@@ -466,7 +443,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
         <Section id="sound" focus={focus} icon={<Music className="h-5 w-5" />} title={pick(NOTIFICATION_SOUND_TITLE)}>
           <p className="text-sm leading-snug text-dj-muted">
             {native
-              ? pick({ or: 'ଛୁଇଁଲେ ଶୁଣାଯିବ। ସକାଳ ଓ ପରିବାର ସୂଚନା ଏହି ଧ୍ୱନିରେ ବାଜିବ।', hi: 'छूते ही सुनें। सुबह और परिवार की सूचना इसी ध्वनि से बजेगी।', en: 'Tap to hear it. The morning and family notes ring with this sound.' })
+              ? pick({ or: 'ଛୁଇଁଲେ ଶୁଣାଯିବ। ସକାଳ, ପରିବାର ଓ ରାଶିଫଳର ସୂଚନା ଏହି ଧ୍ୱନିରେ ବାଜିବ।', hi: 'छूते ही सुनें। सुबह, परिवार और राशिफल की सूचना इसी ध्वनि से बजेगी।', en: 'Tap to hear it. The morning, family and Rashifal notes ring with this sound.' })
               : pick({ or: 'ଛୁଇଁଲେ ଶୁଣାଯିବ। Android ଆପରେ ସୂଚନା ଏହି ଧ୍ୱନିରେ ବାଜେ।', hi: 'छूते ही सुनें। Android ऐप में सूचना इसी ध्वनि से बजती है।', en: 'Tap to hear it. In the Android app the notes ring with this sound.' })}
           </p>
           <BellPicker language={language} />
@@ -522,7 +499,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           testId="settings-acharya-btn"
           icon={<Award className="h-6 w-6" />}
           label={pick({ or: 'ଆଚାର୍ଯ୍ୟ ଷ୍ଟୁଡିଓ', hi: 'आचार्य स्टूडियो', en: 'Acharya Studio' })}
-          note={pick({ or: 'ପଣ୍ଡିତଙ୍କ ପାଇଁ: ମିଳନ PDF ରେ ନିଜ ନାମ', hi: 'पंडित जी के लिए: मिलान PDF में अपना नाम', en: 'For priests: your own name in the matching PDF' })}
+          note={pick({ or: 'ପଣ୍ଡିତଙ୍କ ପାଇଁ: ମେଳକ PDF ରେ ନିଜ ନାମ', hi: 'पंडित जी के लिए: मिलान PDF में अपना नाम', en: 'For priests: your own name in the matching PDF' })}
           onClick={() => entitlementService.openModal({ tab: 'acharya' })}
         />
         <div data-setting="delete" className={`rounded-2xl border bg-dj-surface px-4 py-3 ${focus === 'delete' ? 'border-dj-accent ring-2 ring-dj-accent/60' : 'border-dj-line'}`}>
@@ -626,6 +603,7 @@ export const SettingsSheet: React.FC<SettingsSheetProps> = ({ open, onClose }) =
           closeSheet();
         }}
         startWithGps={pickerGps}
+        showCurrent={chosen !== null}
         mode="full"
       />
 

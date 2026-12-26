@@ -18,6 +18,7 @@ import {
   TIP_LABEL,
   type PalmLang,
   type Tri,
+  palmDigits,
 } from './palmSources';
 
 export const REKHA_KEYS: RekhaKey[] = ['ayu', 'buddhi', 'hridaya', 'bhagya', 'surya', 'vivaha', 'swasthya'];
@@ -298,10 +299,7 @@ export function readingCounts(r: PalmReading): ReadingCounts {
   };
 }
 
-/** A count in the digits of the language. */
-export const palmDigits = (lang: PalmLang, x: number | string): string =>
-  lang === 'en' ? String(x) : String(x).replace(/[0-9]/g, d => (lang === 'or' ? '୦୧୨୩୪୫୬୭୮୯' : '०१२३४५६७८९')[Number(d)]);
-
+export { palmDigits };
 /** Plain counts, e.g. "५ रेखाएँ (३ साफ़) · ४ पर्वत (२ उभरे)"; a part with nothing in it is left out. No verdict, no score. */
 export function readingSummary(lang: PalmLang, r: PalmReading): string {
   const c = readingCounts(r);
@@ -340,14 +338,14 @@ export const HAND_LABEL: Record<PalmHand, Tri> = {
  */
 export const HAND_NOTE: Tri = {
   or: 'ବୃହତ୍ ସଂହିତା (୭୦.୧୦ ର ଟିପ୍ପଣୀ) ପୁରୁଷଙ୍କ ଡାହାଣ ଓ ସ୍ତ୍ରୀଙ୍କ ବାମ ହାତ ଦେଖିବାକୁ କହେ। ଆପଣ ଯେକୌଣସି ହାତ ବାଛି ପାରିବେ।',
-  hi: 'बृहत् संहिता (70.10 की टिप्पणी) पुरुष का दायाँ और स्त्री का बायाँ हाथ देखने को कहती है। आप कोई भी हाथ चुन सकते हैं।',
+  hi: 'बृहत् संहिता (७०.१० की टिप्पणी) पुरुष का दायाँ और स्त्री का बायाँ हाथ देखने को कहती है। आप कोई भी हाथ चुन सकते हैं।',
   en: 'Brihat Samhita (note on 70.10) reads a man’s right hand and a woman’s left. You can pick either hand.',
 };
 
 /** Words of a photo that could not be read well. */
 export function scanWarningText(lang: PalmLang, code: string): string {
   const t: Record<string, Tri> = {
-    low_skin: { or: 'ହାତ ଛୋଟ ଦେଖାଯାଉଛି। ଟିକେ ପାଖକୁ ଆଣନ୍ତୁ।', hi: 'हाथ छोटा दिख रहा है। थोड़ा पास लाएँ।', en: 'The hand looks small. Bring it a little closer.' },
+    low_skin: { or: 'ଫଟୋରେ ହାତ ଦେଖାଗଲା ନାହିଁ କିମ୍ବା ବହୁତ ଛୋଟ ଅଛି। ଟିକେ ପାଖକୁ ଆଣନ୍ତୁ।', hi: 'फोटो में हाथ नहीं दिखा या बहुत छोटा है। थोड़ा पास लाएँ।', en: 'No hand is seen in the photo, or it is very small. Bring it a little closer.' },
     no_palm: { or: 'ହାତ ଠିକ୍ ଚିହ୍ନଟ ହେଲା ନାହିଁ।', hi: 'हाथ ठीक से पहचाना नहीं गया।', en: 'The hand was not found clearly.' },
     cropped: { or: 'ହାତର କିଛି ଅଂଶ ଫ୍ରେମ୍ ବାହାରେ।', hi: 'हाथ का कुछ हिस्सा फ्रेम से बाहर है।', en: 'Part of the hand is outside the frame.' },
     flat_light: { or: 'ଆଲୋକ ସମାନ ନୁହେଁ, ରେଖା ହାଲୁକା ଦେଖାଯାଏ।', hi: 'रोशनी बराबर नहीं, रेखाएँ हल्की दिखती हैं।', en: 'Light is uneven, lines look faint.' },

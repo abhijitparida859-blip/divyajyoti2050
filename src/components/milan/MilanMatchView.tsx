@@ -25,7 +25,7 @@ import { MilanPdfStudio, MILAN_PDF_EDITIONS } from './MilanPdfStudio';
 import { milanShareText } from '../../core/milan/milanShareText';
 import { gunSure, gunText, gunVaries, gunVariesLabel, plainScoreNote } from '../../core/milan/gunText';
 import { VIVAH_LOOKS } from '../../core/wedding/vivahLooks';
-import { MilanSynastry3D } from './MilanSynastry3D';
+import { MilanSynastry3DLazy } from './MilanSynastry3DLazy';
 import { MilanDatePicker, MilanTimePicker, MilanLocationSearch } from './MilanPickers';
 import { MILAN_HUBS, MILAN_SCREEN_TOOLS, MilanPhoneHome, MilanWelcome, hubOfMilanTool, type MilanHubId, type MilanToolId } from './MilanPhoneHome';
 import { useAppearance, getThemeMeta } from '../../core/ui/appearance';
@@ -39,18 +39,22 @@ import { AcharyaStudioScreen } from '../brand/AcharyaStudioScreen';
 import { MILAN_COVER_PALETTES } from './MilanPdfCover';
 import { ViralMilanCardModal } from './ViralMilanCardModal';
 import { openVivahStudio } from '../../core/ui/vivahStudio';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { BookWall, LockCard, LockedPart, ToolLockProvider } from '../commerce/ToolLock';
 import { FREE_BOOK_PAGES, WHOLE_MILAN_LOCK, type ToolLockId } from '../../core/commerce/toolLocks';
 import { useCommerce } from '../../core/commerce/useCommerce';
-import { entitlementService } from '../../core/commerce/entitlementService';
+import { adDocKey, entitlementService } from '../../core/commerce/entitlementService';
+import { sameCouple } from '../../core/commerce/passes';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
-import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
+import { openMilanPasses, openPanditPasses, priceOf } from '../../core/commerce/bookShop';
+import { showSecondCoupleAd } from '../../core/commerce/adManager';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { fitMilanPages } from '../../core/ui/sheetFit';
 import { BirthClockChoice } from '../jataka/BirthClockChoice';
 import { BookScreen, bookActionClass } from '../book/BookScreen';
+import { readBookChoice, saveBookChoice } from '../book/bookChoice';
 import { bigStoreReady, loadBigList, saveBigList } from '../../core/storage/bigStore';
 import { Lock,
   Sparkles, ShieldAlert, AlertTriangle, CheckCircle,
@@ -584,10 +588,10 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
   // ---- Interactive Chakra, PDF Edition, Theme & Modal states ----
   const [chakraMode, setChakraMode] = useState<'D1' | 'Chandra' | 'D9'>('D1');
   const [pdfEdition, setPdfEdition] = useState<MilanPdfEdition>(() =>
-    matchMode === 'love' ? 'love_2p' : 'grantha_4p'
+    readBookChoice(`milan_${matchMode}`, MILAN_PDF_EDITIONS.map((ed) => ed.id), matchMode === 'love' ? 'love_2p' : 'grantha_4p')
   );
   const [pdfTheme, setPdfTheme] = useState<MilanPdfTheme>(() =>
-    matchMode === 'love' ? 'rose_prem' : 'sindoor_gold'
+    matchMode === 'love' || pdfEdition === 'love_2p' ? 'rose_prem' : 'sindoor_gold'
   );
 
   // ---- Share, Viral Couple Card, Rewarded Ad & Pandit Pack states ----
@@ -604,7 +608,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     passKey: string;
     title: string;
     onUnlocked?: () => void;
-  }>({ open: false, passKey: 'milan_love_unlock', title: '' });
+  }>({ open: false, passKey: '', title: '' });
   const [pdfBusy, setPdfBusy] = useState<'none' | 'download' | 'share'>('none');
   const [offscreenRenderActive, setOffscreenRenderActive] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -663,11 +667,16 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
   const currentPdfAccess = entitlementService.getMilanPdfAccess(pdfEdition, milanPairKey);
   /** Locked parts (core/commerce/toolLocks.ts); the sample couple shows everything. */
   const toolOpen = (id: ToolLockId) => isSampleCouple || entitlementService.isToolOpen(id, milanPairKey);
-  const panditQuota = entitlementService.getKundaliPanditQuota();
-  // The same two places as on the Kundali page: the PDF reads the acharya profile while prints are unlimited
-  const brandProfile = panditQuota.hasUnlimited ? commerce.acharyaBranding : panditQuota.profile;
-  const updateBrand = (patch: Partial<typeof brandProfile>) =>
-    panditQuota.hasUnlimited ? entitlementService.updateAcharyaBranding(patch) : entitlementService.updateKundaliPanditProfile(patch);
+  const brandProfile = commerce.acharyaBranding;
+  const updateBrand = (patch: Partial<typeof brandProfile>) => entitlementService.updateAcharyaBranding(patch);
+  // One full-screen ad a session, only when a second couple is on the page
+  const firstCouple = useRef('');
+  useEffect(() => {
+    if (!detailsReady || isSampleCouple) return;
+    if (!firstCouple.current) firstCouple.current = milanPairKey;
+    else if (!sameCouple(firstCouple.current, milanPairKey)) void showSecondCoupleAd();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailsReady, isSampleCouple]);
 
 
   const shareTitle = language === 'or'
@@ -691,7 +700,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
 
   /** Everything that is printed; the same words give the same PDF. */
   const milanPdfBlob = async (): Promise<Blob> => {
-    const key = JSON.stringify([pdfEdition, pdfTheme, chartStyle, language, currentPdfAccess.watermark, groom, bride, matchMode, gunText(result), weddingPlace, groomEffectiveGotra, brideEffectiveGotra, entitlementService.getActiveAcharyaBranding(), new Date().toDateString()]);
+    const key = JSON.stringify([pdfEdition, pdfTheme, chartStyle, language, currentPdfAccess.watermark, groom, bride, matchMode, gunText(result), weddingPlace, groomEffectiveGotra, brideEffectiveGotra, entitlementService.getActiveAcharyaBranding('milan', currentPdfAccess), new Date().toDateString()]);
     if (madePdf.current?.key !== key) madePdf.current = { key, blob: (await generateMilanPdf()).output('blob') };
     return madePdf.current.blob;
   };
@@ -857,36 +866,6 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     setDetailsReady(false);
   };
 
-  const triggerLoveCertPurchase = async (afterSuccess?: () => void) => {
-    const res = await entitlementService.purchasePlan('milan_love_cert_29', milanPairKey);
-    if (res.success) {
-      setToastMsg(
-        language === 'or'
-          ? '✓ ୨-ପୃଷ୍ଠା ପ୍ରେମ ବିବାହ ବିବରଣୀ ଅନଲକ୍ ହେଲା!'
-          : language === 'hi'
-          ? '✓ २-पृष्ठ प्रेम विवाह रिपोर्ट अनलॉक हुई!'
-          : '✓ 2-page love marriage report unlocked!'
-      );
-      setTimeout(() => setToastMsg(null), 3200);
-      // After the page was drawn again: a book that was closed has no sheets for the printer yet
-      if (afterSuccess) setTimeout(afterSuccess, 80);
-    }
-  };
-
-  const triggerPanditPackPurchase = async () => {
-    const res = await entitlementService.purchasePlan('kundali_pandit_print_5');
-    if (res.success) {
-      setToastMsg(
-        language === 'or'
-          ? '✓ ପଣ୍ଡିତ / ମ୍ୟାରେଜ୍ ବ୍ୟୁରୋ ୫-ପ୍ରିଣ୍ଟ ପ୍ୟାକ୍ (₹୯୯) ସକ୍ରିୟ ହେଲା!'
-          : language === 'hi'
-          ? '✓ पंडित / मैरिज ब्यूरो ५-प्रिंट पैक (₹९९) सक्रिय हुआ!'
-          : '✓ Pandit / Marriage-Bureau 5-Match Print Pack (₹99) activated!'
-      );
-      setTimeout(() => setToastMsg(null), 3200);
-    }
-  };
-
   const requireEditionEntitlement = (retryAction?: () => void): boolean => {
     const access = entitlementService.getMilanPdfAccess(pdfEdition, milanPairKey);
     if (access.allowed) return true;
@@ -894,7 +873,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     if (pdfEdition === 'summary_1p') {
       setRewardModal({
         open: true,
-        passKey: 'milan_summary_pdf',
+        passKey: adDocKey('milan_summary_pdf', milanPairKey),
         title:
           language === 'or'
             ? '୧-ପୃଷ୍ଠା ଯୋଟକ ମେଳକ ସାରାଂଶ PDF ମାଗଣା ଅନଲକ୍ କରନ୍ତୁ'
@@ -906,30 +885,14 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       return false;
     }
 
-    if (pdfEdition === 'love_2p') {
-      void triggerLoveCertPurchase(retryAction);
-      return false;
-    }
-
-    entitlementService.openModal({
-      tab: 'plans',
-      focusSku: 'pdf_milan_3p',
-      profileKey: milanPairKey,
-      reason:
-        language === 'or'
-          ? '୪-ପୃଷ୍ଠା ରାଜକୀୟ ଯୋଟକ ମେଳକ ଗ୍ରନ୍ଥ PDF ପାଇଁ ଗୋଟିଏ ଥର କିଣନ୍ତୁ କିମ୍ବା PRO ନିଅନ୍ତୁ।'
-          : language === 'hi'
-          ? '४-पृष्ठ शाही कुण्डली मिलान ग्रंथ PDF के लिए एक बार खरीदें या PRO लें।'
-          : 'Unlock this 4-Page Royal Milan Grantha PDF once or get unlimited exports with PRO.',
-    });
+    openMilanPasses(language as 'or' | 'hi' | 'en');
     return false;
   };
 
-  const consumePanditIfNeeded = () => {
+  const matchMade = () => {
     const access = entitlementService.getMilanPdfAccess(pdfEdition, milanPairKey);
-    if (access.allowed && access.via === 'pandit_pack') {
-      entitlementService.consumeKundaliPanditPrint();
-    }
+    // The 1-page sheet takes no place in a pass, only in a pandit's trial pack
+    if (pdfEdition !== 'summary_1p' || access.brand) entitlementService.takeFromPasses({ of: 'match', couple: milanPairKey });
   };
 
   const closePrint = useCallback(() => {
@@ -946,7 +909,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       setIsPrintOpen(true);
       return;
     }
-    consumePanditIfNeeded();
+    matchMade();
     printNow();
   };
   useEffect(() => {
@@ -962,7 +925,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       if (sheets > 0 && (tries > 20 || pictures.every(img => img.complete))) {
         window.clearInterval(timer);
         setPrintWhenReady(false);
-        consumePanditIfNeeded();
+        matchMade();
         printNow();
       } else if (++tries > 60) {
         window.clearInterval(timer);
@@ -979,7 +942,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     setPdfBusy('download');
     try {
       await savePdfBlob(await milanPdfBlob(), pdfName());
-      consumePanditIfNeeded();
+      matchMade();
       setToastMsg(
         language === 'or'
           ? '✓ ମେଳକ PDF ସେଭ୍ ହେଲା'
@@ -1013,7 +976,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       // The sheet that follows needs no "making it" on the button behind it
       setPdfBusy('none');
       const how = await sharePdfBlob({ blob, fileName: pdfName(), title: shareTitle, caption: shareText() });
-      if (how !== 'cancelled') consumePanditIfNeeded();
+      if (how !== 'cancelled') matchMade();
     } catch (err) {
       console.error('Share PDF failed:', err);
       setToastMsg(
@@ -1085,7 +1048,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       verdict: gunVaries(result) ? '' : tVerdict(result.verdict),
       mangal: !manglikActive || manglikActive.unsure ? 'unsure' : !manglikActive.active ? 'none' : manglikActive.cancelled ? 'cancelled' : 'yes',
       nadi: !nadiActive || nadiActive.unsure ? 'unsure' : !nadiActive.active ? 'none' : nadiActive.cancelled ? 'cancelled' : 'yes',
-      brand: entitlementService.getActiveAcharyaBranding(),
+      brand: entitlementService.getActiveAcharyaBranding('milan', currentPdfAccess),
     });
   const verdictLabel = gunVaries(result) ? gunVariesLabel(language as 'or' | 'hi' | 'en') : tVerdict(result.verdict);
   const scoreNote = plainScoreNote(result, language as 'or' | 'hi' | 'en');
@@ -1114,17 +1077,15 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
 
   const pickEdition = (id: MilanPdfEdition) => {
     setPdfEdition(id);
+    saveBookChoice(`milan_${matchMode}`, id);
     if (id === 'love_2p') setPdfTheme('rose_prem');
   };
-  const planPrice = (sku: 'milan_love_cert_29' | 'pdf_milan_3p' | 'kundali_pandit_print_5') => {
-    const plan = getPlanBySku(sku);
-    return plan ? formatNumber(formatPlanPrice(plan, commerce.currency)) : '';
-  };
+  const passFrom = priceOf('milan_pass_1m_51', (v) => formatNumber(v));
   const editionTag = (id: MilanPdfEdition): { text: string; ready: boolean } | null => {
     if (isAppAllFree()) return null;
     if (entitlementService.getMilanPdfAccess(id, milanPairKey).allowed) return { text: T3('✓ ଖୋଲା ଅଛି', '✓ खुला है', '✓ Unlocked'), ready: true };
     if (id === 'summary_1p') return { text: T3('୧ ବିଜ୍ଞାପନ ଦେଖି ମାଗଣା', '१ विज्ञापन देखकर मुफ़्त', 'Free with 1 ad'), ready: false };
-    return { text: planPrice(id === 'love_2p' ? 'milan_love_cert_29' : 'pdf_milan_3p'), ready: false };
+    return { text: T3(`ପାସ୍ ${passFrom} ରୁ`, `पास ${passFrom} से`, `Pass from ${passFrom}`), ready: false };
   };
 
   /** A report that is not bought: its first pages can be read, then one page says how to get it. */
@@ -1350,9 +1311,9 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       onPrint={executePrint}
       brand={brandProfile}
       onBrand={updateBrand}
-      brandPack={panditQuota.hasUnlimited ? null : {
-        text: `${T3('ନିଜ ନାମ ସହ ୫ ପ୍ରିଣ୍ଟ', 'अपने नाम वाले ५ प्रिंट', '5 prints with your name')} ${planPrice('kundali_pandit_print_5')} (${T3('ବାକି', 'बाकी', 'left')}: ${formatNumber(panditQuota.remaining)})`,
-        onBuy: () => void triggerPanditPackPurchase(),
+      brandPack={entitlementService.hasPanditPass('milan') ? null : {
+        text: T3(`ନିଜ ନାମ ସହ PDF: ପଣ୍ଡିତ ପାସ୍ ${priceOf('pandit_milan_try_149', (v) => formatNumber(v))} ରୁ`, `अपने नाम वाली PDF: पंडित पास ${priceOf('pandit_milan_try_149', (v) => formatNumber(v))} से`, `PDFs with your name: pandit pass from ${priceOf('pandit_milan_try_149', (v) => formatNumber(v))}`),
+        onBuy: () => openPanditPasses('milan', language as 'or' | 'hi' | 'en'),
       }}
     />
   );
@@ -1856,7 +1817,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
     <>
       {/* ============ INTERACTIVE 3D SYNASTRY COSMODROME ============ */}
       <div className="dj-stage rounded-2xl">
-        <MilanSynastry3D groomChart={groomChart} brideChart={brideChart} result={result} />
+        <MilanSynastry3DLazy groomChart={groomChart} brideChart={brideChart} result={result} />
       </div>
     </>
   );
@@ -2607,6 +2568,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
           {secPlanets}
           {secUpaya}
           {secMuhurtaRemedies}
+          <SmartBannerAd page="milan" place="result" />
         </>
       )}
 
@@ -2627,8 +2589,8 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
                 render: (hidden) => (
                   <BookWall
                     hidden={hidden}
-                    buyLabel={pdfEdition === 'love_2p' ? T3('ପ୍ରେମ ବିବାହ ରିପୋର୍ଟ', 'प्रेम विवाह रिपोर्ट', 'Love marriage report') : T3('ମେଳକ ପୁସ୍ତକ', 'मिलान की किताब', 'The match book')}
-                    price={planPrice(pdfEdition === 'love_2p' ? 'milan_love_cert_29' : 'pdf_milan_3p')}
+                    buyLabel={T3('ମେଳକ ପାସ୍', 'मिलान पास', 'Match pass')}
+                    price={passFrom}
                     onBuy={() => requireEditionEntitlement()}
                   />
                 ),
@@ -2637,6 +2599,16 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
         }
         pageSelector=".milan-sheet-page"
         headingSelector=".milan-sec-head > span"
+        books={{
+          label: T3('କେଉଁ ମେଳକ ପୁସ୍ତକ', 'कौन सी मिलान किताब', 'Which match book'),
+          value: pdfEdition,
+          items: MILAN_PDF_EDITIONS.map((ed) => ({
+            id: ed.id,
+            label: pick(ed.title),
+            sub: T3(`ମଲାଟ + ${formatNumber(ed.pages)} ପୃଷ୍ଠା`, `कवर + ${formatNumber(ed.pages)} पृष्ठ`, `Cover + ${ed.pages}`),
+          })),
+          onPick: (id) => pickEdition(id as MilanPdfEdition),
+        }}
         notice={toastMsg ? { good: !toastMsg.startsWith('⚠'), text: toastMsg } : null}
         source={
           isPrintOpen ? (
@@ -2657,6 +2629,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
                 edition={pdfEdition}
                 chartStyle={chartStyle}
                 watermark={currentPdfAccess.watermark}
+                access={currentPdfAccess}
               />
             </div>
           ) : null
@@ -2676,19 +2649,6 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
         panelLabel={language === 'or' ? 'ରଙ୍ଗ, ପ୍ରିଣ୍ଟ' : language === 'hi' ? 'रंग, प्रिंट' : 'Colour, print'}
         panel={
           <div className="space-y-3">
-            <div className="grid gap-2 sm:grid-cols-3">
-              {MILAN_PDF_EDITIONS.map(ed => (
-                <button
-                  key={ed.id}
-                  type="button"
-                  aria-pressed={pdfEdition === ed.id}
-                  onClick={() => pickEdition(ed.id)}
-                  className={`min-h-[3rem] rounded-2xl border-2 px-3 text-left text-sm font-semibold cursor-pointer ${pdfEdition === ed.id ? 'border-dj-accent bg-dj-accent/10' : 'border-dj-line bg-dj-surface'}`}
-                >
-                  {pick(ed.title)}
-                </button>
-              ))}
-            </div>
             <div className="grid grid-cols-2 gap-2">
               {PDF_THEME_SWATCHES.map(sw => (
                 <button
@@ -2728,6 +2688,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       <RewardedAdModal
         open={rewardModal.open}
         passKey={rewardModal.passKey}
+        rewardKind="one_pdf"
         rewardTitle={rewardModal.title}
         onClose={() => setRewardModal(prev => ({ ...prev, open: false }))}
         onUnlocked={() => {
@@ -2778,6 +2739,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
                 edition={pdfEdition}
                 chartStyle={chartStyle}
                 watermark={currentPdfAccess.watermark}
+                access={currentPdfAccess}
               />
             </div>
           </div>

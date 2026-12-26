@@ -78,15 +78,19 @@ export function computeCurrentHoraSignal(
   horaKey: string;
   name: { or: string; hi: string; en: string };
   horaIndex: number;
+  /** Weekday of the Vedic day, sunrise to sunrise: 0=Sun … 6=Sat. */
+  weekdayIdx: number;
 } {
   const nowMin = date.getHours() * 60 + date.getMinutes();
   const todayCarrier = civilDate(date.getFullYear(), date.getMonth(), date.getDate());
   const todaySun = calculateSunTimes(todayCarrier, lat, lon, IST_OFFSET_MINUTES);
 
   let horas;
+  let weekdayIdx = date.getDay();
   if (nowMin < todaySun.sunriseMinutes) {
     const prevDate = new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1);
     const prevCarrier = civilDate(prevDate.getFullYear(), prevDate.getMonth(), prevDate.getDate());
+    weekdayIdx = prevDate.getDay();
     const prevSun = calculateSunTimes(prevCarrier, lat, lon, IST_OFFSET_MINUTES);
     horas = calculatePlanetaryHoras(
       prevSun.sunriseMinutes,
@@ -111,6 +115,7 @@ export function computeCurrentHoraSignal(
     horaKey,
     name: GRAHA_NAMES[planet],
     horaIndex: active?.hourOfSunrise || 1,
+    weekdayIdx,
   };
 }
 
@@ -175,16 +180,16 @@ export function recommendMantrasForToday(sig: TodayAstroSignals): MantraRecommen
 
   // 1) CHANDRA NAKSHATRA LORD — the day's strongest personal signal
   push(findGrahaMantra(nakLord), {
-    or: `ଆଜି ଚନ୍ଦ୍ର ${sig.moonNakshatraName.or} ନକ୍ଷତ୍ରରେ — ନକ୍ଷତ୍ର ସ୍ୱାମୀ ${nakPlanetLbl.or}, ତେଣୁ ଏହାର ଜପ ଆଜି ବିଶେଷ ଫଳଦାୟୀ।`,
-    hi: `आज चंद्र ${sig.moonNakshatraName.hi} नक्षत्र में — नक्षत्र स्वामी ${nakPlanetLbl.hi}, इसलिए इसका जप आज विशेष फलदायी है।`,
-    en: `Today the Moon transits ${sig.moonNakshatraName.en} — ruled by ${nakPlanetLbl.en}, making this mantra especially potent.`,
+    or: `ଆଜି ଚନ୍ଦ୍ର ${sig.moonNakshatraName.or} ନକ୍ଷତ୍ରରେ — ନକ୍ଷତ୍ର ସ୍ୱାମୀ ${nakPlanetLbl.or}, ତେଣୁ ପରମ୍ପରାରେ ଆଜି ଏହି ମନ୍ତ୍ର ଜପ କରାଯାଏ।`,
+    hi: `आज चंद्र ${sig.moonNakshatraName.hi} नक्षत्र में — नक्षत्र स्वामी ${nakPlanetLbl.hi}, इसलिए परंपरा में आज यह मंत्र जपा जाता है।`,
+    en: `Today the Moon transits ${sig.moonNakshatraName.en} — ruled by ${nakPlanetLbl.en}, so by tradition this mantra is chanted today.`,
   }, 'nakshatra');
 
   // 2) VARA-LORD — the day's presiding graha
   push(findGrahaMantra(varaPlanet), {
-    or: `ଆଜିର ବାର-ଅଧିପତି ${varaPlanetLbl.or} — ଦିନର ଶୁଭଫଳ ଓ ସକାରାତ୍ମକ ଶକ୍ତି ପାଇଁ ଏହି ମନ୍ତ୍ର ଜପ କରନ୍ତୁ।`,
-    hi: `आज के वार-अधिपति ${varaPlanetLbl.hi} — दिन के शुभफल एवं सकारात्मक ऊर्जा हेतु यह मंत्र जपें।`,
-    en: `Today's weekday lord is ${varaPlanetLbl.en} — chant its mantra to harmonize the day's planetary energy.`,
+    or: `ଆଜିର ବାର-ଅଧିପତି ${varaPlanetLbl.or} — ପରମ୍ପରାରେ ଏହି ବାରରେ ଏହି ମନ୍ତ୍ର ଜପ କରାଯାଏ।`,
+    hi: `आज के वार-अधिपति ${varaPlanetLbl.hi} — परंपरा में इस वार को यह मंत्र जपा जाता है।`,
+    en: `Today's weekday lord is ${varaPlanetLbl.en} — by tradition its mantra is chanted on this day.`,
   }, 'vara');
 
   // 3) HORA-LORD — the currently-running planetary hour
@@ -194,9 +199,9 @@ export function recommendMantrasForToday(sig: TodayAstroSignals): MantraRecommen
     const horaLabelHi = sig.horaPlanetName.hi || horaPlanetLbl.hi;
     const horaLabelEn = sig.horaPlanetName.en || horaPlanetLbl.en;
     push(findGrahaMantra(hora), {
-      or: `ବର୍ତ୍ତମାନ ${horaLabelOr} ହୋରା ଚାଲିଛି — ଏହି ମୁହୂର୍ତ୍ତରେ ${horaPlanetLbl.or}ଙ୍କ ଧ୍ୟାନ ଅତ୍ୟନ୍ତ ଶୁଭ।`,
-      hi: `वर्तमान ${horaLabelHi} होरा चल रही है — इस मुहूर्त में ${horaPlanetLbl.hi} का जप अत्यंत उत्तम है।`,
-      en: `The ${horaLabelEn} planetary Hora is active now — ideal for tuning into ${horaPlanetLbl.en}.`,
+      or: `ବର୍ତ୍ତମାନ ${horaLabelOr} ହୋରା ଚାଲିଛି — ପରମ୍ପରାରେ ଏହି ସମୟରେ ${horaPlanetLbl.or}ଙ୍କ ଜପ କରାଯାଏ।`,
+      hi: `वर्तमान ${horaLabelHi} होरा चल रही है — परंपरा में इस समय ${horaPlanetLbl.hi} का जप किया जाता है।`,
+      en: `The ${horaLabelEn} planetary Hora is active now — by tradition the time to chant for ${horaPlanetLbl.en}.`,
     }, 'hora');
   }
 
@@ -221,14 +226,14 @@ export function recommendMantrasForToday(sig: TodayAstroSignals): MantraRecommen
         fallbackMantra,
         isOdisha
           ? {
-              or: 'ଶ୍ରୀକ୍ଷେତ୍ର ନୀଳାଚଳ ନିତ୍ୟ ସାଧନା — ଦିନର ଯେକୌଣସି ଶୁଭ ମୁହୂର୍ତ୍ତରେ ଶାନ୍ତି ଓ ରକ୍ଷା ପ୍ରଦାୟକ।',
-              hi: 'श्रीक्षेत्र नीलाचल नित्य साधना — दिन के किसी भी क्षण में शांति, भक्ति एवं रक्षा प्रदायक।',
-              en: 'Nitya Sadhana — Universal Shreekhetra invocation for serenity and divine grace.',
+              or: 'ଶ୍ରୀକ୍ଷେତ୍ର ନୀଳାଚଳ ନିତ୍ୟ ସାଧନା — ଶାନ୍ତି ଓ ଭକ୍ତିର ପ୍ରାର୍ଥନା, ଦିନର ଯେକୌଣସି ସମୟରେ।',
+              hi: 'श्रीक्षेत्र नीलाचल नित्य साधना — शांति और भक्ति की प्रार्थना, दिन में किसी भी समय।',
+              en: 'Nitya Sadhana — a Shreekhetra prayer for peace and devotion, at any time of day.',
             }
           : {
-              or: 'ସାର୍ବଜନୀନ ପଞ୍ଚାକ୍ଷରୀ ନିତ୍ୟ ସାଧନା — ପ୍ରତିଦିନ ଶାନ୍ତି, ରକ୍ଷା ଓ ସକାରାତ୍ମକ ଶକ୍ତି ପ୍ରଦାୟକ।',
-              hi: 'सार्वभौमिक पंचाक्षरी नित्य साधना — दिन के किसी भी क्षण शांति, रक्षा एवं शुभ फल प्रदायक।',
-              en: 'Nitya Sadhana — Universal Panchakshari Shiva chant for daily calm, clarity & protection.',
+              or: 'ସାର୍ବଜନୀନ ପଞ୍ଚାକ୍ଷରୀ ନିତ୍ୟ ସାଧନା — ଶାନ୍ତିର ପ୍ରାର୍ଥନା, ଦିନର ଯେକୌଣସି ସମୟରେ।',
+              hi: 'सार्वभौमिक पंचाक्षरी नित्य साधना — शांति की प्रार्थना, दिन में किसी भी समय।',
+              en: 'Nitya Sadhana — the five-syllable Shiva mantra, a prayer for peace at any time of day.',
             },
         'sadhana'
       );
@@ -238,9 +243,9 @@ export function recommendMantrasForToday(sig: TodayAstroSignals): MantraRecommen
     const gayatri = MANTRA_LIBRARY.find(m => m.id === 'suktam-gayatri');
     if (gayatri) {
       push(gayatri, {
-        or: 'ସାର୍ବଜନୀନ ବୈଦିକ ନିତ୍ୟ ସନ୍ଧ୍ୟା ଓ ପ୍ରଜ୍ଞା ବର୍ଦ୍ଧକ ଗାୟତ୍ରୀ ମହାମନ୍ତ୍ର।',
-        hi: 'सार्वभौमिक वैदिक नित्य संध्या एवं प्रज्ञा-वर्धक गायत्री महामंत्र।',
-        en: 'Nitya Gayatri Sadhana — Universal Vedic mantra for clarity and illuminated intellect.',
+        or: 'ନିତ୍ୟ ସନ୍ଧ୍ୟାର ଗାୟତ୍ରୀ ମହାମନ୍ତ୍ର, ସଦ୍‌ବୁଦ୍ଧିର ପ୍ରାର୍ଥନା।',
+        hi: 'नित्य संध्या का गायत्री महामंत्र, सद्बुद्धि की प्रार्थना।',
+        en: 'Nitya Gayatri Sadhana — the mantra of the daily sandhya, a prayer for a clear mind.',
       }, 'sadhana');
     }
   }
@@ -250,7 +255,7 @@ export function recommendMantrasForToday(sig: TodayAstroSignals): MantraRecommen
       push(ganapati, {
         or: 'ବିଘ୍ନହର୍ତ୍ତା ଶ୍ରୀ ଗଣପତିଙ୍କ ନିତ୍ୟ ଶୁଭାରମ୍ଭ ସାଧନା।',
         hi: 'विघ्नहर्ता श्री गणेश की नित्य शुभ एवं निर्विघ्न साधना।',
-        en: 'Vighnaharta Nitya Sadhana — Clears obstacles and blesses every endeavor.',
+        en: 'Vighnaharta Nitya Sadhana — a prayer to Ganesha at the start of any work.',
       }, 'sadhana');
     }
   }

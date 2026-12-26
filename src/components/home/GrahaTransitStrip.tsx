@@ -7,7 +7,8 @@ import { getSafePixelRatio } from '../../core/ui/appearance';
 //  • Interactive Hover/Click 3D Targeting Reticle + Sightline Beam + 3D/Top View
 // ============================================================================
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import * as THREE from 'three';
+import type * as Three from 'three';
+import { withThree } from '../../core/perf/loadThree';
 import { useI18n } from '../../localization/i18n';
 import { calculatePlanetaryPositions, normalizeDegrees } from '../../core/astronomy/ephemeris';
 import { NAKSHATRA_NAMES } from '../../core/panjika/panjika_engine';
@@ -34,7 +35,9 @@ import {
   type UpcomingIngress,
 } from '../../core/astronomy/grahaGochar';
 import { hasSavedUserRashi, loadSavedUserRashiIndex, saveUserRashiIndex } from '../../core/panjika/dailyRashiEngine';
-import { SHORT_MONTHS_I18N, observeCanvasVisibility, useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
+import { SHORT_MONTHS_I18N, useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
+import { fitTexture, releaseGl, sceneGapMs, textureLimit } from '../../core/perf/webgl';
 import {
   ChevronLeft,
   ChevronRight,
@@ -50,6 +53,9 @@ import {
 } from 'lucide-react';
 import type { NavTab } from '../layout/navTab';
 import { FlowBook, type FlowItem } from '../book/FlowBook';
+
+/** The 3D library, there once a scene is built (withThree). */
+let THREE: typeof Three;
 
 const RASHIS = [
   'Mesha', 'Vrishabha', 'Mithuna', 'Karka',
@@ -212,7 +218,7 @@ const GRAHAS: GrahaDef[] = [
 
 // ── Procedural High-DPI Textures for WebGL ──────────────────────────────────
 
-function createGlowTexture(inner: string, mid: string, outer: string, size = 128): THREE.CanvasTexture | null {
+function createGlowTexture(inner: string, mid: string, outer: string, size = 128): Three.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = size;
@@ -232,7 +238,7 @@ function createGlowTexture(inner: string, mid: string, outer: string, size = 128
   return tex;
 }
 
-function createSolarCoronaTexture(): THREE.CanvasTexture | null {
+function createSolarCoronaTexture(): Three.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const size = 256;
   const c = document.createElement('canvas');
@@ -280,7 +286,7 @@ function createSolarCoronaTexture(): THREE.CanvasTexture | null {
   return tex;
 }
 
-function createSaturnRingTexture(): THREE.CanvasTexture | null {
+function createSaturnRingTexture(): Three.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const size = 512;
   const c = document.createElement('canvas');
@@ -316,7 +322,7 @@ function createSaturnRingTexture(): THREE.CanvasTexture | null {
   return tex;
 }
 
-function createShadowNodeTexture(kind: 'rahu' | 'ketu'): THREE.CanvasTexture | null {
+function createShadowNodeTexture(kind: 'rahu' | 'ketu'): Three.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 256;
@@ -372,7 +378,7 @@ function createZodiacAstrolabeTexture(
   language: 'or' | 'hi' | 'en',
   innerR: number,
   outerR: number
-): THREE.CanvasTexture | null {
+): Three.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const size = 1024;
   const c = document.createElement('canvas');
@@ -641,6 +647,8 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'3d' | 'top'>('3d');
   const [autoOrbit, setAutoOrbit] = useState<boolean>(true);
+  /** This phone cannot draw 3D (no WebGL): say so in place of an empty dark box. */
+  const [glFailed, setGlFailed] = useState(false);
   /** Time travel: days added to the page date (the 3D view and every reading follow it). */
   const [offsetDays, setOffsetDays] = useState<number>(0);
   const [playing, setPlaying] = useState<boolean>(false);
@@ -823,7 +831,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     const n = Math.round(Math.abs(ms) / DAY_MS);
     return ahead
       ? L(`${formatNumber(n)} ଦିନ ପରେ`, `${formatNumber(n)} दिन बाद`, `in ${n} ${n === 1 ? 'day' : 'days'}`)
-      : L(`${formatNumber(n)} ଦିନ ପୂର୍ବେ`, `${formatNumber(n)} दिन पहले`, `${n} days ago`);
+      : L(`${formatNumber(n)} ଦିନ ପୂର୍ବେ`, `${formatNumber(n)} दिन पहले`, `${n} ${n === 1 ? 'day' : 'days'} ago`);
   };
   const fmtSpeed = (deg: number) => {
     const a = Math.abs(deg);
@@ -876,8 +884,8 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   activeIdxRef.current = activeIdx;
 
   // Ref for zodiac ring material so language switches update engraved dial seamlessly
-  const zodiacMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
-  const zodiacTexRef = useRef<THREE.CanvasTexture | null>(null);
+  const zodiacMatRef = useRef<Three.MeshBasicMaterial | null>(null);
+  const zodiacTexRef = useRef<Three.CanvasTexture | null>(null);
 
   useEffect(() => {
     if (!zodiacMatRef.current) return;
@@ -893,6 +901,9 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
+    // What follows is not moved to the right, so that the history of the scene stays readable
+    return withThree((lib) => {
+      THREE = lib;
     const width = mount.clientWidth || 360;
     const height = mount.clientHeight || 360;
 
@@ -912,7 +923,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     };
     updateCameraFit(width, height);
 
-    let renderer: THREE.WebGLRenderer;
+    let renderer: Three.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -920,8 +931,10 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         powerPreference: 'high-performance',
       });
     } catch {
+      setGlFailed(true);
       return;
     }
+    setGlFailed(false);
     renderer.setSize(width, height);
     renderer.setPixelRatio(getSafePixelRatio(1.75));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -936,8 +949,9 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     };
 
     const texLoader = new THREE.TextureLoader();
-    const loadTex = (file: string, srgb = true): THREE.Texture => {
-      const t = texLoader.load(`${TEXTURE_BASE}textures/${file}`);
+    const texLimit = textureLimit(width, 'graha');
+    const loadTex = (file: string, srgb = true): Three.Texture => {
+      const t = texLoader.load(`${TEXTURE_BASE}textures/${file}`, (loaded) => fitTexture(loaded, texLimit));
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;
       return trackDisp(t);
@@ -1209,12 +1223,12 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     }
 
     // 5. Concentric Orbit Tracks, Comet Wakes & 9 Photorealistic Textured 3D Navagrahas
-    const orbitTrackMats: THREE.MeshBasicMaterial[] = [];
-    const planetTrailMeshes: THREE.Mesh[] = [];
-    const planetTrailMats: THREE.MeshBasicMaterial[] = [];
-    const planetGroups: THREE.Group[] = [];
-    const planetSpinMeshes: THREE.Mesh[] = [];
-    const planetGlowSprites: THREE.Sprite[] = [];
+    const orbitTrackMats: Three.MeshBasicMaterial[] = [];
+    const planetTrailMeshes: Three.Mesh[] = [];
+    const planetTrailMats: Three.MeshBasicMaterial[] = [];
+    const planetGroups: Three.Group[] = [];
+    const planetSpinMeshes: Three.Mesh[] = [];
+    const planetGlowSprites: Three.Sprite[] = [];
 
     const saturnRingTex = createSaturnRingTexture();
     if (saturnRingTex) trackDisp(saturnRingTex);
@@ -1269,7 +1283,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
 
       const pGroup = new THREE.Group();
       const sphereGeo = trackDisp(new THREE.SphereGeometry(g.orbSize, 32, 32));
-      let pMat: THREE.Material;
+      let pMat: Three.Material;
 
       if (g.field === 'sun' && g.textureFile) {
         const sunTex = loadTex(g.textureFile, true);
@@ -1495,21 +1509,10 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     scene.add(keyLight);
 
     // 9. Viewport-Aware Animation Loop (0% GPU offscreen + 35 FPS idle budget for silky 144Hz+ scroll!)
-    let frameId = 0;
-    let isCanvasVisible = true;
-    let lastDrawMs = 0;
+    const gap = sceneGapMs();
     const clock = new THREE.Clock();
 
-    const animate = (nowMs = performance.now()) => {
-      if (!isCanvasVisible) {
-        frameId = 0;
-        return;
-      }
-      if (lastDrawMs !== 0 && nowMs - lastDrawMs < 28) {
-        frameId = requestAnimationFrame(animate);
-        return;
-      }
-      lastDrawMs = nowMs;
+    const animate = () => {
       const elapsed = clock.getElapsedTime();
 
       // Rotate Geocentric Earth, cloud deck & sacred filigree rings
@@ -1550,7 +1553,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
           const pulse = 1 + Math.sin(elapsed * 2.4) * 0.08;
           planetGlowSprites[i].scale.set(g.orbSize * 4.8 * pulse, g.orbSize * 4.8 * pulse, 1);
         } else {
-          const mat = planetGlowSprites[i].material as THREE.SpriteMaterial;
+          const mat = planetGlowSprites[i].material as Three.SpriteMaterial;
           mat.opacity = isFocused ? 0.94 : g.shadowNode ? 0.74 : 0.52;
         }
       }
@@ -1565,7 +1568,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
       // Update Rahu–Ketu 180° Nodal Axis line
       const rahuPos = planetGroups[7].position;
       const ketuPos = planetGroups[8].position;
-      const nodalAttr = nodalGeo.getAttribute('position') as THREE.BufferAttribute;
+      const nodalAttr = nodalGeo.getAttribute('position') as Three.BufferAttribute;
       nodalAttr.setXYZ(0, rahuPos.x, rahuPos.y, rahuPos.z);
       nodalAttr.setXYZ(1, ketuPos.x, ketuPos.y, ketuPos.z);
       nodalAttr.needsUpdate = true;
@@ -1575,8 +1578,8 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
       if (path.version !== pathVersionDrawn) {
         pathVersionDrawn = path.version;
         const pg = GRAHAS[path.index] || GRAHAS[0];
-        const posAttr = pathGeo.getAttribute('position') as THREE.BufferAttribute;
-        const colAttr = pathGeo.getAttribute('color') as THREE.BufferAttribute;
+        const posAttr = pathGeo.getAttribute('position') as Three.BufferAttribute;
+        const colAttr = pathGeo.getAttribute('color') as Three.BufferAttribute;
         pathColor.set(pg.accentHex);
         const n = Math.min(pathCount, path.points.length);
         for (let k = 0; k < n; k++) {
@@ -1627,19 +1630,9 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
       systemGroup.rotation.z = rotRef.current.zSpin;
 
       renderer.render(scene, camera);
-      frameId = requestAnimationFrame(animate);
     };
 
-    const stopVisObserver = observeCanvasVisibility(mount, (visible) => {
-      isCanvasVisible = visible;
-      if (visible && frameId === 0) {
-        clock.getDelta();
-        frameId = requestAnimationFrame(animate);
-      } else if (!visible && frameId !== 0) {
-        cancelAnimationFrame(frameId);
-        frameId = 0;
-      }
-    });
+    const endLoop = loopWhileSeen(mount, animate, () => (dragRef.current.active ? 0 : gap), 140);
 
     const handleResize = () => {
       if (!mount) return;
@@ -1651,15 +1644,15 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
     window.addEventListener('resize', handleResize);
 
     return () => {
-      stopVisObserver();
+      endLoop();
       window.removeEventListener('resize', handleResize);
-      if (frameId !== 0) cancelAnimationFrame(frameId);
       zodiacMatRef.current = null;
       zodiacTexRef.current?.dispose();
       zodiacTexRef.current = null;
       disposables.forEach((d) => d.dispose());
-      renderer.dispose();
+      releaseGl(renderer);
     };
+    });
   }, []);
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -1685,8 +1678,8 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
         ? L('ଏବେ', 'अभी', 'Now')
         : L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise')
       : offsetDays > 0
-      ? L(`+${formatNumber(offsetDays)} ଦିନ`, `+${formatNumber(offsetDays)} दिन`, `+${offsetDays} days`)
-      : L(`${formatNumber(offsetDays)} ଦିନ`, `${formatNumber(offsetDays)} दिन`, `${offsetDays} days`);
+      ? L(`+${formatNumber(offsetDays)} ଦିନ`, `+${formatNumber(offsetDays)} दिन`, `+${offsetDays} ${offsetDays === 1 ? 'day' : 'days'}`)
+      : L(`${formatNumber(offsetDays)} ଦିନ`, `${formatNumber(offsetDays)} दिन`, `${offsetDays} ${offsetDays === -1 ? 'day' : 'days'}`);
 
   const stepBtn =
     'inline-flex h-11 min-w-[2.75rem] items-center justify-center gap-0.5 rounded-xl border border-white/15 bg-slate-950/80 px-2 text-[0.75rem] font-bold text-slate-200 hover:border-amber-300/50 hover:text-amber-200 transition-colors cursor-pointer active:scale-95';
@@ -1760,7 +1753,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
       {selPrev && (
         <div>
           <dt className="text-xs text-dj-muted">
-            {L(`${tRashi(item.rashiKey)} ରେ କେବେଠାରୁ`, `${tRashi(item.rashiKey)} में कब से`, `In ${tRashi(item.rashiKey)} since`)}
+            {L(`${tRashi(item.rashiKey)}ରେ କେବେଠାରୁ`, `${tRashi(item.rashiKey)} में कब से`, `In ${tRashi(item.rashiKey)} since`)}
           </dt>
           <dd className="font-semibold">{fmtWhen(selPrev.at, field)}</dd>
         </div>
@@ -2033,7 +2026,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
               </span>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
+            {!glFailed && <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode((v) => (v === '3d' ? 'top' : '3d'))}
@@ -2052,7 +2045,7 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
               >
                 {autoOrbit ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
               </button>
-            </div>
+            </div>}
           </div>
 
           {/* 3D WebGL Canvas Viewport */}
@@ -2062,8 +2055,22 @@ export const GrahaTransitStrip: React.FC<Props> = ({ selectedDate, sunrise, onNa
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            className="h-[300px] sm:h-[340px] lg:h-[365px] w-full cursor-grab active:cursor-grabbing touch-none"
+            className={glFailed ? 'hidden' : 'h-[300px] sm:h-[340px] lg:h-[365px] w-full cursor-grab active:cursor-grabbing touch-none'}
           />
+          {glFailed && (
+            <div data-testid="graha-3d-unavailable" className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+              <p className="text-sm font-bold text-slate-100">
+                {L('ଏହି ଫୋନରେ ୩D ଖୋଲିପାରିଲା ନାହିଁ', 'इस फ़ोन पर 3D नहीं खुल पाया', '3D could not open on this phone')}
+              </p>
+              <p className="text-xs leading-relaxed text-slate-300">
+                {L(
+                  'ଗ୍ରହମାନଙ୍କ ରାଶି, ନକ୍ଷତ୍ର ଓ ସମୟ ତଳେ ଠିକ୍ ଅଛି।',
+                  'ग्रहों की राशि, नक्षत्र और समय नीचे सही दिए हैं।',
+                  'The sign, Nakshatra and times of every planet are given below.'
+                )}
+              </p>
+            </div>
+          )}
 
           {/* Time travel: move the date and watch the real positions change */}
           <div

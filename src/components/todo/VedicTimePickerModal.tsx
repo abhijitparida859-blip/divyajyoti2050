@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, X } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
-import { evaluateTaskTimeSafety, formatMinutesTo12hTime, timeStrToMinutes, type DayWindows } from '../../core/todo/todoPlanner';
+import { formatMinutesTo12hTime, muhurtaStart, timeStrToMinutes, type DayWindows } from '../../core/todo/todoPlanner';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { plannerSkin, usePlannerLook } from './plannerSkin';
 import { useEscape } from './useEscape';
@@ -40,14 +40,13 @@ export const VedicTimePickerModal: React.FC<VedicTimePickerModalProps> = ({ init
 
   const quick = useMemo(() => {
     if (!windows) return [];
-    const good = (time: string) => evaluateTaskTimeSafety(time, windows)?.level === 'auspicious';
     return [
-      { id: 'brahma', time: windows.brahma.start, show: good(windows.brahma.start), name: L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', 'ब्रह्म मुहूर्त', 'Brahma Muhurta') },
-      { id: 'sunrise', time: windows.sunrise, show: true, name: L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise') },
-      { id: 'abhijit', time: windows.abhijit.start, show: windows.abhijit.isAuspicious && good(windows.abhijit.start), name: L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit') },
-      { id: 'vijaya', time: windows.vijaya.start, show: good(windows.vijaya.start), name: L('ବିଜୟ', 'विजय', 'Vijaya') },
-      { id: 'sunset', time: windows.sunset, show: true, name: L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset') },
-    ].filter((q) => q.show && timeStrToMinutes(q.time) >= 0);
+      { id: 'brahma', time: muhurtaStart(windows, 'brahma'), name: L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', 'ब्रह्म मुहूर्त', 'Brahma Muhurta') },
+      { id: 'sunrise', time: windows.sunrise, name: L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise') },
+      { id: 'abhijit', time: muhurtaStart(windows, 'abhijit'), name: L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit') },
+      { id: 'vijaya', time: muhurtaStart(windows, 'vijaya'), name: L('ବିଜୟ', 'विजय', 'Vijaya') },
+      { id: 'sunset', time: windows.sunset, name: L('ସୂର୍ଯ୍ୟାସ୍ତ', 'सूर्यास्त', 'Sunset') },
+    ].filter((q): q is { id: string; time: string; name: string } => !!q.time && timeStrToMinutes(q.time) >= 0);
   }, [windows, language]);
 
   const digit = (on: boolean) => `min-h-[3.25rem] min-w-[3.75rem] cursor-pointer rounded-2xl px-2 text-[2rem] font-bold leading-none ${on ? 'dj-pl-gold' : 'text-dj-text'}`;

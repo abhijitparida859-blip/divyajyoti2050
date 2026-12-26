@@ -11,7 +11,7 @@ import { shrineOf } from '../home/sky/shrinePicture';
 import { BellPicker, useBellSound } from './BellPicker';
 import { ProfileFace, isUnnamed, signOf } from './ProfileFace';
 import { SkyPage } from './SkyPage';
-import { greetingAt, stateLabel, useSettingsSky } from './settingsSky';
+import { greetingAt, placeLine, stateLabel, useSettingsSky } from './settingsSky';
 import { SETTINGS_PAGES, searchSettings, type SettingId, type SettingsPageId, type Tri } from './settingsIndex';
 
 type Quick = 'language' | 'theme' | 'text' | 'sound';
@@ -98,7 +98,7 @@ export const SettingsHome: React.FC<Props> = ({ account, city, languages, facts,
           <span className="mt-0.5 block text-sm leading-snug text-dj-muted">
             {sky.place ? (
               <>
-                {[city, state].filter((x, i, all) => x && all.indexOf(x) === i).join(', ')}
+                {placeLine(city, state)}
                 <span className="block">{pick({ or: 'ସୂର୍ଯ୍ୟୋଦୟ', hi: 'सूर्योदय', en: 'Sunrise' })} {formatTime(sky.sunrise)}</span>
               </>
             ) : (
@@ -167,7 +167,7 @@ export const SettingsHome: React.FC<Props> = ({ account, city, languages, facts,
                   className={`flex min-h-[5.25rem] min-w-0 cursor-pointer flex-col items-center rounded-xl px-0.5 py-2 text-center ${quick === c.id ? 'bg-dj-accent/15' : ''}`}
                 >
                   <span className="text-dj-accent" aria-hidden="true">{c.icon}</span>
-                  <span className="mt-1 line-clamp-2 w-full text-xs font-bold leading-tight">{c.now}</span>
+                  <span className="mt-1 line-clamp-3 w-full text-xs font-bold leading-tight">{c.now}</span>
                   <span className="mt-auto pt-0.5 text-[0.6875rem] leading-tight text-dj-muted">{c.label}</span>
                 </button>
               ))}

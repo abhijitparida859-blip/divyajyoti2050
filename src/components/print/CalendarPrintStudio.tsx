@@ -9,6 +9,7 @@ import { BookOpen, Download, ImagePlus, Loader2, MapPin, Printer, Share2, ZoomIn
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
+import { PURCHASE_FAILED } from '../../core/commerce/billingBridge';
 import { isAppAllFree } from '../../core/commerce/freeForNow';
 import { CALENDAR_PRINT_PACKS, formatPlanPrice, type CalendarPrintPackSku } from '../../core/commerce/plans';
 import { getIstCivilDateParts } from '../../core/astronomy/istTime';
@@ -186,7 +187,7 @@ const Title: React.FC<{ icon: React.ComponentProps<typeof SevaBadge>['id']; chil
 export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { language, formatNumber, formatTime, tTithiFromKey, tNakshatra } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
-  const commerce = useCommerce();
+  useCommerce();
   const [notice, setNotice] = useState<{ good: boolean; text: string } | null>(null);
   const badPicture = () => setNotice({ good: false, text: L('ଏହି ଫଟୋ ଖୋଲିଲା ନାହିଁ।', 'यह फ़ोटो नहीं खुली।', 'This picture could not be opened.') });
 
@@ -587,7 +588,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
   const isPaid = paid.includes(calendarKey);
   const canExport = isPaid || left > 0;
   const plan = CALENDAR_PRINT_PACKS[tier === 'business' ? 1 : 0];
-  const price = formatNumber(formatPlanPrice(plan, commerce.currency));
+  const price = formatNumber(formatPlanPrice(plan));
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [adOpen, setAdOpen] = useState(false);
   const [buying, setBuying] = useState(false);
@@ -775,6 +776,9 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
       if (res.success) {
         setUnlockOpen(false);
         setNotice({ good: true, text: L('୫ଟି କ୍ୟାଲେଣ୍ଡର ଯୋଡ଼ାଗଲା। ଏବେ ସେଭ୍ କିମ୍ବା ପ୍ରିଣ୍ଟ କରନ୍ତୁ।', '५ कैलेंडर जुड़ गए। अब सेव या प्रिंट करें।', '5 calendars added. Now save or print.') });
+      } else if (!res.cancelled && res.reason) {
+        setUnlockOpen(false);
+        setNotice({ good: false, text: PURCHASE_FAILED[res.reason][language] });
       }
     } finally {
       setBuying(false);
@@ -836,7 +840,7 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
         </>
       }
     >
-      <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
         {/* Preview */}
         <section data-testid="print-preview-card" className={cardClass}>
           <Stepper
@@ -1287,9 +1291,9 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
           <button type="button" data-testid="print-buy" disabled={buying} onClick={() => void buy()} className={`${actionClass} w-full bg-dj-accent text-dj-on-accent`}>
             {L(`${price} ରେ ୫ଟି କ୍ୟାଲେଣ୍ଡର`, `${price} में ५ कैलेंडर`, `5 calendars for ${price}`)}
           </button>
-          {tier === 'personal' && (
+          {tier === 'personal' && scope === 'month' && (
             <button type="button" data-testid="print-watch-ad" onClick={() => setAdOpen(true)} className={`${actionClass} w-full border border-dj-line bg-dj-surface-2`}>
-              {L('୧ଟି ବିଜ୍ଞାପନ ଦେଖି ୧ଟି କ୍ୟାଲେଣ୍ଡର ମାଗଣା', '१ विज्ञापन देखकर १ कैलेंडर मुफ़्त', 'Watch 1 ad for 1 free calendar')}
+              {L('୧ଟି ବିଜ୍ଞାପନ ଦେଖି ଏହି ମାସର କ୍ୟାଲେଣ୍ଡର ମାଗଣା', '१ विज्ञापन देखकर इस महीने का कैलेंडर मुफ़्त', 'Watch 1 ad: the calendar of this month is free')}
             </button>
           )}
         </div>
@@ -1298,13 +1302,15 @@ export const CalendarPrintStudio: React.FC<{ onClose: () => void }> = ({ onClose
         open={adOpen}
         passKey="calendar_trial_print_1"
         rewardKind="one_item"
-        rewardTitle={L('୧ଟି କ୍ୟାଲେଣ୍ଡର ମାଗଣା', '१ कैलेंडर मुफ़्त', '1 free calendar')}
+        rewardTitle={L('ଏହି ମାସର କ୍ୟାଲେଣ୍ଡର', 'इस महीने का कैलेंडर', 'The calendar of this month')}
         onClose={() => setAdOpen(false)}
         onUnlocked={() => {
-          entitlementService.grantRewardedTrialCalendarPrint();
+          const next = [...paid, calendarKey].slice(-60);
+          setPaid(next);
+          writeJson(PAID_KEY, next);
           setAdOpen(false);
           setUnlockOpen(false);
-          setNotice({ good: true, text: L('୧ଟି କ୍ୟାଲେଣ୍ଡର ମିଳିଲା। ଏବେ ସେଭ୍ କିମ୍ବା ପ୍ରିଣ୍ଟ କରନ୍ତୁ।', '१ कैलेंडर मिला। अब सेव या प्रिंट करें।', '1 calendar added. Now save or print.') });
+          setNotice({ good: true, text: L('ଏହି ମାସର କ୍ୟାଲେଣ୍ଡର ଖୋଲିଗଲା। ଏବେ ସେଭ୍ କିମ୍ବା ପ୍ରିଣ୍ଟ କରନ୍ତୁ।', 'इस महीने का कैलेंडर खुल गया। अब सेव या प्रिंट करें।', 'The calendar of this month is open. Now save or print.') });
         }}
       />
     </DetailScreen>

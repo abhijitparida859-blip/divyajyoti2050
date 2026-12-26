@@ -10,6 +10,7 @@ import {
   getCivilDateParts,
   istInstantFromMinutes,
 } from '../astronomy/istTime';
+import { CHOGHADIYA_WORDS, HORA_WORKS, dishaRemedy } from '../panjika/bookTexts';
 import { calculateMuhurtas } from '../panjika/muhurta';
 import { calculatePanjika } from '../panjika/panjika_engine';
 import {
@@ -211,6 +212,34 @@ export function timeStrToMinutes(timeStr: string): number {
   return hours * 60 + minutes;
 }
 
+/** The longest part of a good time that lies outside Rahu Kaal and Yamagandam; null when under five minutes are left. */
+export function goodPart(w: DayWindows, from: number, to: number): { from: number; to: number } | null {
+  let parts = [{ from, to }];
+  for (const bad of [w.rahu, w.yamaganda]) {
+    const a = timeStrToMinutes(bad.start);
+    const b = timeStrToMinutes(bad.end);
+    if (a < 0 || b < 0) continue;
+    parts = parts.flatMap((p) =>
+      b <= p.from || a >= p.to ? [p] : [{ from: p.from, to: a }, { from: b, to: p.to }].filter((x) => x.to > x.from)
+    );
+  }
+  const best = parts.sort((x, y) => y.to - y.from - (x.to - x.from))[0];
+  return best && best.to - best.from >= 5 ? best : null;
+}
+
+/**
+ * When a muhurta is really good on that day: its first minute outside Rahu Kaal and Yamagandam. Null when no part
+ * is left (Abhijit on a Wednesday; Vijaya always lies inside Rahu Kaal on a Thursday and Yamagandam on a Saturday).
+ */
+export function muhurtaStart(w: DayWindows, key: 'brahma' | 'abhijit' | 'vijaya' | 'godhuli'): string | null {
+  if (key === 'abhijit' && !w.abhijit.isAuspicious) return null;
+  const from = timeStrToMinutes(w[key].start);
+  const to = timeStrToMinutes(w[key].end);
+  if (from < 0 || to <= from) return from < 0 ? null : w[key].start;
+  const part = goodPart(w, from, to);
+  return part ? formatMinutesTo12hTime(part.from) : null;
+}
+
 export type NowKind = 'auspicious' | 'inauspicious' | 'neutral';
 
 export interface NowStatus {
@@ -237,8 +266,10 @@ export function nowStatus(w: DayWindows, now: Date = new Date()): NowStatus {
     if (a <= b) return n >= a && n < b ? b - n : -1;
     return n >= a || n < b ? (n >= a ? 1440 - n + b : b - n) : -1;
   };
-  // Inauspicious kaalas checked before afternoon vijaya/godhuli so warnings never get masked
+  // Rahu Kaal and Yamagandam first: no moment inside them is ever called good (Abhijit can begin inside one)
   const checks: Array<[NowStatus['windowName'], string, string, NowKind]> = [
+    ['rahu', w.rahu.start, w.rahu.end, 'inauspicious'],
+    ['yamaganda', w.yamaganda.start, w.yamaganda.end, 'inauspicious'],
     ['brahma', w.brahma.start, w.brahma.end, 'auspicious'],
     [
       'abhijit',
@@ -246,15 +277,16 @@ export function nowStatus(w: DayWindows, now: Date = new Date()): NowStatus {
       w.abhijit.end,
       w.abhijit.isAuspicious ? 'auspicious' : 'neutral',
     ],
-    ['rahu', w.rahu.start, w.rahu.end, 'inauspicious'],
-    ['yamaganda', w.yamaganda.start, w.yamaganda.end, 'inauspicious'],
     ['vijaya', w.vijaya.start, w.vijaya.end, 'auspicious'],
     ['godhuli', w.godhuli.start, w.godhuli.end, 'auspicious'],
     ['gulika', w.gulika.start, w.gulika.end, 'neutral'],
   ];
   for (const [name, s, e, kind] of checks) {
     const left = inWin(s, e);
-    if (left >= 0) return { kind, windowName: name, endsInMin: left };
+    if (left < 0) continue;
+    // A good time is over where a bad one begins
+    const untilBad = [w.rahu.start, w.yamaganda.start].map(timeStrToMinutes).filter(m => m > n).map(m => m - n);
+    return { kind, windowName: name, endsInMin: kind === 'auspicious' ? Math.min(left, ...untilBad) : left };
   }
   return { kind: 'neutral', windowName: null, endsInMin: 0 };
 }
@@ -272,17 +304,10 @@ export function nextAuspicious(
 ): NextWindow | null {
   const n = now.getHours() * 60 + now.getMinutes();
   const cands: NextWindow[] = [];
-  const b = timeStrToMinutes(w.brahma.start);
-  const a = timeStrToMinutes(w.abhijit.start);
-  const v = timeStrToMinutes(w.vijaya.start);
-  if (b >= 0 && b > n) {
-    cands.push({ name: 'brahma', startsInMin: b - n, start: w.brahma.start });
-  }
-  if (a >= 0 && w.abhijit.isAuspicious && a > n) {
-    cands.push({ name: 'abhijit', startsInMin: a - n, start: w.abhijit.start });
-  }
-  if (v >= 0 && v > n) {
-    cands.push({ name: 'vijaya', startsInMin: v - n, start: w.vijaya.start });
+  for (const name of ['brahma', 'abhijit', 'vijaya'] as const) {
+    const start = muhurtaStart(w, name);
+    const m = start ? timeStrToMinutes(start) : -1;
+    if (start && m > n) cands.push({ name, startsInMin: m - n, start });
   }
   cands.sort((x, y) => x.startsInMin - y.startsInMin);
   return cands[0] || null;
@@ -394,6 +419,7 @@ export interface TaskTimeSafety {
     | 'yamaganda'
     | 'choghadiya_shubh'
     | 'choghadiya_ashubh'
+    | 'picked'
     | 'neutral';
   label: { or: string; hi: string; en: string };
   suggestedTime24?: string;
@@ -448,28 +474,13 @@ export function evaluateTaskTimeSafety(
       label: { or: string; hi: string; en: string };
     }> = [];
 
-    if (windows.abhijit.isAuspicious) {
-      const m = timeStrToMinutes(windows.abhijit.start);
-      if (m >= 0 && !isAvoid(m)) {
-        candidates.push({
-          min: m,
-          label: { or: 'ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ', hi: 'अभिजित मुहूर्त', en: 'Abhijit Muhurta' },
-        });
-      }
-    }
-    const vMin = timeStrToMinutes(windows.vijaya.start);
-    if (vMin >= 0 && !isAvoid(vMin)) {
-      candidates.push({
-        min: vMin,
-        label: { or: 'ବିଜୟ ମୁହୂର୍ତ୍ତ', hi: 'विजय मुहूर्त', en: 'Vijaya Muhurta' },
-      });
-    }
-    const gMin = timeStrToMinutes(windows.godhuli.start);
-    if (gMin >= 0 && !isAvoid(gMin)) {
-      candidates.push({
-        min: gMin,
-        label: { or: 'ଗୋଧୂଳି ବେଳା', hi: 'गोधूलि बेला', en: 'Godhuli Muhurta' },
-      });
+    for (const [key, label] of [
+      ['abhijit', { or: 'ଅଭିଜିତ୍ ମୁହୂର୍ତ୍ତ', hi: 'अभिजित मुहूर्त', en: 'Abhijit Muhurta' }],
+      ['vijaya', { or: 'ବିଜୟ ମୁହୂର୍ତ୍ତ', hi: 'विजय मुहूर्त', en: 'Vijaya Muhurta' }],
+      ['godhuli', { or: 'ଗୋଧୂଳି ବେଳା', hi: 'गोधूलि बेला', en: 'Godhuli Muhurta' }],
+    ] as const) {
+      const start = muhurtaStart(windows, key);
+      if (start) candidates.push({ min: timeStrToMinutes(start), label });
     }
     if (chronometry) {
       for (const slot of chronometry.dayChoghadiya) {
@@ -615,6 +626,24 @@ export function evaluateTaskTimeSafety(
   };
 }
 
+/**
+ * The same for a task: inside the good time its user took over from the Panchang or the Calendar it is that good
+ * time. A ceremony day is found by its own rules, which do not look at the Choghadiya. Rahu Kaal and Yamagandam still count.
+ */
+export function evaluateTaskTime(
+  task: Pick<VedicTask, 'dueTime' | 'goodTime'>,
+  day: Date,
+  windows: DayWindows,
+  chronometry?: LiveAstroChronometry
+): TaskTimeSafety | null {
+  const v = evaluateTaskTimeSafety(task.dueTime, windows, chronometry);
+  const g = task.goodTime;
+  if (!v || !g || v.level === 'auspicious' || v.reasonKey === 'rahu' || v.reasonKey === 'yamaganda' || g.date !== dayKey(day)) return v;
+  const at = timeStrToMinutes(task.dueTime!);
+  if (at < g.from || at >= g.to) return v;
+  return { level: 'auspicious', reasonKey: 'picked', label: { or: 'ବାଛିଥିବା ଶୁଭ ସମୟ', hi: 'चुना हुआ शुभ समय', en: 'Good time you picked' } };
+}
+
 // ── Real Daytime & Live Choghadiya + Planetary Hora + Prahara ──
 
 export interface ChoghadiyaEntry {
@@ -649,7 +678,6 @@ export interface DishashoolInfo {
   weekdayIndex: number;
   directionKey: 'east' | 'north' | 'west' | 'south';
   avoidDirection: { or: string; hi: string; en: string };
-  safeDirections: { or: string; hi: string; en: string };
   remedy: { or: string; hi: string; en: string };
 }
 
@@ -677,166 +705,17 @@ const CHOG_RULER_HI: Record<string, string> = {
   Saturn: 'शनि',
 };
 
-const DISHASHOOL_BY_WEEKDAY: Record<number, DishashoolInfo> = {
-  0: {
-    weekdayIndex: 0,
-    directionKey: 'west',
-    avoidDirection: { or: 'ପଶ୍ଚିମ ଦିଗ', hi: 'पश्चिम दिशा', en: 'West Direction' },
-    safeDirections: { or: 'ପୂର୍ବ ଓ ଉତ୍ତର ଶୁଭ', hi: 'पूर्व व उत्तर शुभ', en: 'East & North Auspicious' },
-    remedy: {
-      or: 'ପାନ ବା ଘୃତ ସେବନ କରି ୫ ପାଦ ପଛକୁ ଚାଲି ଯାତ୍ରା ଆରମ୍ଭ କରନ୍ତୁ.',
-      hi: 'पान या घी ग्रहण कर ५ कदम पीछे चलकर यात्रा आरंभ करें।',
-      en: 'Take betel leaf or pure ghee before essential Westward travel.',
-    },
-  },
-  1: {
-    weekdayIndex: 1,
-    directionKey: 'east',
-    avoidDirection: { or: 'ପୂର୍ବ ଦିଗ', hi: 'पूर्व दिशा', en: 'East Direction' },
-    safeDirections: { or: 'ଉତ୍ତର ଓ ପଶ୍ଚିମ ଶୁଭ', hi: 'उत्तर व पश्चिम शुभ', en: 'North & West Auspicious' },
-    remedy: {
-      or: 'ଦର୍ପଣରେ ମୁଖ ଦର୍ଶନ ଓ କ୍ଷୀର/ଦହି ସେବନ କରି ପ୍ରସ୍ଥାନ କରନ୍ତୁ.',
-      hi: 'दर्पण में मुख देखकर या दूध पीकर प्रस्थान करें।',
-      en: 'Look in a mirror or sip milk before essential Eastward travel.',
-    },
-  },
-  2: {
-    weekdayIndex: 2,
-    directionKey: 'north',
-    avoidDirection: { or: 'ଉତ୍ତର ଦିଗ', hi: 'उत्तर दिशा', en: 'North Direction' },
-    safeDirections: { or: 'ପୂର୍ବ ଓ ଦକ୍ଷିଣ ଶୁଭ', hi: 'पूर्व व दक्षिण शुभ', en: 'East & South Auspicious' },
-    remedy: {
-      or: 'ଗୁଡ଼ ସେବନ କରି ହନୁମାନଙ୍କୁ ସ୍ମରଣ ପୂର୍ବକ ଯାତ୍ରା କରନ୍ତୁ.',
-      hi: 'गुड़ खाकर श्री हनुमान जी का स्मरण कर प्रस्थान करें।',
-      en: 'Take jaggery (gud) and remember Lord Hanuman before departing.',
-    },
-  },
-  3: {
-    weekdayIndex: 3,
-    directionKey: 'north',
-    avoidDirection: { or: 'ଉତ୍ତର ଦିଗ', hi: 'उत्तर दिशा', en: 'North Direction' },
-    safeDirections: { or: 'ପୂର୍ବ ଓ ପଶ୍ଚିମ ଶୁଭ', hi: 'पूर्व व पश्चिम शुभ', en: 'East & West Auspicious' },
-    remedy: {
-      or: 'ଧନିଆ ବା ତିଳ ସେବନ କରି ଶ୍ରୀ ଗଣେଶଙ୍କୁ ପ୍ରଣାମ କରି ବାହାରନ୍ତୁ.',
-      hi: 'धनिया या तिल ग्रहण कर श्री गणेश स्मरण के साथ निकलें।',
-      en: 'Take coriander seeds or sesame and invoke Lord Ganesha.',
-    },
-  },
-  4: {
-    weekdayIndex: 4,
-    directionKey: 'south',
-    avoidDirection: { or: 'ଦକ୍ଷିଣ ଦିଗ', hi: 'दक्षिण दिशा', en: 'South Direction' },
-    safeDirections: { or: 'ପୂର୍ବ ଓ ଉତ୍ତର ଶୁଭ', hi: 'पूर्व व उत्तर शुभ', en: 'East & North Auspicious' },
-    remedy: {
-      or: 'ଦହି ବା ଜିରା ସେବନ କରି ଗୁରୁ/ବିଷ୍ଣୁ ସ୍ମରଣ ସହ ଯାତ୍ରା କରନ୍ତୁ.',
-      hi: 'दही या जीरा ग्रहण कर श्री हरि स्मरण सहित प्रस्थान करें।',
-      en: 'Take curd (dahi) or cumin seeds before essential Southward travel.',
-    },
-  },
-  5: {
-    weekdayIndex: 5,
-    directionKey: 'west',
-    avoidDirection: { or: 'ପଶ୍ଚିମ ଦିଗ', hi: 'पश्चिम दिशा', en: 'West Direction' },
-    safeDirections: { or: 'ପୂର୍ବ ଓ ଦକ୍ଷିଣ ଶୁଭ', hi: 'पूर्व व दक्षिण शुभ', en: 'East & South Auspicious' },
-    remedy: {
-      or: 'ଯଅ ବା ମିଶ୍ରି-ଦହି ସେବନ କରି ମହାଲକ୍ଷ୍ମୀ ସ୍ମରଣ ସହ ବାହାରନ୍ତୁ.',
-      hi: 'जौ या दही-मिश्री ग्रहण कर माँ लक्ष्मी का स्मरण करें।',
-      en: 'Take sweet curd or barley grains before essential Westward travel.',
-    },
-  },
-  6: {
-    weekdayIndex: 6,
-    directionKey: 'east',
-    avoidDirection: { or: 'ପୂର୍ବ ଦିଗ', hi: 'पूर्व दिशा', en: 'East Direction' },
-    safeDirections: { or: 'ପଶ୍ଚିମ ଓ ଦକ୍ଷିଣ ଶୁଭ', hi: 'पश्चिम व दक्षिण शुभ', en: 'West & South Auspicious' },
-    remedy: {
-      or: 'ଅଦା ବା କଳା ରାଶି ସେବନ କରି ଶନି/ହନୁମାନ ସ୍ମରଣ ପୂର୍ବକ ବାହାରନ୍ତୁ.',
-      hi: 'अदरक या काले तिल ग्रहण कर प्रस्थान करें।',
-      en: 'Take ginger or black sesame seeds before essential Eastward travel.',
-    },
-  },
+/** Direction by weekday and what is taken before leaving: Muhurta Chintamani, chapter on journeys, 10 and 87. */
+const DISHASHOOL_DIRECTIONS = ['west', 'east', 'north', 'north', 'south', 'west', 'east'] as const;
+const DIRECTION_NAME: Record<DishashoolInfo['directionKey'], { or: string; hi: string; en: string }> = {
+  east: { or: 'ପୂର୍ବ ଦିଗ', hi: 'पूर्व दिशा', en: 'East' },
+  west: { or: 'ପଶ୍ଚିମ ଦିଗ', hi: 'पश्चिम दिशा', en: 'West' },
+  north: { or: 'ଉତ୍ତର ଦିଗ', hi: 'उत्तर दिशा', en: 'North' },
+  south: { or: 'ଦକ୍ଷିଣ ଦିଗ', hi: 'दक्षिण दिशा', en: 'South' },
 };
-
-const CHOGHADIYA_GUIDANCE: Record<
-  string,
-  { or: string; hi: string; en: string }
-> = {
-  amrita: {
-    or: 'ସମସ୍ତ ଶୁଭ କର୍ମ, ସାଧନା ଓ ମହତ୍ତ୍ୱପୂର୍ଣ୍ଣ ନିଷ୍ପତ୍ତି ପାଇଁ ସର୍ବୋତ୍ତମ।',
-    hi: 'सभी शुभ कार्य, साधना व महत्वपूर्ण निर्णयों के लिए सर्वोत्तम।',
-    en: 'Best for sacred Sadhana, key decisions & creative deep work.',
-  },
-  shubha: {
-    or: 'ଶିକ୍ଷା, ଯୋଜନା, ପୂଜା ଓ ନୂତନ ଶୁଭାରମ୍ଭ ପାଇଁ ଅତ୍ୟନ୍ତ ପ୍ରଶସ୍ତ।',
-    hi: 'शिक्षा, योजना, पूजा व नए शुभ आरंभ के लिए अत्यंत श्रेष्ठ।',
-    en: 'Auspicious for learning, strategy, study & new launches.',
-  },
-  labha: {
-    or: 'ବ୍ୟବସାୟ, ଆର୍ଥିକ କାରବାର, କ୍ୟାରିୟର ଓ ଲାଭଜନକ କର୍ମ ପାଇଁ ଶୁଭ।',
-    hi: 'व्यापार, आर्थिक लेन-देन, करियर व लाभकारी कर्म के लिए शुभ।',
-    en: 'Favorable for business, finance, client calls & productive output.',
-  },
-  chara: {
-    or: 'ଯାତ୍ରା, ଯୋଗାଯୋଗ, ଗତିଶୀଳ କାର୍ଯ୍ୟ ଓ ବୈଠକ ପାଇଁ ଅନୁକୂଳ।',
-    hi: 'यात्रा, संवाद, गतिशील कार्य व बैठकों के लिए अनुकूल।',
-    en: 'Dynamic energy for travel, meetings, outreach & communication.',
-  },
-  udvega: {
-    or: 'ମାନସିକ ଚାପ ସମ୍ଭାବନା; ପ୍ରଶାସନିକ କାମ ଛଡ଼ା ନୂଆ କାମ ଟାଳନ୍ତୁ।',
-    hi: 'मानसिक चिंता की संभावना; प्रशासनिक कार्य छोड़ नया काम टालें।',
-    en: 'Restless period — prefer routine admin or calm pranayama.',
-  },
-  roga: {
-    or: 'ବିବାଦ ଓ କ୍ଳାନ୍ତି ଏଡ଼ାନ୍ତୁ; ସ୍ୱାସ୍ଥ୍ୟ ବିଶ୍ରାମ ଓ ମନ୍ତ୍ର ସ୍ମରଣ କରନ୍ତୁ।',
-    hi: 'विवाद व थकान से बचें; विश्राम व मंत्र स्मरण करें।',
-    en: 'Avoid conflicts or risk; ideal for maintenance & mindful pause.',
-  },
-  kaala: {
-    or: 'ମନ୍ଦ କାଳ; ଶୁଭାରମ୍ଭ ନ କରି ଦୈନନ୍ଦିନ ସଫେଇ ଓ ସମୀକ୍ଷା କରନ୍ତୁ।',
-    hi: 'प्रतिकूल काल; नया शुभ कार्य न कर दैनिक समीक्षा करें।',
-    en: 'Cautionary slot — avoid major launches, focus on cleanup.',
-  },
-};
-
-const HORA_GUIDANCE: Record<
-  string,
-  { or: string; hi: string; en: string }
-> = {
-  sun: {
-    or: 'ନେତୃତ୍ୱ, ପ୍ରଶାସନିକ କାର୍ଯ୍ୟ, ସୂର୍ଯ୍ୟ ଉପାସନା ଓ ଦୃଢ଼ ସଂକଳ୍ପ ପାଇଁ ଉତ୍ତମ।',
-    hi: 'नेतृत्व, सरकारी कार्य, सूर्य उपासना व दृढ़ संकल्प के लिए उत्तम।',
-    en: 'Authority, leadership decisions, Surya Sadhana & vitality.',
-  },
-  venus: {
-    or: 'ସୃଜନଶୀଳ ଡିଜାଇନ୍, କଳା, ସମ୍ପର୍କ ସୁଧାର ଓ ଆର୍ଥିକ ଯୋଜନା ପାଇଁ ଶୁଭ।',
-    hi: 'सृजनात्मक कार्य, कला, संबंध व आर्थिक समृद्धि के लिए शुभ।',
-    en: 'Creative design, harmony, aesthetics & joyful collaboration.',
-  },
-  mercury: {
-    or: 'କୋଡିଂ, ଲେଖନ, ହିସାବ-କିତାବ, ଅଧ୍ୟୟନ ଓ ବୌଦ୍ଧିକ ବାର୍ତ୍ତାଳାପ ପାଇଁ ଶ୍ରେଷ୍ଠ।',
-    hi: 'लेखन, गणना, अध्ययन, व्यापार व बौद्धिक संवाद के लिए श्रेष्ठ।',
-    en: 'Peak focus for analysis, writing, study, trade & agreements.',
-  },
-  moon: {
-    or: 'ଶାନ୍ତ ଚିନ୍ତନ, ପରିବାର ସେବା, ଧ୍ୟାନ ଓ ସେବାମୂଳକ କାର୍ଯ୍ୟ ପାଇଁ ଅନୁକୂଳ।',
-    hi: 'शांत चिंतन, परिवार सेवा, ध्यान व जल/रचनात्मक कार्यों के लिए अनुकूल।',
-    en: 'Calm reflection, nurturing, intuition & mindful planning.',
-  },
-  saturn: {
-    or: 'ଧୈର୍ଯ୍ୟ, ଶୃଙ୍ଖଳା, ଦୀର୍ଘକାଳୀନ ରକ୍ଷଣାବେକ୍ଷଣ ଓ କଠିନ ଅଭ୍ୟାସ ପାଇଁ ଠିକ୍।',
-    hi: 'धैर्य, अनुशासन, शोध व दीर्घकालीन समीक्षा के लिए उपयुक्त।',
-    en: 'Slow disciplined work, auditing, long-term patience & service.',
-  },
-  jupiter: {
-    or: 'ସର୍ବଶ୍ରେଷ୍ଠ ଗୁରୁ ହୋରା — ଜ୍ଞାନ, ନିବେଶ, ଗୁରୁଜନ ପରାମର୍ଶ ଓ ଶୁଭ କର୍ମ।',
-    hi: 'सर्वश्रेष्ठ गुरु होरा — ज्ञान, निवेश, मार्गदर्शन व शुभ आरंभ।',
-    en: 'Most auspicious Guru Hora — wisdom, mentoring, finance & growth.',
-  },
-  mars: {
-    or: 'ଶାରୀରିକ ବ୍ୟାୟାମ, ଦୃଢ଼ ପରିଶ୍ରମ ଓ ବକେୟା ସମାଧାନ; କ୍ରୋଧ ନିୟନ୍ତ୍ରଣ ରଖନ୍ତୁ।',
-    hi: 'शारीरिक व्यायाम, साहसिक कार्य व अधूरे काम निपटाने हेतु उपयुक्त।',
-    en: 'High physical/execution energy; tackle tough chores, avoid anger.',
-  },
+const dishashoolOf = (weekday: number): DishashoolInfo => {
+  const directionKey = DISHASHOOL_DIRECTIONS[weekday];
+  return { weekdayIndex: weekday, directionKey, avoidDirection: DIRECTION_NAME[directionKey], remedy: dishaRemedy(weekday) };
 };
 
 export function getLiveAstroChronometry(
@@ -893,7 +772,7 @@ export function getLiveAstroChronometry(
       hi: CHOG_RULER_HI[slot.rulerEn] || slot.rulerEn,
       en: slot.rulerEn,
     },
-    guidance: CHOGHADIYA_GUIDANCE[slot.nameKey] || CHOGHADIYA_GUIDANCE.chara,
+    guidance: CHOGHADIYA_WORDS[slot.nameKey] || CHOGHADIYA_WORDS.chara,
     isCurrent: forceCurrent || !!slot.isCurrent,
   });
 
@@ -939,7 +818,7 @@ export function getLiveAstroChronometry(
           : 'neutral',
     startTime: formatMinutesTo12hTime(h.startMinutes),
     endTime: formatMinutesTo12hTime(h.endMinutes),
-    guidance: HORA_GUIDANCE[h.planetKey] || HORA_GUIDANCE.jupiter,
+    guidance: HORA_WORKS[h.planetKey],
     isCurrent: forceCurrent || !!h.isCurrent,
   });
 
@@ -967,7 +846,7 @@ export function getLiveAstroChronometry(
 
   const elapsed24 = (nowMin - sunriseMin + 1440) % 1440;
   const dayProgressPct = Math.round((elapsed24 / 1440) * 100);
-  const dishashool = DISHASHOOL_BY_WEEKDAY[vedicWeekdayIdx] || DISHASHOOL_BY_WEEKDAY[dateWeekdayIdx] || DISHASHOOL_BY_WEEKDAY[0];
+  const dishashool = dishashoolOf(vedicWeekdayIdx);
 
   return {
     isDaytime,
@@ -1174,7 +1053,7 @@ export function isTaskScheduledForDate(
     if (Array.isArray(task.weekdays) && task.weekdays.length > 0) {
       return task.weekdays.includes(dayOfWeek);
     }
-    const createdDate = new Date(task.createdAt || targetKey);
+    const createdDate = new Date(`${(task.createdAt || targetKey).slice(0, 10)}T00:00:00`);
     return createdDate.getDay() === dayOfWeek;
   }
 
@@ -1190,7 +1069,7 @@ export function isTaskScheduledForDate(
 export function isTaskAlarmDue(task: VedicTask, now: Date): boolean {
   if (!task.alarmEnabled || isTaskCompletedOnDate(task, now)) return false;
   if (!task.dueTime) return false;
-  if (task.snoozeUntil && Date.now() < task.snoozeUntil) return false;
+  if (task.snoozeUntil && now.getTime() < task.snoozeUntil) return false;
   if (!isTaskScheduledForDate(task, now)) return false;
 
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
@@ -1198,6 +1077,23 @@ export function isTaskAlarmDue(task: VedicTask, now: Date): boolean {
   if (taskMinutes < 0) return false;
 
   return currentMinutes === taskMinutes;
+}
+
+/** An alarm put off rings within this time after its end; later (the page was closed) it is only cleared. */
+export const SNOOZE_GRACE_MS = 5 * 60 * 1000;
+
+/** The day an alarm that rings (or is put off) at this moment belongs to: one of 11:58 PM answered after midnight is yesterday's. */
+export function alarmDay(task: Pick<VedicTask, 'dueTime'>, at: Date): Date {
+  const due = task.dueTime ? timeStrToMinutes(task.dueTime) : -1;
+  const m = at.getHours() * 60 + at.getMinutes();
+  return new Date(at.getFullYear(), at.getMonth(), at.getDate() - (due - m > 720 ? 1 : 0), 12);
+}
+
+/** "In 5 minutes" was pressed and those minutes are over. */
+export function isSnoozeOver(task: VedicTask, now: Date): boolean {
+  if (!task.snoozeUntil || !task.alarmEnabled) return false;
+  const late = now.getTime() - task.snoozeUntil;
+  return late >= 0 && late < SNOOZE_GRACE_MS && !isTaskCompletedOnDate(task, alarmDay(task, now));
 }
 
 /**
@@ -1278,9 +1174,9 @@ export function resolvePresetDueTime(
     case 'morning_work':
       return addMinsToTimeStr(windows.sunrise, 180);
     case 'abhijit_start':
-      return windows.abhijit.start || preset.dueTime;
+      return muhurtaStart(windows, 'abhijit') || windows.abhijit.start || preset.dueTime;
     case 'vijaya_start':
-      return windows.vijaya.start || preset.dueTime;
+      return muhurtaStart(windows, 'vijaya') || windows.vijaya.start || preset.dueTime;
     case 'sunset_minus_15':
       return addMinsToTimeStr(windows.sunset, -15);
     case 'sunset':

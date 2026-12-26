@@ -11,12 +11,13 @@ import { TwinkleStars } from '../common/TwinkleStars';
 import { calculatePanjika } from '../../core/panjika/panjika_engine';
 import { splashDayLine } from '../../core/ui/welcomeSplash';
 import { openJourney, openTithiYaad } from '../../core/ui/dailyScreens';
-import { DAILY_DATA_CHANGED_EVENT, dailyPlace, dateKey, daysBetween, localDigits, shortDate, whenWords } from '../../core/daily/dailyCommon';
+import { DAILY_DATA_CHANGED_EVENT, dailyPlace, daysBetween, localDigits, shortDate, whenWords } from '../../core/daily/dailyCommon';
 import { buildJourney, loadVratKept, toggleVratKept, upcomingVrats, type UpcomingVratDay } from '../../core/daily/sadhanaJourney';
 import { isTithiYaadKnown, loadTithiYaad, nextTithiYaad, occasionLine } from '../../core/family/tithiYaad';
 import { hasNativeReminders } from '../../core/daily/dailyReminders';
 import { MorningNoteSwitch, useReminderSettings } from './ReminderSwitches';
 import { ReminderPermissionCard } from './ReminderPermissionCard';
+import { useToday } from './useToday';
 import { FestivalTodayBlock } from './FestivalTodayBlock';
 
 const GREET: Record<Language, [string, string, string, string]> = {
@@ -40,8 +41,9 @@ export const ForYouTodayCard: React.FC<{
   onOpenShubh?: () => void;
 }> = ({ language, onOpenStatus, onOpenPuja, onOpenShubh }) => {
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
-  const now = useMemo(() => new Date(), []);
-  const today = dateKey(now);
+  const today = useToday();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const now = useMemo(() => new Date(), [today]);
   const place = useMemo(() => dailyPlace(), []);
   const dayLine = useMemo(() => {
     const p = calculatePanjika(now, place.lat, place.lon);
@@ -168,7 +170,7 @@ export const ForYouTodayCard: React.FC<{
               <span className="block font-semibold">{L('ମୋ ଯାତ୍ରା', 'मेरा सफ़र', 'My journey')}</span>
               {journey.streaks.current > 0 ? (
                 <span className="block text-xs text-dj-muted" data-testid="for-you-streak">
-                  {L(`${n(journey.streaks.current)} ଦିନ ଲଗାତାର`, `${n(journey.streaks.current)} दिन लगातार`, `${n(journey.streaks.current)} days in a row`)}
+                  {L(`${n(journey.streaks.current)} ଦିନ ଲଗାତାର`, `${n(journey.streaks.current)} दिन लगातार`, journey.streaks.current === 1 ? '1 day so far' : `${n(journey.streaks.current)} days in a row`)}
                 </span>
               ) : todayRec && todayRec.japa > 0 ? (
                 <span className="block text-xs text-dj-muted">{L(`ଆଜି ${n(todayRec.japa)} ଜପ`, `आज ${n(todayRec.japa)} जप`, `${n(todayRec.japa)} chants today`)}</span>

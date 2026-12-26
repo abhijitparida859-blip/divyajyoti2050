@@ -3,33 +3,33 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, BellOff, CalendarDays, ChevronDown, Clock, Music, Repeat, Sparkles, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
-import type { MuhurtaKey, PriorityLevel, TaskCategory, VedicTask } from '../../types/todo';
+import type { PickedGoodTime, PriorityLevel, TaskCategory, VedicTask } from '../../types/todo';
 import {
-  WEEKDAY_METADATA,
   dayKey,
+  evaluateTaskTime,
   evaluateTaskTimeSafety,
   formatMinutesTo12hTime,
+  muhurtaStart,
   timeStrToMinutes,
   type DayWindows,
   type LiveAstroChronometry,
 } from '../../core/todo/todoPlanner';
 import { clockDigits, dayPeriodWord, firstFreeTime, nextAvoidAfter, ringSegments } from '../../core/todo/dayRing';
+import { dateOfKey, type NamedMuhurta, type PlannedStart, type TaskWhen } from '../../core/todo/taskPlan';
 import { GUNA_COLOR, GUNA_LABEL } from '../../core/todo/plannerView';
 import { DayRing } from './DayRing';
 import { TASK_KIND_IDS, kindOf } from './plannerKinds';
 import { TaskMic } from './TaskMic';
 import { VedicTimePickerModal } from './VedicTimePickerModal';
-import { VedicDatePickerModal } from './VedicDatePickerModal';
+import { TaskWhenPicker, whenLabels } from './TaskWhenPicker';
 import { LookTime } from './look/lookParts';
 import { isPaperLook, usePlannerLook } from './plannerSkin';
 
-type When = 'today' | 'tomorrow' | 'date' | 'daily' | 'weekly' | 'muhurta';
-type NamedMuhurta = Exclude<MuhurtaKey, 'any'>;
 
 /** The parts of a task this form decides; the sound comes from the alarm sheet. */
 export type NewTaskDraft = Pick<
   VedicTask,
-  'title' | 'category' | 'energyAlignment' | 'priority' | 'frequency' | 'weekdays' | 'dueDate' | 'dueTime' | 'muhurtaKey' | 'estimatedMinutes' | 'alarmEnabled' | 'subtasks'
+  'title' | 'category' | 'energyAlignment' | 'priority' | 'frequency' | 'weekdays' | 'dueDate' | 'dueTime' | 'muhurtaKey' | 'estimatedMinutes' | 'alarmEnabled' | 'subtasks' | 'goodTime'
 >;
 
 /** One-tap starting points (the name can be changed after). */
@@ -49,8 +49,8 @@ const AVOID_NAME = {
 export interface PlannerNewTaskProps {
   now: Date;
   open: boolean;
-  /** Name typed on the first page; `n` changes with every request. */
-  prefill: { title: string; n: number };
+  /** Name typed on the first page, or a good time picked on another page; `n` changes with every request. */
+  prefill: { title: string; n: number; category?: TaskCategory; start?: PlannedStart };
   dayFacts: (date: Date) => { windows: DayWindows; chronometry: LiveAstroChronometry };
   toneName: string;
   onOpenTones: () => void;
@@ -68,35 +68,45 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
   const [category, setCategory] = useState<TaskCategory>('work');
   const [guna, setGuna] = useState<VedicTask['energyAlignment'] | null>(null);
   const [priority, setPriority] = useState<PriorityLevel>('medium');
-  const [when, setWhen] = useState<When>('today');
+  const [when, setWhen] = useState<TaskWhen>('today');
   const [whenOpen, setWhenOpen] = useState(false);
   const [dateSel, setDateSel] = useState('');
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5, 6]);
   const [muhurta, setMuhurta] = useState<NamedMuhurta>('brahma');
+  const [goodTime, setGoodTime] = useState<PickedGoodTime>();
   const [ownMinutes, setOwnMinutes] = useState<number | null>(null);
   const [focusMin, setFocusMin] = useState(24);
   const [alarm, setAlarm] = useState(true);
   const [steps, setSteps] = useState('');
   const [more, setMore] = useState(false);
   const [timePicker, setTimePicker] = useState(false);
-  const [datePicker, setDatePicker] = useState(false);
 
   useEffect(() => {
-    if (prefill.n) setTitle(prefill.title);
+    if (!prefill.n) return;
+    setTitle(prefill.title);
+    setNeedTitle(false);
+    if (prefill.category) setCategory(prefill.category);
+    setGoodTime(prefill.start?.goodTime);
+    if (!prefill.start) return;
+    const tomorrow = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+    setWhen(prefill.start.goodTime.date === dayKey(now) ? 'today' : prefill.start.goodTime.date === tomorrow ? 'tomorrow' : 'date');
+    setDateSel(prefill.start.goodTime.date);
+    setOwnMinutes(prefill.start.minutes);
   }, [prefill.n]);
 
   const todayKey = dayKey(now);
   const date = useMemo(() => {
-    if (when === 'date' && dateSel) return new Date(`${dateSel}T00:00:00`);
+    if (when === 'date' && dateSel) return dateOfKey(dateSel);
     return new Date(now.getFullYear(), now.getMonth(), now.getDate() + (when === 'tomorrow' ? 1 : 0));
   }, [when, dateSel, todayKey]);
   const { windows, chronometry } = useMemo(() => dayFacts(date), [date, dayFacts]);
   const segments = useMemo(() => ringSegments(windows, chronometry), [windows, chronometry]);
 
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const minutes = when === 'muhurta' ? timeStrToMinutes(windows[muhurta].start) : ownMinutes ?? firstFreeTime(now);
+  const muhurtaTime = (key: NamedMuhurta) => muhurtaStart(windows, key) ?? windows[key].start;
+  const minutes = when === 'muhurta' ? timeStrToMinutes(muhurtaTime(muhurta)) : ownMinutes ?? firstFreeTime(now);
   const time12 = formatMinutesTo12hTime(minutes);
-  const verdict = evaluateTaskTimeSafety(time12, windows, chronometry);
+  const verdict = evaluateTaskTime({ dueTime: time12, goodTime }, date, windows, chronometry);
   const avoid = nextAvoidAfter(minutes, windows);
   const isToday = dayKey(date) === todayKey;
   const oneDay = when === 'today' || when === 'tomorrow' || when === 'date';
@@ -112,17 +122,16 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
 
   // The day's named good times, only those still ahead when the task is for today
   const quick = useMemo(() => {
-    const all: Array<{ id: string; label: string; time: string }> = [
-      { id: 'brahma', label: L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', 'ब्रह्म मुहूर्त', 'Brahma Muhurta'), time: windows.brahma.start },
+    const all: Array<{ id: string; label: string; time: string | null }> = [
+      { id: 'brahma', label: L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', 'ब्रह्म मुहूर्त', 'Brahma Muhurta'), time: muhurtaStart(windows, 'brahma') },
       { id: 'sunrise', label: L('ସୂର୍ଯ୍ୟୋଦୟ', 'सूर्योदय', 'Sunrise'), time: windows.sunrise },
-      { id: 'abhijit', label: L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit'), time: windows.abhijit.start },
-      { id: 'vijaya', label: L('ବିଜୟ', 'विजय', 'Vijaya'), time: windows.vijaya.start },
-      { id: 'godhuli', label: L('ଗୋଧୂଳି', 'गोधूलि', 'Godhuli'), time: windows.godhuli.start },
+      { id: 'abhijit', label: L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit'), time: muhurtaStart(windows, 'abhijit') },
+      { id: 'vijaya', label: L('ବିଜୟ', 'विजय', 'Vijaya'), time: muhurtaStart(windows, 'vijaya') },
+      { id: 'godhuli', label: L('ଗୋଧୂଳି', 'गोधूलि', 'Godhuli'), time: muhurtaStart(windows, 'godhuli') },
     ];
-    return all.filter((c) => {
+    return all.filter((c): c is { id: string; label: string; time: string } => {
+      if (!c.time) return false;
       if (oneDay && isToday && timeStrToMinutes(c.time) <= nowMin) return false;
-      // On a Wednesday Abhijit is not a good time, even when the Choghadiya around it is
-      if (c.id === 'abhijit' && !windows.abhijit.isAuspicious) return false;
       return evaluateTaskTimeSafety(c.time, windows, chronometry)?.level === 'auspicious';
     });
   }, [windows, chronometry, oneDay, isToday, nowMin, language]);
@@ -138,14 +147,7 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
   }, [segments, minutes, when, windows, chronometry, language]);
 
   const dateText = (d: Date) => `${N(d.getDate())}/${N(d.getMonth() + 1)}/${N(d.getFullYear())}`;
-  const WHEN: Array<{ id: When; label: string }> = [
-    { id: 'today', label: L('କେବଳ ଆଜି', 'सिर्फ़ आज', 'Only today') },
-    { id: 'tomorrow', label: L('କାଲି', 'कल', 'Tomorrow') },
-    { id: 'date', label: when === 'date' ? dateText(date) : L('ତାରିଖ ବାଛନ୍ତୁ', 'तारीख चुनें', 'Pick a date') },
-    { id: 'daily', label: L('ପ୍ରତିଦିନ', 'हर दिन', 'Every day') },
-    { id: 'weekly', label: L('ସପ୍ତାହର ବାର', 'सप्ताह के दिन', 'Days of the week') },
-    { id: 'muhurta', label: L('ପ୍ରତିଦିନ, ମୁହୂର୍ତ୍ତ ସହ', 'हर दिन, मुहूर्त पर', 'Every day at a muhurta') },
-  ];
+  const pickedDate = when === 'date' ? dateText(date) : undefined;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,10 +175,12 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
       estimatedMinutes: focusMin,
       alarmEnabled: alarm,
       subtasks: list.length ? list : undefined,
+      goodTime: oneDay ? goodTime : undefined,
     });
     setTitle('');
     setSteps('');
     setOwnMinutes(null);
+    setGoodTime(undefined);
     setWhen('today');
     setWhenOpen(false);
     setGuna(null);
@@ -188,24 +192,13 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
       : '';
   const tile = 'dj-pl-card flex min-h-[3.5rem] w-full min-w-0 cursor-pointer items-center gap-2.5 px-3 py-2 text-left';
   const small = 'block text-[0.75rem] leading-tight text-dj-muted';
-  const strong = 'block text-[0.9375rem] font-bold leading-snug text-dj-text line-clamp-2';
+  const strong = 'text-[0.9375rem] font-bold leading-snug text-dj-text line-clamp-2';
 
   return (
     <form onSubmit={submit} className="space-y-3" data-testid="planner-new-form">
       {timePicker && (
         <VedicTimePickerModal initialTime={time12} windows={windows} onConfirm={(tStr) => pickMinutes(timeStrToMinutes(tStr))} onClose={() => setTimePicker(false)} />
       )}
-      {datePicker && (
-        <VedicDatePickerModal
-          initialDate={dateSel || todayKey}
-          onConfirm={(d) => {
-            setDateSel(d);
-            setWhen('date');
-          }}
-          onClose={() => setDatePicker(false)}
-        />
-      )}
-
       {look !== 'ghadi' ? (
         <LookTime
           look={look}
@@ -356,12 +349,12 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(9.5rem,100%),1fr))] gap-2.5">
         <button type="button" data-testid="planner-when" aria-expanded={whenOpen} onClick={() => setWhenOpen((v) => !v)} className={tile}>
           {oneDay ? <CalendarDays className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" /> : <Repeat className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />}
           <span className="min-w-0 flex-1">
             <span className={small}>{L('କେବେ', 'कब', 'When')}</span>
-            <span className={strong}>{WHEN.find((w) => w.id === when)!.label}</span>
+            <span className={strong}>{whenLabels(L, pickedDate).find((w) => w.id === when)!.label}</span>
           </span>
           <ChevronDown className={`h-4 w-4 shrink-0 text-dj-muted transition-transform ${whenOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
@@ -387,51 +380,20 @@ export const PlannerNewTask: React.FC<PlannerNewTaskProps> = React.memo(({ now, 
         </div>
       </div>
       {whenOpen && (
-        <div data-testid="planner-when-options" className="dj-pl-card space-y-2.5 p-3">
-          <div className="flex flex-wrap gap-1.5">
-            {WHEN.map((w) => (
-              <button key={w.id} type="button" data-testid={`planner-when-${w.id}`} aria-pressed={when === w.id} onClick={() => (w.id === 'date' ? setDatePicker(true) : setWhen(w.id))} className="dj-pl-chip">
-                {w.label}
-              </button>
-            ))}
-          </div>
-          {when === 'weekly' && (
-            <div className="grid grid-cols-7 gap-1" role="group" aria-label={L('ସପ୍ତାହର ବାର', 'सप्ताह के दिन', 'Days of the week')}>
-              {WEEKDAY_METADATA.map((w) => (
-                <button
-                  key={w.index}
-                  type="button"
-                  aria-pressed={weekdays.includes(w.index)}
-                  onClick={() => setWeekdays((prev) => (prev.includes(w.index) ? (prev.length > 1 ? prev.filter((d) => d !== w.index) : prev) : [...prev, w.index].sort()))}
-                  className="dj-pl-chip !px-0 !text-[min(0.75rem,3.2vw)]"
-                >
-                  {w.short[language]}
-                </button>
-              ))}
-            </div>
-          )}
-          {when === 'muhurta' && (
-            <>
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    ['brahma', L('ବ୍ରହ୍ମ ମୁହୂର୍ତ୍ତ', 'ब्रह्म मुहूर्त', 'Brahma Muhurta')],
-                    ['abhijit', L('ଅଭିଜିତ୍', 'अभिजित', 'Abhijit')],
-                    ['vijaya', L('ବିଜୟ', 'विजय', 'Vijaya')],
-                  ] as Array<[NamedMuhurta, string]>
-                ).map(([id, label]) => (
-                  <button key={id} type="button" aria-pressed={muhurta === id} onClick={() => setMuhurta(id)} className="dj-pl-chip">
-                    {label} {formatTime(windows[id].start)}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[0.75rem] leading-snug text-dj-muted">
-                {L('ମୁହୂର୍ତ୍ତର ସମୟ ଦିନକୁ ଦିନ ବଦଳେ; ପ୍ଲାନର୍ ଖୋଲିଲେ କାମର ସମୟ ସେହି ଦିନର ହୋଇଯାଏ।', 'मुहूर्त का समय हर दिन थोड़ा बदलता है; प्लानर खोलने पर काम का समय उस दिन का हो जाता है।', 'A muhurta moves a little every day; opening the Planner sets the task to that day’s time.')}
-                {muhurta === 'abhijit' && ` ${L('ବୁଧବାର ଅଭିଜିତ୍ ଶୁଭ ଧରାଯାଏ ନାହିଁ।', 'बुधवार को अभिजित शुभ नहीं माना जाता।', 'On Wednesdays Abhijit is not taken as a good time.')}`}
-              </p>
-            </>
-          )}
-        </div>
+        <TaskWhenPicker
+          testId="planner-when"
+          className="dj-pl-card p-3"
+          when={when}
+          onWhen={setWhen}
+          dateText={pickedDate}
+          date={dateSel || todayKey}
+          onDate={setDateSel}
+          weekdays={weekdays}
+          onWeekdays={setWeekdays}
+          muhurta={muhurta}
+          onMuhurta={setMuhurta}
+          muhurtaTime={muhurtaTime}
+        />
       )}
 
       <button type="button" data-testid="planner-more" aria-expanded={more} onClick={() => setMore((v) => !v)} className="flex min-h-[2.75rem] cursor-pointer items-center gap-1.5 px-1 text-[0.8125rem] font-semibold text-dj-accent">

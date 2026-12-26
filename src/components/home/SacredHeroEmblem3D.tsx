@@ -1,12 +1,18 @@
 import { getSafePixelRatio } from '../../core/ui/appearance';
 import React, { useEffect, useRef } from 'react';
-import * as THREE from 'three';
+import type * as Three from 'three';
+import { withThree } from '../../core/perf/loadThree';
 import { calculatePlanetaryPositions, normalizeDegrees } from '../../core/astronomy/ephemeris';
 import { getIstCivilDateParts, getIstClockMinutes, istInstantFromMinutes } from '../../core/astronomy/istTime';
-import { observeCanvasVisibility, useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
+import { useVisibilitySafeInterval } from '../../core/perf/useFrameThrottle';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
+import { releaseGl, sceneGapMs } from '../../core/perf/webgl';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { getStateSacredShrine } from '../../core/panjika/stateSacredShrines';
 import { renderProceduralShrineMedallionDataUrl } from '../../core/panjika/proceduralShrineMedallion';
+
+/** The 3D library, there once a scene is built (withThree). */
+let THREE: typeof Three;
 
 interface SacredHeroEmblem3DProps {
   isShukla: boolean;
@@ -36,7 +42,7 @@ const NAVAGRAHA_META = [
   { key: 'ketu', color: 0xfdba74, glow: '#EA580C', size: 0.056 },
 ] as const;
 
-function createRadialGlowTexture(innerHex: string, outerRgba: string): THREE.CanvasTexture | null {
+function createRadialGlowTexture(innerHex: string, outerRgba: string): Three.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 64;
@@ -138,6 +144,9 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     const mount = mountRef.current;
     if (!mount || typeof window === 'undefined') return;
 
+    // What follows is not moved to the right, so that the history of the scene stays readable
+    return withThree((lib) => {
+      THREE = lib;
     const width = mount.clientWidth || 288;
     const height = mount.clientHeight || 288;
 
@@ -146,7 +155,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     camera.position.set(0, 0.1, 5.2);
     camera.lookAt(0, 0, 0);
 
-    let renderer: THREE.WebGLRenderer;
+    let renderer: Three.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -232,7 +241,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     meridianGroup.add(meridianRing);
 
     // 2. Live Real-Time Navagraha Luminous Celestial Orbs with Soft Additive Halo Sprites
-    const grahaNodes: THREE.Object3D[] = [];
+    const grahaNodes: Three.Object3D[] = [];
     for (let i = 0; i < NAVAGRAHA_META.length; i++) {
       const g = NAVAGRAHA_META[i];
       const holder = new THREE.Group();
@@ -316,21 +325,9 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
     rimLight.position.set(-4, -2, 3);
     scene.add(rimLight);
 
-    let rafId = 0;
-    let isCanvasVisible = true;
-    let lastDrawMs = 0;
     const clock = new THREE.Clock();
 
-    const animate = (nowMs = performance.now()) => {
-      if (!isCanvasVisible) {
-        rafId = 0;
-        return;
-      }
-      if (lastDrawMs !== 0 && nowMs - lastDrawMs < 28) {
-        rafId = requestAnimationFrame(animate);
-        return;
-      }
-      lastDrawMs = nowMs;
+    const animate = () => {
       const dt = Math.min(clock.getDelta(), 0.08);
       const elapsed = clock.getElapsedTime();
 
@@ -351,7 +348,7 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
       }
 
       // Gently lift golden temple diya embers upward
-      const posAttr = sparkGeom.attributes.position as THREE.BufferAttribute;
+      const posAttr = sparkGeom.attributes.position as Three.BufferAttribute;
       for (let i = 0; i < sparkCount; i++) {
         let y = posAttr.getY(i) + sparkSpeed[i] * dt;
         if (y > 1.35) y = -1.35;
@@ -366,24 +363,13 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
       posAttr.needsUpdate = true;
 
       renderer.render(scene, camera);
-      rafId = requestAnimationFrame(animate);
     };
 
-    const stopVisObserver = observeCanvasVisibility(mount, (visible) => {
-      isCanvasVisible = visible;
-      if (visible && rafId === 0) {
-        clock.getDelta();
-        rafId = requestAnimationFrame(animate);
-      } else if (!visible && rafId !== 0) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-    });
+    const endLoop = loopWhileSeen(mount, animate, sceneGapMs(), 140);
 
     return () => {
       resizeObs?.disconnect();
-      stopVisObserver();
-      if (rafId !== 0) cancelAnimationFrame(rafId);
+      endLoop();
       disposables.forEach(d => {
         try {
           d.dispose();
@@ -391,11 +377,9 @@ export const SacredHeroEmblem3D: React.FC<SacredHeroEmblem3DProps> = React.memo(
           /* ignore */
         }
       });
-      renderer.dispose();
-      if (mount.contains(renderer.domElement)) {
-        mount.removeChild(renderer.domElement);
-      }
+      releaseGl(renderer);
     };
+    });
   }, []);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {

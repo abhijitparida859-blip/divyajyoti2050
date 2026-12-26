@@ -4,13 +4,14 @@ import { getLocalizedNativeName } from '../../localization/nameTransliteration';
 import { BirthChartData } from '../../types/jataka';
 import { KundaliPdfTheme, PrintOrientation } from './KundaliPrintView';
 import { useCommerce } from '../../core/commerce/useCommerce';
-import { buildProfileKey, entitlementService } from '../../core/commerce/entitlementService';
+import { adDocKey, buildProfileKey, entitlementService } from '../../core/commerce/entitlementService';
 import type { PlanSku } from '../../core/commerce/plans';
-import { BOOK_SKU, openKundaliBooks, priceOf } from '../../core/commerce/bookShop';
+import { BOOK_SKU, openKundaliBooks, openPanditPasses, priceOf } from '../../core/commerce/bookShop';
 import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { fitKundaliPages } from '../../core/ui/sheetFit';
+import { KUNDALI_BOOK_NAME, kundaliBookYears } from './kundaliBooks';
 import {
   FileText,
   BookOpen,
@@ -32,10 +33,6 @@ import {
 
 export type PrintMode = 'short' | 'full' | 'year' | 'maha';
 type ShareChannel = 'download' | 'share' | 'whatsapp' | 'telegram' | 'gmail' | 'print';
-type AccessVia = 'pro' | 'pandit_pack' | 'credit' | 'sachet' | 'rewarded' | 'locked';
-
-/** Books already counted off a print pack since the app was opened: printing one after saving it is not a second book. */
-const countedBooks = new Set<string>();
 
 export interface ShareProfileMeta {
   dob: string;
@@ -61,6 +58,8 @@ interface Props {
   onOpenViralCard?: () => void;
   onPrint: () => void;
   isPreviewModal?: boolean;
+  /** The open book already shows its four books above the page: no second row of them here. */
+  hideBooks?: boolean;
   /** The sample chart: its books can be read but are never sold. */
   isSample?: boolean;
   shareProfile?: ShareProfileMeta;
@@ -97,7 +96,7 @@ const PDF_THEME_OPTIONS: {
 
 /**
  * PrintControls — Edition pills (Short / Full Life / Year), Portrait vs Landscape orientation selector,
- * 4 Royal A4 PDF Color Themes, the books of one person (core/commerce/bookShop.ts), Pandit/Shop print pack,
+ * 4 Royal A4 PDF Color Themes, the books of one person (core/commerce/bookShop.ts), a pandit's own name,
  * 100% direct PDF Share Suite (WhatsApp / Telegram / Gmail / System Share — zero Copy/Link URLs),
  * and offscreen 1:1 multi-page A4 html2canvas + jsPDF engine.
  */
@@ -114,6 +113,7 @@ export const PrintControls: React.FC<Props> = ({
   onOpenViralCard,
   onPrint,
   isPreviewModal = false,
+  hideBooks = false,
   isSample = false,
   shareProfile,
   ensureOffscreenSheet,
@@ -130,7 +130,6 @@ export const PrintControls: React.FC<Props> = ({
   const [shareNotice, setShareNotice] = useState('');
   const [pendingShortAction, setPendingShortAction] = useState<ShareChannel | null>(null);
   const [panditPanelOpen, setPanditPanelOpen] = useState(false);
-  const [packCheckoutBusy, setPackCheckoutBusy] = useState(false);
 
   const profileKey = buildProfileKey(
     chartData.nativeName,
@@ -138,15 +137,10 @@ export const PrintControls: React.FC<Props> = ({
     shareProfile?.tob || chartData.dateTime.slice(11, 16)
   );
   const exportAccess = entitlementService.canExportKundaliPdf(mode, profileKey, year);
-  const panditQuota = entitlementService.getKundaliPanditQuota();
-  const activeBrandingProfile = panditQuota.hasUnlimited ? commerce.acharyaBranding : panditQuota.profile;
-  const updateBrandingProfile = (patch: Partial<typeof activeBrandingProfile>) => {
-    if (panditQuota.hasUnlimited) {
-      entitlementService.updateAcharyaBranding({ enabled: true, ...patch });
-    } else {
-      entitlementService.updateKundaliPanditProfile({ enabled: true, ...patch });
-    }
-  };
+  // Own name on the PDF: with a pandit pass of this page (while the app is free, for everybody)
+  const mayBrand = entitlementService.hasPanditPass('kundali');
+  const branding = commerce.acharyaBranding;
+  const updateBrandingProfile = (patch: Partial<typeof branding>) => entitlementService.updateAcharyaBranding({ enabled: true, ...patch });
   const priceLabel = (sku: PlanSku) => priceOf(sku, (v) => formatNumber(v));
 
   const localizedNative = getLocalizedNativeName(chartData.nativeName, language) || chartData.nativeName;
@@ -166,10 +160,7 @@ export const PrintControls: React.FC<Props> = ({
   const openExternal = (u: string) => window.open(u, '_blank', 'noopener,noreferrer');
 
   const birthYear = Number(chartData.dateTime.slice(0, 4)) || 1990;
-  const years: number[] = [];
-  const startYear = Math.min(1900, birthYear);
-  const endYear = 2150;
-  for (let y = startYear; y <= endYear; y++) years.push(y);
+  const years = kundaliBookYears(birthYear);
 
   const findBookEl = async (): Promise<HTMLElement | null> => {
     if (ensureOffscreenSheet) {
@@ -333,28 +324,21 @@ export const PrintControls: React.FC<Props> = ({
     }
   };
 
-  const commitCreditAfterSuccess = (via: AccessVia) => {
-    if (via === 'pandit_pack') {
-      const book = `${profileKey}|${mode}|${mode === 'year' ? year : ''}`;
-      if (countedBooks.has(book)) return;
-      countedBooks.add(book);
-      entitlementService.consumeKundaliPanditPrint();
-    } else if (via === 'credit') {
-      entitlementService.consumeReferralPdfCredit(profileKey);
-    }
+  /** The book was really saved, sent or printed: it takes its place in a pass, the same book only once. */
+  const bookMade = () => {
+    if (mode !== 'short') entitlementService.takeFromPasses({ of: 'book', person: profileKey, mode });
   };
 
-  const runPdfDownloadNow = async (viaOverride?: AccessVia) => {
+  const runPdfDownloadNow = async () => {
     if (pdfBusy !== 'none') return;
     setPdfBusy('download');
     setShareNotice('');
     try {
-      const freshVia = viaOverride ?? entitlementService.canExportKundaliPdf(mode, profileKey, year).via;
       const blob = await generatePdfBlob();
       if (!blob) return;
       const fileName = pdfFileName();
       const saveResult = await savePdfBlob(blob, fileName);
-      commitCreditAfterSuccess(freshVia);
+      bookMade();
       setShareNotice(
         saveResult === 'native_android'
           ? L(
@@ -373,14 +357,12 @@ export const PrintControls: React.FC<Props> = ({
   };
 
   const runPdfShareVia = async (
-    channel: 'share' | 'whatsapp' | 'telegram' | 'gmail',
-    viaOverride?: AccessVia
+    channel: 'share' | 'whatsapp' | 'telegram' | 'gmail'
   ) => {
     if (pdfBusy !== 'none') return;
     setPdfBusy('share');
     setShareNotice('');
     try {
-      const freshVia = viaOverride ?? entitlementService.canExportKundaliPdf(mode, profileKey, year).via;
       const blob = await generatePdfBlob();
       if (!blob) return;
       const fileName = pdfFileName();
@@ -400,17 +382,17 @@ export const PrintControls: React.FC<Props> = ({
       if (hasNativeBridge || channel === 'share' || isTouchMobile) {
         const res = await sharePdfBlob({ blob, fileName, title, caption: pdfAttachNote });
         if (res === 'cancelled') {
-          setShareNotice(L('PDF ସେୟାର ବାତିଲ୍ କରାଗଲା — କୌଣସି କ୍ରେଡିଟ୍ କଟିନାହିଁ।', 'PDF शेयर रद्द — कोई क्रेडिट नहीं कटा।', 'Share cancelled — no PDF credit deducted.'));
+          setShareNotice(L('PDF ପଠାଗଲା ନାହିଁ।', 'PDF नहीं भेजी गई।', 'The PDF was not sent.'));
           return;
         }
-        commitCreditAfterSuccess(freshVia);
+        bookMade();
         if (res === 'native_android' || res === 'web_share') {
           setShareNotice(L('✓ A4 PDF ସେୟାର ସିଟ୍ ଖୋଲାଗଲା!', '✓ A4 PDF शेयर शीट खुल गई!', '✓ A4 PDF ready in share sheet!'));
           return;
         }
       } else {
         await savePdfBlob(blob, fileName);
-        commitCreditAfterSuccess(freshVia);
+        bookMade();
       }
 
       if (channel === 'whatsapp') {
@@ -456,7 +438,7 @@ export const PrintControls: React.FC<Props> = ({
   const guardExportAction = (action: ShareChannel) => {
     const access = entitlementService.canExportKundaliPdf(mode, profileKey, year);
     if (access.allowed) {
-      runAction(action, access.via);
+      runAction(action);
       return;
     }
     if (mode === 'short') {
@@ -471,12 +453,12 @@ export const PrintControls: React.FC<Props> = ({
     openKundaliBooks({ profileKey, book: mode, year: mode === 'year' ? year : undefined, language });
   };
 
-  const runAction = (action: ShareChannel, via?: AccessVia) => {
-    if (action === 'download') void runPdfDownloadNow(via);
+  const runAction = (action: ShareChannel) => {
+    if (action === 'download') void runPdfDownloadNow();
     else if (action === 'print') {
       triggerNativeOrBrowserPrint(pdfFileName().replace(/\.pdf$/i, ''), onPrint);
-      commitCreditAfterSuccess(via ?? 'sachet');
-    } else void runPdfShareVia(action, via);
+      bookMade();
+    } else void runPdfShareVia(action);
   };
   const handleNativeOrBrowserPrint = () => {
     if (!isPreviewModal) {
@@ -487,35 +469,14 @@ export const PrintControls: React.FC<Props> = ({
     guardExportAction('print');
   };
 
-  const handleBuyPanditPack99 = async () => {
-    if (packCheckoutBusy) return;
-    setPackCheckoutBusy(true);
-    try {
-      const res = await entitlementService.purchasePlan('kundali_pandit_print_5');
-      if (res.success) {
-        setPanditPanelOpen(true);
-        const packPrice = priceLabel('kundali_pandit_print_5');
-        setShareNotice(
-          L(
-            `✓ ${packPrice} ପଣ୍ଡିତ ୫-କୁଣ୍ଡଳୀ ପ୍ରିଣ୍ଟ ପ୍ୟାକ୍ ସକ୍ରିୟ ହେଲା! ନିଜ କେନ୍ଦ୍ରର ନାମ ଓ ଫୋନ୍ ଲେଖନ୍ତୁ।`,
-            `✓ ${packPrice} पंडित ५-कुण्डली प्रिंट पैक सक्रिय हुआ! अपने केंद्र का नाम व फ़ोन भरें।`,
-            `✓ ${packPrice} Pandit 5-Client Print Pack unlocked! Enter your Studio Name & Phone below.`
-          )
-        );
-      }
-    } finally {
-      setPackCheckoutBusy(false);
-    }
-  };
-
   const downloadPdf = () => guardExportAction('download');
   const sharePdf = () => guardExportAction('share');
 
   const T = {
-    maha: L('ମହା ଗ୍ରନ୍ଥ', 'महा ग्रंथ', 'Great Book'),
-    short: L('ସଂକ୍ଷିପ୍ତ', 'संक्षिप्त', 'Short'),
-    full: L('ସମ୍ପୂର୍ଣ୍ଣ ଜୀବନ', 'संपूर्ण जीवन', 'Full Life'),
-    year: L('ବର୍ଷ', 'वर्ष', 'Year'),
+    maha: KUNDALI_BOOK_NAME.maha[language],
+    short: KUNDALI_BOOK_NAME.short[language],
+    full: KUNDALI_BOOK_NAME.full[language],
+    year: KUNDALI_BOOK_NAME.year[language],
     portrait: L('ଭୂଲମ୍ବ (Portrait)', 'ऊर्ध्वाधर (Portrait)', 'Portrait'),
     landscape: L('ଭୂସମାନ୍ତର (Landscape)', 'क्षैतिज (Landscape)', 'Landscape'),
     shortHint: L('୬ଟି A4 ପୃଷ୍ଠା: କବର, ପଞ୍ଚାଙ୍ଗ, D1/D9, ଦଶା, ଯୋଗ, ବଳ ଓ ଜୀବନର କ୍ଷେତ୍ର', '६ A4 पृष्ठ: कवर, पंचांग, D1/D9, दशा, योग, बल व जीवन के क्षेत्र', '6 A4 pages: cover, Panchang, D1/D9, dasha, yogas, strength and areas of life'),
@@ -554,7 +515,7 @@ export const PrintControls: React.FC<Props> = ({
       {/* Row 1: Edition Switcher + A4 Orientation + Primary Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl overflow-hidden border border-dj-accent/40">
+          {!hideBooks && <div className="flex rounded-xl overflow-hidden border border-dj-accent/40">
             {modes.map(m => (
               <button
                 key={m.id}
@@ -569,9 +530,9 @@ export const PrintControls: React.FC<Props> = ({
                 <span>{m.label}</span>
               </button>
             ))}
-          </div>
+          </div>}
 
-          {mode === 'year' && (
+          {!hideBooks && mode === 'year' && (
             <select
               value={year}
               onChange={e => onYearChange(Number(e.target.value))}
@@ -691,27 +652,21 @@ export const PrintControls: React.FC<Props> = ({
           <button
             type="button"
             data-testid="pandit-kundali-pack-btn"
-            onClick={() => setPanditPanelOpen((v) => !v)}
+            onClick={() => (mayBrand ? setPanditPanelOpen((v) => !v) : openPanditPasses('kundali', language))}
             className="flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg bg-dj-info/15 hover:bg-dj-info/25 border border-dj-info/40 text-dj-info text-[0.6875rem] font-extrabold cursor-pointer"
           >
             <Store className="w-3 h-3 text-dj-info" />
             <span>
-              {panditQuota.hasUnlimited
-                ? L('ଆଚାର୍ଯ୍ୟ ବ୍ରାଣ୍ଡିଂ (ଅସୀମିତ)', 'आचार्य ब्रांडिंग (असीमित)', 'Acharya Branding (Unlimited)')
-                : panditQuota.remaining > 0
-                ? L(
-                    `ପଣ୍ଡିତ ବ୍ରାଣ୍ଡିଂ (${formatNumber(panditQuota.remaining)}/${formatNumber(panditQuota.total)} ବାକି)`,
-                    `पंडित ब्रांडिंग (${formatNumber(panditQuota.remaining)}/${formatNumber(panditQuota.total)} शेष)`,
-                    `Pandit Pack (${panditQuota.remaining}/${panditQuota.total} left)`
-                  )
-                : L(`ପଣ୍ଡିତ / ଦୋକାନ ୫-ପ୍ରିଣ୍ଟ ${priceLabel('kundali_pandit_print_5')}`, `पंडित / दुकान ५-प्रिंट ${priceLabel('kundali_pandit_print_5')}`, `Pandit/Shop 5-Prints ${priceLabel('kundali_pandit_print_5')}`)}
+              {mayBrand
+                ? L('PDF ରେ ନିଜ ନାମ (ପଣ୍ଡିତ)', 'PDF पर अपना नाम (पंडित)', 'Your name on the PDF (pandit)')
+                : L(`ପଣ୍ଡିତ ପାସ୍ ${priceLabel('pandit_kundali_try_199')} ରୁ`, `पंडित पास ${priceLabel('pandit_kundali_try_199')} से`, `Pandit pass from ${priceLabel('pandit_kundali_try_199')}`)}
             </span>
           </button>
         </div>
       </div>
 
       {/* Collapsible Pandit / Cyber-Cafe Co-Branding Studio Panel */}
-      {panditPanelOpen && (
+      {panditPanelOpen && mayBrand && (
         <div
           data-testid="pandit-branding-panel"
           className="rounded-2xl border border-dj-info/40 bg-dj-surface/95 p-3.5 space-y-2.5 text-xs"
@@ -733,37 +688,26 @@ export const PrintControls: React.FC<Props> = ({
                 )}
               </div>
             </div>
-            {!panditQuota.hasUnlimited && panditQuota.remaining <= 0 && (
-              <button
-                type="button"
-                disabled={packCheckoutBusy}
-                onClick={() => void handleBuyPanditPack99()}
-                data-testid="activate-pandit-pack-99-btn"
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-dj-accent to-dj-accent text-dj-on-accent font-black text-xs cursor-pointer shadow-md"
-              >
-                {L(`${priceLabel('kundali_pandit_print_5')} ରେ ୫ ଗ୍ରାହକ ପ୍ରିଣ୍ଟ କିଣନ୍ତୁ`, `${priceLabel('kundali_pandit_print_5')} में ५ ग्राहक प्रिंट लें`, `Unlock 5 Client Prints — ${priceLabel('kundali_pandit_print_5')}`)}
-              </button>
-            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input
               type="text"
-              value={activeBrandingProfile.studioName}
+              value={branding.studioName}
               onChange={(e) => updateBrandingProfile({ studioName: e.target.value })}
               placeholder={L('ଜ୍ୟୋତିଷ କେନ୍ଦ୍ର / ଦୋକାନ ନାମ', 'ज्योतिष केंद्र / दुकान का नाम', 'Astro Center / Shop Name')}
               className="bg-dj-surface-2 border border-dj-line rounded-xl px-3 py-1.5 text-xs text-dj-text focus:outline-none focus:border-dj-info"
             />
             <input
               type="text"
-              value={activeBrandingProfile.astrologerName}
+              value={branding.astrologerName}
               onChange={(e) => updateBrandingProfile({ astrologerName: e.target.value })}
               placeholder={L('ପଣ୍ଡିତ / ଆଚାର୍ଯ୍ୟଙ୍କ ନାମ', 'पंडित / आचार्य का नाम', 'Pandit / Astrologer Name')}
               className="bg-dj-surface-2 border border-dj-line rounded-xl px-3 py-1.5 text-xs text-dj-text focus:outline-none focus:border-dj-info"
             />
             <input
               type="text"
-              value={activeBrandingProfile.phone}
+              value={branding.phone}
               onChange={(e) => updateBrandingProfile({ phone: e.target.value })}
               placeholder={L('ମୋବାଇଲ୍ / WhatsApp ନମ୍ବର', 'मोबाइल / WhatsApp नंबर', 'Mobile / WhatsApp Number')}
               className="bg-dj-surface-2 border border-dj-line rounded-xl px-3 py-1.5 text-xs text-dj-text focus:outline-none focus:border-dj-info"
@@ -772,14 +716,14 @@ export const PrintControls: React.FC<Props> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input
               type="text"
-              value={activeBrandingProfile.address}
+              value={branding.address}
               onChange={(e) => updateBrandingProfile({ address: e.target.value })}
               placeholder={L('ଠିକଣା / ସହର', 'पता / शहर', 'Shop Address / City')}
               className="bg-dj-surface-2 border border-dj-line rounded-xl px-3 py-1.5 text-xs text-dj-text focus:outline-none focus:border-dj-info"
             />
             <input
               type="text"
-              value={activeBrandingProfile.qrLink || ''}
+              value={branding.qrLink || ''}
               onChange={(e) => updateBrandingProfile({ qrLink: e.target.value })}
               placeholder={L('UPI ID କିମ୍ବା ୱେବସାଇଟ୍ (ଐଚ୍ଛିକ)', 'UPI ID या वेबसाइट (वैकल्पिक)', 'Optional UPI ID or Website for QR')}
               className="bg-dj-surface-2 border border-dj-line rounded-xl px-3 py-1.5 text-xs text-dj-text focus:outline-none focus:border-dj-info"
@@ -856,7 +800,8 @@ export const PrintControls: React.FC<Props> = ({
 
       <RewardedAdModal
         open={pendingShortAction !== null}
-        passKey="short_pdf"
+        passKey={adDocKey('short_pdf', profileKey)}
+        rewardKind="one_pdf"
         rewardTitle={L('୬-ପୃଷ୍ଠା ସଂକ୍ଷିପ୍ତ କୁଣ୍ଡଳୀ PDF', '६-पृष्ठ संक्षिप्त कुण्डली PDF', '6-page short Kundali PDF')}
         onClose={() => setPendingShortAction(null)}
         onUnlocked={() => {

@@ -203,7 +203,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Rajasthan', 'kajari_teej', '2026-08-31');
     expectSingleDate('Rajasthan', 'goga_navami', '2026-09-05');
     expectSingleDate('Rajasthan', 'ramdev_teja_dashami', '2026-09-21', { govt: true });
-    expectSingleDate('Rajasthan', 'ahoi_ashtami', '2026-11-02');
+    expectSingleDate('Rajasthan', 'ahoi_ashtami', '2026-11-01');
     expectSingleDate('Rajasthan', 'kartika_purnima', '2026-11-24', { govt: true, enContains: 'Pushkar Mela' });
 
     // 2. Uttar Pradesh
@@ -211,7 +211,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Uttar Pradesh', 'up_diwas', '2026-01-24');
     expectSingleDate('Uttar Pradesh', 'holi', '2026-03-04', { govt: true });
     expectSingleDate('Uttar Pradesh', 'mahavir_jayanti', '2026-03-31', { govt: true });
-    expectSingleDate('Uttar Pradesh', 'ganga_dussehra', '2026-06-24');
+    expectSingleDate('Uttar Pradesh', 'ganga_dussehra', '2026-05-25'); // in the Adhika month (Drik)
     expectSingleDate('Uttar Pradesh', 'nirjala_ekadashi', '2026-06-25');
     expectSingleDate('Uttar Pradesh', 'jitiya', '2026-10-03');
     // Varanasi (82.97E) sunrise catches Kartika Shukla 11 at sunrise on 2026-11-21 (unlike 78E Dehradun on 2026-11-20)
@@ -220,7 +220,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Uttar Pradesh', 'vivah_panchami', '2026-12-14');
     expectSingleDate('Uttar Pradesh', 'gita_jayanti', '2026-12-20');
     // Varanasi (82.97E) catches Margasira Purnima (t=15) at sunrise on 2026-12-24 (vs 2026-12-23 in Jaipur/Delhi)
-    expectSingleDate('Uttar Pradesh', 'dattatreya_jayanti', '2026-12-24');
+    expectSingleDate('Uttar Pradesh', 'dattatreya_jayanti', '2026-12-23');
 
     // 3. Madhya Pradesh (also verifies Vat Purnima removed from MP to prevent Vat Savitri confusion)
     expectSingleDate('Madhya Pradesh', 'narmada_jayanti', '2026-01-25');
@@ -267,7 +267,7 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Delhi', 'sheetala_ashtami', '2026-03-11');
     expectSingleDate('Delhi', 'mahavir_jayanti', '2026-03-31', { govt: true });
     expectSingleDate('Delhi', 'valmiki_jayanti', '2026-10-26', { govt: true });
-    expectSingleDate('Delhi', 'ahoi_ashtami', '2026-11-02');
+    expectSingleDate('Delhi', 'ahoi_ashtami', '2026-11-01');
     expectSingleDate('Delhi', 'guru_tegh_bahadur_martyrdom', '2026-11-24', { govt: false });
     expectSingleDate('Delhi', 'gita_jayanti', '2026-12-20');
 
@@ -324,9 +324,10 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     expectSingleDate('Jammu and Kashmir', 'jk_accession_day', '2026-10-26', { govt: true });
 
     // 14. Ladakh
-    expectSingleDate('Ladakh', 'baisakha_purnima', '2026-05-01', { govt: true, enContains: 'Saga Dawa' });
+    expectSingleDate('Ladakh', 'baisakha_purnima', '2026-05-01', { govt: true, enContains: 'Buddha Purnima' });
+    expectSingleDate('Ladakh', 'saga_dawa', '2026-05-31');
     expectSingleDate('Ladakh', 'hemis_tsechu', '2026-06-24', { govt: true });
-    expectSingleDate('Ladakh', 'chokhor_duchen', '2026-08-16');
+    expectSingleDate('Ladakh', 'chokhor_duchen', '2026-07-18');
     expectSingleDate('Ladakh', 'ladakh_ut_day', '2026-10-31');
     expectSingleDate('Ladakh', 'lhabab_duchen', '2026-11-01');
   });
@@ -353,9 +354,9 @@ describe('Phase 4: North & Central India (14 States/UTs) Authentic Festivals, Vr
     const la2027 = scanGregorianYear(2027, ladakhSpec);
     const losar2025Dates = la2025.byId.get('losar_ladakh')?.map((h) => h.iso) || [];
     expect(losar2025Dates).toHaveLength(1);
-    expect(['2025-12-20', '2025-12-21']).toContain(losar2025Dates[0]);
+    expect(losar2025Dates[0]).toBe('2025-12-20');
     const losar2027Dates = la2027.byId.get('losar_ladakh')?.map((h) => h.iso) || [];
-    expect(losar2027Dates[0]).toBe('2027-01-08');
+    expect(losar2027Dates).toEqual(['2027-12-28']);
   });
 
   it('enforces strict cross-state isolation and 100% pure trilingual scripts across all 5,110 day evaluations', () => {

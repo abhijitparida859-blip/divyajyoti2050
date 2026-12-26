@@ -65,7 +65,8 @@ describe('Live sky: the bodies stand where they really are', () => {
   it('never blurs, and the moving layer stops off screen and holds still when motion is calm', () => {
     const src = readFileSync(root('src/components/home/LiveSky.tsx'), 'utf8');
     expect(src).not.toMatch(/blur\(|backdrop-blur|blur-/);
-    for (const w of ['IntersectionObserver', 'visibilitychange', 'data-dj-motion', 'prefers-reduced-motion']) expect(src).toContain(w);
+    // Off screen, in the background or under a full window it stands still (pageLife.ts, phoneSpeed.test.tsx)
+    for (const w of ['loopWhileSeen(', 'data-dj-motion', 'prefers-reduced-motion']) expect(src).toContain(w);
   });
 });
 

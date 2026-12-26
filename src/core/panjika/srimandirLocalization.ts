@@ -13,91 +13,63 @@ type Lang = 'or' | 'hi' | 'en';
 
 const NITI_I18N: Record<
   string,
-  { timeHi: string; timeEn: string; sevakaHi: string; sevakaEn: string }
+  { timeHi: string; timeEn: string }
 > = {
   dwaraphita: {
     timeHi: 'प्रातः 05:00',
     timeEn: '05:00 AM',
-    sevakaHi: 'भितरच्छ महापात्र, तलिच्छ महापात्र, गोच्छिकार',
-    sevakaEn: 'Bhitarchha Mahapatra, Talichha Mahapatra, Gochhikar',
   },
   mangala_alati: {
     timeHi: 'प्रातः 05:30',
     timeEn: '05:30 AM',
-    sevakaHi: 'भितरच्छ एवं पति महापात्र',
-    sevakaEn: 'Bhitarchha & Pati Mahapatra',
   },
   mailam: {
     timeHi: 'प्रातः 06:00',
     timeEn: '06:00 AM',
-    sevakaHi: 'पशुपालक सेवक, खुंटिया',
-    sevakaEn: 'Pashupalaka Sevaka, Khuntia',
   },
   abakasha: {
     timeHi: 'प्रातः 06:30',
     timeEn: '06:30 AM',
-    sevakaHi: 'सुआर बड़ु, अमुणिया सुआर, तलिच्छ',
-    sevakaEn: 'Suara Badu, Amunia Suara, Talichha',
   },
   roshahoma_surya: {
-    timeHi: 'प्रातः 07:30',
+    timeHi: 'पूर्वाह्न 07:30',
     timeEn: '07:30 AM',
-    sevakaHi: 'देउल पुरोहित, पूजापंडा',
-    sevakaEn: 'Deula Purohita, Pujapanda',
   },
   dwarapala_puja: {
-    timeHi: 'प्रातः 08:00',
+    timeHi: 'पूर्वाह्न 08:00',
     timeEn: '08:00 AM',
-    sevakaHi: 'पूजापंडा सेवक',
-    sevakaEn: 'Pujapanda Sevaka',
   },
   besha: {
-    timeHi: 'प्रातः 08:15',
+    timeHi: 'पूर्वाह्न 08:15',
     timeEn: '08:15 AM',
-    sevakaHi: 'पशुपालक, सिंगारी',
-    sevakaEn: 'Pashupalaka, Singari',
   },
   gopal_ballav: {
-    timeHi: 'प्रातः 09:00',
+    timeHi: 'पूर्वाह्न 09:00',
     timeEn: '09:00 AM',
-    sevakaHi: 'पूजापंडा, वल्लभ जोगाणिया',
-    sevakaEn: 'Pujapanda, Ballav Jogania',
   },
   sakala_dhupa: {
-    timeHi: 'प्रातः 10:00',
+    timeHi: 'पूर्वाह्न 10:00',
     timeEn: '10:00 AM',
-    sevakaHi: '3 पूजापंडा (जगन्नाथ, बलभद्र व सुभद्रा हेतु)',
-    sevakaEn: '3 Pujapandas (for Jagannath, Balabhadra & Subhadra)',
   },
   bhogamandapa: {
-    timeHi: 'मध्याह्न 11:30',
+    timeHi: 'पूर्वाह्न 11:30',
     timeEn: '11:30 AM',
-    sevakaHi: 'सुआर महापात्र, पूजापंडा',
-    sevakaEn: 'Suara Mahapatra, Pujapanda',
   },
   madhyanna_dhupa: {
     timeHi: 'अपराह्न 12:30',
     timeEn: '12:30 PM',
-    sevakaHi: 'पूजापंडा, पत्रीबड़ु, सुआरबड़ु',
-    sevakaEn: 'Pujapanda, Patribadu, Suarabadu',
   },
   sandhya_alati_dhupa: {
     timeHi: 'सायं 06:30 से 07:30',
     timeEn: '06:30 PM – 07:30 PM',
-    sevakaHi: 'तलिच्छ महापात्र, पूजापंडा',
-    sevakaEn: 'Talichha Mahapatra, Pujapanda',
   },
   badasimhara_besha: {
     timeHi: 'रात्रि 10:30',
     timeEn: '10:30 PM',
-    sevakaHi: 'सिंगारी, पशुपालक, विमानबड़ु',
-    sevakaEn: 'Singari, Pashupalaka, Bimanabadu',
   },
   pahuda: {
     timeHi: 'रात्रि 11:30',
     timeEn: '11:30 PM',
-    sevakaHi: 'भितरच्छ, खुंटिया, पति महापात्र',
-    sevakaEn: 'Bhitarchha, Khuntia, Pati Mahapatra',
   },
 };
 
@@ -208,7 +180,7 @@ const BESHA_I18N: Record<
   gajauddharana_besha: {
     seasonHi: 'शिशिर ऋतु', seasonEn: 'Late Winter',
     occasionHi: 'माघ पूर्णिमा (अगिरा पूर्णिमा)', occasionEn: 'Magha Purnima',
-    darshanHi: 'अपराह्न 03:00 से सायं 08:00', darshanEn: '03:00 PM – 08:00 PM',
+    darshanHi: 'अपराह्न 03:00 से रात्रि 08:00', darshanEn: '03:00 PM – 08:00 PM',
     attireHi: 'गरुड़ारूढ़ चतुर्भुज नारायण, शंख-चक्र-गदा-पद्म तथा गज व ग्राह (मगरमच्छ) आकृतियाँ।',
     attireEn: 'Four-armed Lord Vishnu on Garuda bearing conch-discus-mace-lotus, with elephant & crocodile motifs.',
     sigHi: 'श्रीमद्भागवत की गजेंद्र मोक्षण लीला की स्मृति में भक्त-रक्षक श्रीहरि का अभय दर्शन।',
@@ -280,7 +252,7 @@ const BESHA_I18N: Record<
   bamana_besha: {
     seasonHi: 'वर्षा ऋतु', seasonEn: 'Monsoon',
     occasionHi: 'भाद्रपद शुक्ल द्वादशी (सुनिआँ दिवस)', occasionEn: 'Bhadraba Shukla Dwadashi (Sunia Day)',
-    darshanHi: 'अपराह्न 02:30 से सायं 08:30', darshanEn: '02:30 PM – 08:30 PM',
+    darshanHi: 'अपराह्न 02:30 से रात्रि 08:30', darshanEn: '02:30 PM – 08:30 PM',
     attireHi: 'छोटा छाता, कुश आसन, कमंडलु, दंड व बटु ब्राह्मण वस्त्र।',
     attireEn: 'Small ceremonial umbrella, water pot (kamandalu), staff & young Brahmin robes.',
     sigHi: 'राजा बलि के अभिमान शमन हेतु वामन अवतार लीला; सुनिआँ से नवीन अंक गणना प्रारंभ होती है।',
@@ -352,7 +324,7 @@ const BESHA_I18N: Record<
   makara_chula_besha: {
     seasonHi: 'शिशिर ऋतु', seasonEn: 'Late Winter',
     occasionHi: 'मकर संक्रांति', occasionEn: 'Makara Sankranti',
-    darshanHi: 'मध्याह्न 12:00 से सायं 07:00', darshanEn: '12:00 PM – 07:00 PM',
+    darshanHi: 'अपराह्न 12:00 से सायं 07:00', darshanEn: '12:00 PM – 07:00 PM',
     attireHi: 'मकर चूल पुष्प शृंगार, स्वर्ण किरीट एवं मकर चावल का विशेष भोग।',
     attireEn: 'Tall Makara Chula floral crown, golden regalia & special Makara Chaula harvest offering.',
     sigHi: 'उत्तरायण पुण्यकाल में सूर्य के मकर प्रवेश व नवीन धान का पावन नैवेद्य।',
@@ -379,7 +351,7 @@ const BESHA_I18N: Record<
   banabhoji_besha: {
     seasonHi: 'वर्षा ऋतु', seasonEn: 'Monsoon',
     occasionHi: 'भाद्रपद कृष्ण दशमी', occasionEn: 'Bhadraba Krishna Dashami',
-    darshanHi: 'अपराह्न 03:00 से सायं 08:00', darshanEn: '03:00 PM – 08:00 PM',
+    darshanHi: 'अपराह्न 03:00 से रात्रि 08:00', darshanEn: '03:00 PM – 08:00 PM',
     attireHi: 'वनभोज हेतु प्रस्थान करते श्रीकृष्ण-बलराम की सज्जा, हाथ में मलाई व नवनीत।',
     attireEn: 'Forest-picnic adornment of Krishna and Balarama holding fresh butter & cream.',
     sigHi: 'वृंदावन में सखाओं संग वनभोज आनंद की मधुर झाँकी।',
@@ -471,20 +443,18 @@ const BESHA_I18N: Record<
 export function localizeSrimandirNiti(
   niti: SrimandirNiti,
   lang: Lang
-): { timeApprox: string; sevaka: string } {
+): { timeApprox: string } {
   if (lang === 'or') {
-    return { timeApprox: niti.timeApprox, sevaka: niti.sevakaOr };
+    return { timeApprox: niti.timeApprox };
   }
   const hit = NITI_I18N[niti.id];
   if (lang === 'hi') {
     return {
       timeApprox: hit?.timeHi || `क्रम ${niti.order}`,
-      sevaka: hit?.sevakaHi || 'श्रीमंदिर नियुक्त सेवक',
     };
   }
   return {
     timeApprox: hit?.timeEn || `Ritual #${niti.order}`,
-    sevaka: hit?.sevakaEn || 'Designated Srimandir Servitors',
   };
 }
 

@@ -61,8 +61,8 @@ export const SEVA_GROUPS: readonly SevaGroup[] = [
     title: { or: 'ଜ୍ୟୋତିଷ', hi: 'ज्योतिष', en: 'Jyotish' },
     items: [
       { icon: 'rashi', tab: 'panjika', target: 'rashi', label: { or: 'ରାଶିଫଳ', hi: 'राशिफल', en: 'Rashifal' } },
-      { icon: 'kundali', tab: 'jataka', label: { or: 'ଜନ୍ମ କୁଣ୍ଡଳୀ', hi: 'जन्म कुंडली', en: 'Kundali' } },
-      { icon: 'milan', tab: 'milan', label: { or: 'ବିବାହ ମିଳନ', hi: 'विवाह मिलान', en: 'Marriage match' } },
+      { icon: 'kundali', tab: 'jataka', label: { or: 'ଜନ୍ମ କୁଣ୍ଡଳୀ', hi: 'जन्म कुण्डली', en: 'Kundali' } },
+      { icon: 'milan', tab: 'milan', label: { or: 'ବିବାହ ମେଳକ', hi: 'विवाह मिलान', en: 'Marriage match' } },
       { icon: 'palm', tab: 'palm', label: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm reading' } },
     ],
   },

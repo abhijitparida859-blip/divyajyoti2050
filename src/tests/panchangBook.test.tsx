@@ -15,7 +15,7 @@ import {
 } from '../components/panjika/panchangBook';
 import { PanchangBookPage } from '../components/panjika/PanchangBookPages';
 import { PanjikaBookCard, buildShubhAshubhItems, type FestivalPreviewItem } from '../components/panjika/PanjikaTodayCards';
-import { PANCHANG_BOOK_PDF_PASS, entitlementService } from '../core/commerce/entitlementService';
+import { adDocKey, entitlementService } from '../core/commerce/entitlementService';
 import { isDecorMotionCalm } from '../core/ui/appearance';
 
 // Panchang book (Dec 2026): the page-turn "book" of one day and its PDF are built only from
@@ -298,13 +298,13 @@ describe('Panchang book card, PDF pass and calm decor', () => {
     }
   });
 
-  it('PDF is locked on free, opens after a rewarded ad (24h pass)', () => {
+  it('the PDF of one day opens with one ad', () => {
     entitlementService.resetSandboxState();
-    expect(entitlementService.getPanchangBookPdfAccess()).toEqual({ allowed: false, via: 'locked' });
-    entitlementService.grantRewardedPass(PANCHANG_BOOK_PDF_PASS);
-    expect(entitlementService.getPanchangBookPdfAccess()).toEqual({ allowed: true, via: 'rewarded' });
+    expect(entitlementService.getAdPdfAccess('panchang_book', '2026-12-23').allowed).toBe(false);
+    entitlementService.grantRewardedPass(adDocKey('panchang_book', '2026-12-23'));
+    expect(entitlementService.getAdPdfAccess('panchang_book', '2026-12-23').allowed).toBe(true);
+    expect(entitlementService.getAdPdfAccess('panchang_book', '2026-12-24').allowed).toBe(false);
     entitlementService.resetSandboxState();
-    expect(entitlementService.getPanchangBookPdfAccess().allowed).toBe(false);
   });
 
   it('twinkling stars hold still on 3D Lite and move on Full', () => {

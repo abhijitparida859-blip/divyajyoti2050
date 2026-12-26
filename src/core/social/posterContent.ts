@@ -26,6 +26,8 @@ export interface PosterContentInput {
   posterMode?: 'panchang' | 'festival_greeting';
   dailyGreeting?: DailyGreetingId;
   customGreetingTitle?: string;
+  /** English name of the festival the card is for (a day can hold several; without it the first one counts). */
+  festivalNameEn?: string;
   customGreetingBlessing?: string;
   recipientName?: string;
   partnerOneName?: string;
@@ -107,6 +109,26 @@ export function posterDigits(val: number | string, lang: LangCode): string {
 const SOLEMN = /shrad+h|mahalaya|pitru|pitri|tarpan|amavas|eclipse|grahan|good friday|martyr|shaheed|balidan|punya ?tithi|muharram|ashura|jallianwala/i;
 const JOYFUL = /diwali|deepavali|dipabali|deepabali|kali puja|hariyali|kojagara/i;
 export const isSolemnDay = (nameEn: string): boolean => SOLEMN.test(nameEn) && !JOYFUL.test(nameEn);
+
+/** Christmas, a Gurpurab, Republic Day…: a line to Shri Ganesha does not belong over these. */
+const NOT_GANESHA = /christmas|easter|\bid\b|\beid\b|milad|bakrid|january 1|^new year|republic|independence|constitution|national|international|labour|teacher|children|women|youth|yoga|gandhi|shastri|ambedkar|patel|vivekananda|subhas|netaji|guru nanak|gurpurab|prakash parv|baisakhi|losar|losoong|hemis|tsechu|buddha|mahavir|paryushan/i;
+
+/** Small line at the very top of a card. A quiet day and a day of another faith or of the nation get plain words. */
+export function topLineOf(occasion: WishOccasionId, festivalNameEn: string, lang: LangCode): string {
+  if (occasion === 'festival' && festivalNameEn) {
+    if (isSolemnDay(festivalNameEn)) return tr(lang, 'ସାଦର ନମନ', 'सादर नमन', 'With respect');
+    if (NOT_GANESHA.test(festivalNameEn)) return tr(lang, 'ହାର୍ଦ୍ଦିକ ଶୁଭେଚ୍ଛା', 'हार्दिक शुभकामनाएँ', 'Warm wishes');
+  }
+  return getWishOccasionMeta(occasion).topMantra[lang];
+}
+
+/** The wish under the title when the user wrote none: on a quiet day nobody is wished joy and wealth. */
+export function defaultBlessingOf(occasion: WishOccasionId, festivalNameEn: string, lang: LangCode): string {
+  if (occasion === 'festival' && festivalNameEn && isSolemnDay(festivalNameEn)) {
+    return tr(lang, 'ଏହି ଦିନକୁ ଶ୍ରଦ୍ଧା ଓ ଶାନ୍ତିର ସହ ସ୍ମରଣ କରୁଛୁ।', 'इस दिन को श्रद्धा और शांति के साथ स्मरण करते हैं।', 'We remember this day with reverence and in peace.');
+  }
+  return getWishOccasionMeta(occasion).defaultBlessing[lang];
+}
 
 /** The words over a festival card: a greeting with the festival's name, or the plain name on a quiet day. */
 export function festivalGreetingTitle(name: string, nameEn: string, lang: LangCode): string {
@@ -235,6 +257,7 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
     occasion === 'festival' && dayInfo.festivals.length > 0
       ? dayInfo.festivals[0][lang === 'or' ? 'nameOr' : lang === 'hi' ? 'nameHi' : 'nameEn']
       : '';
+  const festNameEn = occasion === 'festival' ? input.festivalNameEn || dayInfo.festivals[0]?.nameEn || '' : '';
   const customTitle = (input.customGreetingTitle || '').trim();
   const isToday = input.isViewingToday !== false;
   let title: string;
@@ -250,7 +273,7 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
     title = meta.defaultHeadline[lang];
   }
   const blessing =
-    (input.customGreetingBlessing || '').trim() || (preset ? preset.blessing[lang] : meta.defaultBlessing[lang]);
+    (input.customGreetingBlessing || '').trim() || (preset ? preset.blessing[lang] : defaultBlessingOf(occasion, festNameEn, lang));
 
   const couple =
     kind === 'couple'
@@ -288,11 +311,12 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
   const customSub = (input.customSenderSubtitle || '').trim();
   const appName = getOfficialAppBrandName(lang, input.stateEn);
   const mourning = occasion === 'shraddhanjali';
+  const quietDay = occasion === 'festival' && isSolemnDay(festNameEn);
   const sender = {
-    kicker: mourning ? tr(lang, 'ଶ୍ରଦ୍ଧାଞ୍ଜଳି', 'श्रद्धावनत', 'In loving memory') : kind === 'couple' ? tr(lang, 'ବିନୀତ', 'निवेदक', 'With love') : tr(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभेच्छु', 'Warm wishes from'),
+    kicker: quietDay ? tr(lang, 'ସାଦର', 'सादर', 'With respect') : mourning ? tr(lang, 'ଶ୍ରଦ୍ଧାଞ୍ଜଳି', 'श्रद्धावनत', 'In loving memory') : kind === 'couple' ? tr(lang, 'ବିନୀତ', 'निवेदक', 'With love') : tr(lang, 'ଶୁଭେଚ୍ଛା ସହିତ', 'शुभेच्छु', 'Warm wishes from'),
     title:
       customName ||
-      (mourning
+      (mourning || quietDay
         ? tr(lang, 'ପରିବାରବର୍ଗ', 'समस्त परिवार', 'The family')
         : kind === 'couple'
         ? tr(lang, 'ଆପଣଙ୍କ ଶୁଭେଚ୍ଛୁ ପରିବାର', 'निवेदक परिवार', 'All family members')
@@ -306,7 +330,7 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
     lang,
     occasion,
     appName,
-    mantra: preset ? preset.mantra[lang] : meta.topMantra[lang],
+    mantra: preset ? preset.mantra[lang] : topLineOf(occasion, festNameEn, lang),
     kicker: preset && kind !== 'couple' ? preset.shortLabel[lang] : '',
     title,
     recipientName: kind === 'greeting' ? (input.recipientName || '').trim() : '',
@@ -323,7 +347,7 @@ export function buildPosterContent(input: PosterContentInput): PosterContent {
     smartLine,
     verse,
     sender,
-    quiet: mourning || (occasion === 'festival' && isSolemnDay(`${customTitle} ${dayInfo.festivals[0]?.nameEn ?? ''}`)),
+    quiet: mourning || quietDay,
     stateEn: input.stateEn || '',
     footer: {
       title: tr(lang, `${appName} (ମାଗଣା ଆପ୍)`, `${appName} (निःशुल्क ऐप)`, `${appName} (Free App)`),

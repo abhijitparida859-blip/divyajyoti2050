@@ -357,9 +357,9 @@ export const MarksTool: React.FC<{ lang: Lang; reading: PalmReading; onOpenLine:
       {list.length === 0 ? (
         <div data-testid="palm-marks-empty" className={`${card} text-sm text-dj-muted`}>
           {L(lang, {
-            or: 'କୌଣସି ଚିହ୍ନ ଦେଖାଯାଇନାହିଁ। ରେଖା ପୃଷ୍ଠାରେ ଆପଣ ଚିହ୍ନ ଯୋଡ଼ି ପାରିବେ।',
-            hi: 'कोई निशान नहीं दिखा। रेखा के पेज पर आप निशान जोड़ सकते हैं।',
-            en: 'No marks seen. You can add marks on a line’s page.',
+            or: 'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଚିହ୍ନ ଲେଖାଯାଇନାହିଁ। ରେଖା ପୃଷ୍ଠାରେ ଆପଣ ଚିହ୍ନ ଯୋଡ଼ି ପାରିବେ।',
+            hi: 'अभी कोई निशान दर्ज नहीं है। रेखा के पेज पर आप निशान जोड़ सकते हैं।',
+            en: 'No marks noted yet. You can add marks on a line’s page.',
           })}
         </div>
       ) : (

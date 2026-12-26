@@ -1,7 +1,7 @@
 // Small pure helpers for the Planner screens (Dec 2026 redesign, owner-approved mockup).
 // No React here, so every rule is easy to test.
-import type { VedicTask } from '../../types/todo';
-import { dayKey, isTaskCompletedOnDate, isTaskScheduledForDate, timeStrToMinutes, type DayWindows } from './todoPlanner';
+import type { TaskSubtask, VedicTask } from '../../types/todo';
+import { dayKey, isTaskCompletedOnDate, isTaskScheduledForDate, muhurtaStart, timeStrToMinutes, type DayWindows } from './todoPlanner';
 
 export type DayPart = 'morning' | 'day' | 'evening' | 'anytime';
 
@@ -84,19 +84,18 @@ export const GUNA_LABEL: Record<VedicTask['energyAlignment'], { or: string; hi: 
 
 export type ArcMark = { key: 'brahma' | 'sunrise' | 'abhijit' | 'vijaya' | 'godhuli'; time: string; minutes: number };
 
-/** The five marks on the Dincharya sun path, in time order, from the day's real windows. */
+/** The marks on the Dincharya sun path, in time order. A muhurta stands at its first minute outside Rahu Kaal and Yamagandam, or not at all. */
 export function dayArcMarks(w: DayWindows): ArcMark[] {
-  const marks: Array<[ArcMark['key'], string]> = [
-    ['brahma', w.brahma.start],
+  const marks: Array<[ArcMark['key'], string | null]> = [
+    ['brahma', muhurtaStart(w, 'brahma')],
     ['sunrise', w.sunrise],
-    ['abhijit', w.abhijit.start],
-    ['vijaya', w.vijaya.start],
-    ['godhuli', w.godhuli.start],
+    ['abhijit', muhurtaStart(w, 'abhijit')],
+    ['vijaya', muhurtaStart(w, 'vijaya')],
+    ['godhuli', muhurtaStart(w, 'godhuli')],
   ];
   return marks
-    .map(([key, time]) => ({ key, time, minutes: timeStrToMinutes(time) }))
-    // On a Wednesday Abhijit is not a good time, so it gets no mark.
-    .filter(m => m.minutes >= 0 && (m.key !== 'abhijit' || w.abhijit.isAuspicious))
+    .map(([key, time]) => ({ key, time: time ?? '', minutes: timeStrToMinutes(time ?? '') }))
+    .filter(m => m.minutes >= 0)
     .sort((a, b) => a.minutes - b.minutes);
 }
 
@@ -161,14 +160,27 @@ export function nextTaskLine(
   return agenda.length === 0 ? { kind: 'empty' } : { kind: 'allDone' };
 }
 
+/** A step of a one-time task stays ticked; that of a repeating task only on the day of the tick. */
+export function isStepDone(task: Pick<VedicTask, 'frequency' | 'dueDate'>, step: TaskSubtask, day: Date): boolean {
+  const once = (task.frequency ?? (task.dueDate ? 'specific_date' : 'daily')) === 'specific_date';
+  return step.done && (once || step.doneOn === dayKey(day));
+}
+
+/** The time a task has on a day with these windows: one bound to a muhurta goes with it, any other keeps its own. */
+export function taskTimeOn(task: VedicTask, w: DayWindows): string | undefined {
+  const key = task.muhurtaKey;
+  if (task.frequency !== 'muhurta_sync' || !key || key === 'any') return task.dueTime;
+  return muhurtaStart(w, key) || w[key].start || task.dueTime;
+}
+
 /** Tasks bound to Brahma, Abhijit or Vijaya Muhurta get that day's time. The same list comes back when nothing moved. */
 export function retimeMuhurtaTasks(tasks: VedicTask[], w: DayWindows): VedicTask[] {
   let moved = false;
   const next = tasks.map(t => {
-    const key = t.muhurtaKey;
-    if (t.frequency !== 'muhurta_sync' || !key || key === 'any' || !w[key].start || w[key].start === t.dueTime) return t;
+    const dueTime = taskTimeOn(t, w);
+    if (dueTime === t.dueTime) return t;
     moved = true;
-    return { ...t, dueTime: w[key].start };
+    return { ...t, dueTime };
   });
   return moved ? next : tasks;
 }

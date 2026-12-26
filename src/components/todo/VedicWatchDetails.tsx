@@ -1,13 +1,14 @@
 // "Right now" card of the Planner: the clock in words and digits, whether this moment is good, and behind
 // one button the hora, Choghadiya, ghati, pala and prahar of this minute.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Compass, Gauge, Moon, Orbit, Sparkles, Sun } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
+import { isPhoneOutsideIndianTime, onIndianClock } from '../../core/geo/indianClock';
+import { watchSeen } from '../../core/perf/pageLife';
 import { clockDigits, dayPeriodWord } from '../../core/todo/dayRing';
 import { getVedicGhatiVighati, type DayWindows, type LiveAstroChronometry, type NowStatus } from '../../core/todo/todoPlanner';
 
 export interface VedicWatchDetailsProps {
-  now: Date;
   windows: DayWindows;
   status: NowStatus;
   chronometry: LiveAstroChronometry;
@@ -16,11 +17,40 @@ export interface VedicWatchDetailsProps {
   onToggleSweep: () => void;
 }
 
-export const VedicWatchDetails: React.FC<VedicWatchDetailsProps> = ({ now, windows, status, chronometry, smoothSweep, onToggleSweep }) => {
+/** Every second while the pala and vipala are open and seen, else once a minute. */
+function useCardClock(card: React.RefObject<HTMLElement | null>, seconds: boolean): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let iv = 0;
+    let shown = -1;
+    const look = () => {
+      const d = new Date();
+      const beat = Math.floor(d.getTime() / (seconds ? 1000 : 60_000));
+      if (beat === shown) return;
+      shown = beat;
+      setNow(d);
+    };
+    const unwatch = watchSeen(card.current, (seen) => {
+      window.clearInterval(iv);
+      if (!seen) return;
+      look();
+      iv = window.setInterval(look, 1000);
+    });
+    return () => {
+      unwatch();
+      window.clearInterval(iv);
+    };
+  }, [card, seconds]);
+  return now;
+}
+
+export const VedicWatchDetails: React.FC<VedicWatchDetailsProps> = ({ windows, status, chronometry, smoothSweep, onToggleSweep }) => {
   const [showDetails, setShowDetails] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+  const now = useCardClock(cardRef, showDetails);
   const { t, formatNumber, formatTime, language } = useI18n();
   const L = (orText: string, hiText: string, enText: string) => (language === 'or' ? orText : language === 'hi' ? hiText : enText);
-  const ghatiData = getVedicGhatiVighati(now, windows.sunrise);
+  const ghatiData = getVedicGhatiVighati(onIndianClock(now), windows.sunrise);
 
   const activeWindowLabel =
     status.windowName === 'brahma'
@@ -45,7 +75,7 @@ export const VedicWatchDetails: React.FC<VedicWatchDetailsProps> = ({ now, windo
   const tone = status.kind === 'auspicious' ? 'text-dj-good' : status.kind === 'inauspicious' ? 'text-dj-bad' : 'text-dj-info';
 
   return (
-    <section data-testid="vedic-watch-now" className="dj-pl-card p-3.5 space-y-3">
+    <section ref={cardRef} data-testid="vedic-watch-now" className="dj-pl-card p-3.5 space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[0.9375rem] font-bold text-dj-text">{L('ଏହି ସମୟ', 'इस समय', 'Right now')}</h2>
@@ -60,6 +90,15 @@ export const VedicWatchDetails: React.FC<VedicWatchDetailsProps> = ({ now, windo
           <span className="mt-1 block text-[0.75rem] text-dj-muted">{dayPeriodWord(now.getHours(), language)}</span>
         </p>
       </div>
+      {isPhoneOutsideIndianTime() && (
+        <p data-testid="planner-clock-note" className="text-[0.75rem] leading-snug text-dj-muted">
+          {L(
+            'ଶୁଭ ଓ ଅଶୁଭ ସମୟ ଭାରତୀୟ ଘଡ଼ି ଅନୁସାରେ। କାମ ଓ ଆଲାର୍ମ ଆପଣଙ୍କ ଫୋନ୍‌ର ଘଡ଼ିରେ ଚାଲେ।',
+            'शुभ और अशुभ समय भारतीय घड़ी से हैं। काम और अलार्म आपके फोन की घड़ी से चलते हैं।',
+            'Good and bad times are in Indian time. Tasks and alarms go by the clock of your phone.'
+          )}
+        </p>
+      )}
       <button
         type="button"
         data-testid="vedic-watch-details-btn"

@@ -171,16 +171,16 @@ export function buildJourney(
   const ekadashis = Object.values(vrat).reduce((s, ids) => s + ids.filter((x) => /ekadashi/i.test(x)).length, 0);
 
   const milestones: Milestone[] = [
-    M('japa108', { or: 'ପ୍ରଥମ ୧୦୮ ଜପ', hi: 'पहले 108 जप', en: 'First 108 chants' }, japaTotal, 108),
-    M('japa1008', { or: '୧,୦୦୮ ଜପ', hi: '1,008 जप', en: '1,008 chants' }, japaTotal, 1008),
-    M('japa11k', { or: '୧୧,୦୦୦ ଜପ', hi: '11,000 जप', en: '11,000 chants' }, japaTotal, 11000),
+    M('japa108', { or: 'ପ୍ରଥମ ୧୦୮ ଜପ', hi: 'पहले १०८ जप', en: 'First 108 chants' }, japaTotal, 108),
+    M('japa1008', { or: '୧,୦୦୮ ଜପ', hi: '१,००८ जप', en: '1,008 chants' }, japaTotal, 1008),
+    M('japa11k', { or: '୧୧,୦୦୦ ଜପ', hi: '११,००० जप', en: '11,000 chants' }, japaTotal, 11000),
     M('japa1L', { or: 'ଏକ ଲକ୍ଷ ଜପ', hi: 'एक लाख जप', en: 'One lakh chants' }, japaTotal, 100000),
-    M('japa21', { or: '୨୧ ଦିନ ଲଗାତାର ଜପ', hi: '21 दिन लगातार जप', en: 'Japa 21 days in a row' }, japaStreak, 21),
-    M('dhyan7', { or: '୭ ଦିନ ଲଗାତାର ଧ୍ୟାନ', hi: '7 दिन लगातार ध्यान', en: 'Meditation 7 days in a row' }, dhyanStreak, 7),
-    M('dhyan10h', { or: '୧୦ ଘଣ୍ଟା ଧ୍ୟାନ', hi: '10 घंटे ध्यान', en: '10 hours of meditation' }, dhyanMin, 600),
+    M('japa21', { or: '୨୧ ଦିନ ଲଗାତାର ଜପ', hi: '२१ दिन लगातार जप', en: 'Japa 21 days in a row' }, japaStreak, 21),
+    M('dhyan7', { or: '୭ ଦିନ ଲଗାତାର ଧ୍ୟାନ', hi: '७ दिन लगातार ध्यान', en: 'Meditation 7 days in a row' }, dhyanStreak, 7),
+    M('dhyan10h', { or: '୧୦ ଘଣ୍ଟା ଧ୍ୟାନ', hi: '१० घंटे ध्यान', en: '10 hours of meditation' }, Math.floor(dhyanMin / 60), 10),
     M('vrat1', { or: 'ପ୍ରଥମ ବ୍ରତ', hi: 'पहला व्रत', en: 'First vrat kept' }, vratTotal, 1),
-    M('ekadashi11', { or: '୧୧ ଏକାଦଶୀ', hi: '11 एकादशी', en: '11 Ekadashis' }, ekadashis, 11),
-    M('ekadashi24', { or: '୨୪ ଏକାଦଶୀ (ଏକ ବର୍ଷ)', hi: '24 एकादशी (एक वर्ष)', en: '24 Ekadashis (a year)' }, ekadashis, 24),
+    M('ekadashi11', { or: '୧୧ ଏକାଦଶୀ', hi: '११ एकादशी', en: '11 Ekadashis' }, ekadashis, 11),
+    M('ekadashi24', { or: '୨୪ ଏକାଦଶୀ (ଏକ ବର୍ଷ)', hi: '२४ एकादशी (एक वर्ष)', en: '24 Ekadashis (a year)' }, ekadashis, 24),
   ];
 
   return {

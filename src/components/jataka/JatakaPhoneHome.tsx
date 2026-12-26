@@ -29,6 +29,7 @@ import type { Language } from '../../localization/i18n';
 import { RashiEmblem } from './RashiEmblem';
 import type { BirthChartData } from '../../types/jataka';
 import type { KundaliLook } from '../../core/jataka/kundaliLook';
+import { SmartBannerAd } from '../commerce/SmartBannerAd';
 import { KundaliLookSwitch } from './KundaliLooks';
 import { AakashHome } from './look/AakashHome';
 import { PatrikaHome, type AppChartStyle } from './look/PatrikaHome';
@@ -409,13 +410,18 @@ export const JatakaPhoneHome: React.FC<HomeProps> = ({
         >
           <HeartHandshake className="h-5 w-5 text-dj-bad" aria-hidden="true" />
           <span className="line-clamp-2 text-[0.75rem] font-semibold leading-tight text-dj-bad">
-            {t3('ବିବାହ ମିଳନ', 'विवाह मिलान', 'Marriage match')}
+            {t3('ବିବାହ ମେଳକ', 'विवाह मिलान', 'Marriage match')}
           </span>
         </button>
       )}
     </div>
   );
-  const lookSwitch = onChangeLook && <KundaliLookSwitch look={look} onChange={onChangeLook} />;
+  const lookSwitch = (
+    <>
+      {onChangeLook && <KundaliLookSwitch look={look} onChange={onChangeLook} />}
+      <SmartBannerAd page="jataka" place="home" />
+    </>
+  );
 
   if (look === 'aakash') {
     return (

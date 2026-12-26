@@ -54,11 +54,11 @@ import {
   type FestivalPreviewItem,
   type TimingItem,
 } from './PanjikaTodayCards';
-import { ViralPanchangCardModal } from './ViralPanchangCardModal';
 import { YatraDishaCard } from './YatraDishaCard';
 import { istDaysBetween, limbUntilLabel } from '../home/LimbProgressTile';
 import { findSignChange } from '../../core/astronomy/grahaGochar';
 import { DISHAS, dishashoolDirection } from '../../core/panjika/yatraDisha';
+import { TITHI_FOOD_SOURCE } from '../../core/panjika/bookTexts';
 import { timeRange } from '../../core/ui/timeRange';
 import { ODIA_TRADITION, ODIA_TRADITION_NOTE } from '../../core/panjika/odiaTradition';
 import { toClockLabel } from '../home/divineTime';
@@ -74,6 +74,7 @@ import { openCompass } from '../../core/ui/compass';
 import { useBackToClose } from '../../core/ui/useBackToClose';
 import { PanjikaQuickRow } from './PanjikaQuickRow';
 import { DOSHA_NAME, DoshaWindowsCard, doshaDaySpan } from './DoshaWindowsCard';
+import { lunarMonthShift } from '../../core/panjika/dayLimbs';
 import { doshaOnDay } from '../../core/panjika/doshaWindows';
 import { openPrintStudio } from '../../core/ui/printStudio';
 import { SolarSystemSky } from '../home/SolarSystemSky';
@@ -177,6 +178,8 @@ function savedCityToPlaceLocation(saved: OdishaCityLocation): PlaceLocation {
 
 // Page-turn Panchang book (and its PDF) — loaded only when the user opens it.
 const PanchangBookReader = lazy(() => import('./PanchangBookReader'));
+// The greeting studio (posters, video maker) is large and comes when it is opened
+const ViralPanchangCardModal = lazy(() => import('./ViralPanchangCardModal').then((m) => ({ default: m.ViralPanchangCardModal })));
 const GhataChakraScreen = lazy(() => import('./GhataChakraScreen').then((m) => ({ default: m.GhataChakraScreen })));
 
 export interface PanjikaViewProps {
@@ -436,11 +439,11 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     setLiveNow(new Date());
   }, [selectedDate]);
 
-  const isViewingToday = useMemo(() => {
+  const todayIso = useMemo(() => {
     const istToday = getIstCivilDateParts(liveNow);
-    const todayIso = `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
-    return selectedDate === todayIso;
-  }, [selectedDate, liveNow]);
+    return `${istToday.year}-${String(istToday.month + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
+  }, [liveNow]);
+  const isViewingToday = selectedDate === todayIso;
 
   useVisibilitySafeInterval(() => {
     const now = new Date();
@@ -689,18 +692,36 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
         ? `${odiaDayInfo.odiaSolarMonth.nameHi} ${formatNumber(odiaDayInfo.odiaSolarDay)} (${odiaDayInfo.suryaRashiInfo.rashiHi})`
         : `${odiaDayInfo.odiaSolarMonth.nameEn} Day ${odiaDayInfo.odiaSolarDay} (${odiaDayInfo.odiaSolarMonth.rashiEn})`;
 
-  const lunarMonthLabel =
+  const lunarMonthLabelOf = (name: { or: string; hi: string; en: string }) =>
     language === 'or'
-      ? odiaDayInfo.lunarMonthName.or.includes('ମାସ')
-        ? odiaDayInfo.lunarMonthName.or
-        : `${odiaDayInfo.lunarMonthName.or} ମାସ`
+      ? name.or.includes('ମାସ')
+        ? name.or
+        : `${name.or} ମାସ`
       : language === 'hi'
-        ? odiaDayInfo.lunarMonthName.hi.includes('मास')
-          ? odiaDayInfo.lunarMonthName.hi
-          : `${odiaDayInfo.lunarMonthName.hi} मास`
-        : /masa|month/i.test(odiaDayInfo.lunarMonthName.en)
-          ? odiaDayInfo.lunarMonthName.en
-          : `${odiaDayInfo.lunarMonthName.en} Masa`;
+        ? name.hi.includes('मास')
+          ? name.hi
+          : `${name.hi} मास`
+        : /masa|month/i.test(name.en)
+          ? name.en
+          : `${name.en} Masa`;
+  const lunarMonthLabel = lunarMonthLabelOf(odiaDayInfo.lunarMonthName);
+
+  // The hero names the Tithi of this moment, so its month is the one that Tithi belongs to
+  const monthShift = isViewingToday
+    ? lunarMonthShift(udayaPanjika.tithi.number, livePanjika.tithi.number, editionId === 'amanta_west_south')
+    : 0;
+  const liveMonthName = useMemo(() => {
+    if (!monthShift) return odiaDayInfo.lunarMonthName;
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    return calculateOdiaCalendarDay(
+      civilDate(y, m - 1, d + monthShift),
+      currentLocation.latitude,
+      currentLocation.longitude,
+      editionId,
+      activeStateEn
+    ).lunarMonthName;
+  }, [monthShift, odiaDayInfo, selectedDate, currentLocation, editionId, activeStateEn]);
+  const liveLunarMonthLabel = lunarMonthLabelOf(liveMonthName);
 
   const suryaRashiLabel =
     language === 'or'
@@ -1113,6 +1134,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
       nowIstMinutes={nowIstMinutes}
       onSeeAll={isMobileViewport ? undefined : () => handleSelectMobileSection('timings')}
       showFinished={isMobileViewport}
+      planDate={selectedDate >= todayIso ? selectedDate : undefined}
       onNextDay={() => {
         const [y, m, d] = selectedDate.split('-').map(Number);
         const n = addCivilDays({ year: y, month: m - 1, day: d }, 1);
@@ -1243,7 +1265,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
     });
   }
   if (foodRestrictionLocalized) {
-    dayRules.push({ key: 'ahara', label: L('ଖାଇବା ନିୟମ (ତିଥି ଅନୁସାରେ)', 'खान-पान (तिथि के अनुसार)', 'Food rule (by Tithi)'), value: foodRestrictionLocalized });
+    dayRules.push({ key: 'ahara', label: L('ଖାଇବା ନିୟମ (ତିଥି ଅନୁସାରେ)', 'खान-पान (तिथि के अनुसार)', 'Food rule (by Tithi)'), value: foodRestrictionLocalized, note: TITHI_FOOD_SOURCE[language] });
   }
   const rulesCard = <PanjikaRulesCard language={language} rules={dayRules} />;
   const bookCard = (
@@ -1601,7 +1623,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
               stateEn={activeStateEn}
               locationBadgeLabel={locationDisplayLabel}
               odiaSolarLabel={isOdishaState ? odiaSolarLabel : undefined}
-              lunarMonthLabel={lunarMonthLabel}
+              lunarMonthLabel={liveLunarMonthLabel}
               suryaRashiLabel={suryaRashiLabel}
               chandraRashiLabel={chandraRashiLabel}
               chandraRashiUntil={chandraRashiUntil}
@@ -1616,7 +1638,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                 !isOdishaState
                   ? odiaDayInfo.regionalCalendar.isSolarPrimary
                     ? odiaDayInfo.regionalCalendar.fullDateLine[language]
-                    : lunarMonthLabel
+                    : liveLunarMonthLabel
                   : undefined
               }
               regionalEraSubtitle={
@@ -1787,7 +1809,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
                     ))}
                   </div>
                   <p className="mt-2 text-xs text-dj-muted leading-snug">
-                    {L('ରାହୁ କାଳ ଓ ଯମଗଣ୍ଡରେ ପଡୁଥିବା ସମୟ ଛଡ଼ାଯାଇଛି।', 'राहु काल व यमगण्ड में आने वाले समय छोड़ दिए गए हैं।', 'Times that fall in Rahu Kaal or Yamagandam are left out.')}
+                    {L('ରାହୁ କାଳ ଓ ଯମଗଣ୍ଡରେ ପଡ଼ୁଥିବା ସମୟ ଛଡ଼ାଯାଇଛି।', 'राहु काल व यमगण्ड में आने वाले समय छोड़ दिए गए हैं।', 'Times that fall in Rahu Kaal or Yamagandam are left out.')}
                   </p>
                 </div>
               )}
@@ -1908,8 +1930,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             {rashiPanel}
             {ghataPanel}
           </div>
-          {/* Ad strip: only after the Rashifal and the festival list (panjikaAds.ts); wide screens show both sections, so one is enough */}
-          {isMobileViewport && <SmartBannerAd activeTab="panjika" place="rashi" />}
+          {/* Ad strip: only after the Rashifal and the festival list (adPlaces.ts); wide screens show both sections, so one is enough */}
+          {isMobileViewport && <SmartBannerAd page="panjika" place="rashi" />}
           </div>
         )}
 
@@ -1932,7 +1954,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             <div className="animate-cosmic-rise">
               {festivalsPanel}
             </div>
-            <SmartBannerAd activeTab="panjika" place="festivals" />
+            <SmartBannerAd page="panjika" place="festivals" />
           </div>
         )}
 
@@ -1966,6 +1988,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
 
       {/* Morning / Evening / Night 20+20 Daily Status Photo & 9:16 Video Studio Modal (lazy-mounted so closed modal never triggers deep getters!) */}
       {posterOpen && (
+        <Suspense fallback={null}>
         <ViralPanchangCardModal
           open={posterOpen}
           initialLayout={posterVerse ? 'verse' : undefined}
@@ -2001,6 +2024,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             posterVerse ? posterVerse.reference : posterShlokaMode === 'secondary' ? secondaryShlokaVerse.reference : heroShlokaVerse.reference
           }
         />
+        </Suspense>
       )}
     </div>
   );

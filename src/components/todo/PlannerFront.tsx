@@ -5,6 +5,7 @@ import { Check, Clock, Plus, SlidersHorizontal, Sparkles, TriangleAlert } from '
 import { useI18n } from '../../localization/i18n';
 import type { VedicTask } from '../../types/todo';
 import {
+  evaluateTaskTime,
   evaluateTaskTimeSafety,
   isTaskCompletedOnDate,
   timeStrToMinutes,
@@ -86,7 +87,7 @@ export const PlannerNextCard: React.FC<PlannerNextCardProps> = ({ now, task, pic
         : wait === 0
           ? L('ଏବେ', 'अभी', 'Now')
           : L(`${span(wait)} ପରେ`, `${span(wait)} में`, `in ${span(wait)}`);
-  const verdict = done || at < 0 ? null : evaluateTaskTimeSafety(task.dueTime, windows, chronometry);
+  const verdict = done || at < 0 ? null : evaluateTaskTime(task, now, windows, chronometry);
   const loud = verdict && verdict.level !== 'neutral' ? verdict : null;
 
   return (

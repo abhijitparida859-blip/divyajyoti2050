@@ -99,6 +99,16 @@ export const CalendarDayCard: React.FC<Props> = (p) => {
               <Moon className="inline h-4 w-4 -mt-0.5 text-dj-accent" aria-hidden="true" />{' '}
               <span className="text-base font-semibold" data-testid="calendar-day-tithi">{tTithiFromKey(panjika.tithi.nameKey)}</span>{' '}
               <span className="text-dj-muted">{limbUntilLabel(language, formatTime, panjika.tithi, p.nowMs)}</span>
+              {/* The date box names the Tithi of sunrise: say so when another one runs now */}
+              {panjika.tithi.nameKey !== day.panjika.tithi.nameKey && (
+                <span data-testid="calendar-day-sunrise-tithi" className="mt-0.5 block text-xs text-dj-muted">
+                  {L(
+                    `ସୂର୍ଯ୍ୟୋଦୟରେ: ${tTithiFromKey(day.panjika.tithi.nameKey)}। କ୍ୟାଲେଣ୍ଡରରେ ଏହି ତିଥି ଲେଖା ଅଛି।`,
+                    `सूर्योदय पर: ${tTithiFromKey(day.panjika.tithi.nameKey)}। कैलेंडर में यही तिथि लिखी है।`,
+                    `At sunrise: ${tTithiFromKey(day.panjika.tithi.nameKey)}, the Tithi written in the calendar.`
+                  )}
+                </span>
+              )}
             </dd>
           </div>
           <div>
@@ -130,7 +140,7 @@ export const CalendarDayCard: React.FC<Props> = (p) => {
                 {isVratFestival(f) && <DayTag tone="accent">{L('ବ୍ରତ', 'व्रत', 'Vrat')}</DayTag>}
                 {f.isGovernmentHoliday && <DayTag tone="bad">{L('ସରକାରୀ ଛୁଟି', 'सरकारी छुट्टी', 'Govt holiday')}</DayTag>}
               </div>
-              {festNote(f, language) && <p className="mt-0.5 text-sm leading-snug text-dj-muted">{festNote(f, language)}</p>}
+              {festNote(f, language) && <p className="mt-0.5 whitespace-pre-line text-sm leading-snug text-dj-muted">{festNote(f, language)}</p>}
             </li>
           ))}
           {p.parana && (

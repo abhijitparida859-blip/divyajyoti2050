@@ -282,8 +282,8 @@ export function paintSky(c: Ctx, b: SkyBox, s: SkyScene, pixelRatio: number): vo
       c.beginPath();
       c.arc(x, y, r * u, 0, 7);
       c.fill();
-      // the name only where it does not run into another one or behind the shrine
-      const clear = taken.every(([a, d]) => Math.abs(a - x) > 34 * u || Math.abs(d - y) > 18 * u) && Math.abs(x - b.w / 2) > b.shrine * 0.36;
+      // the name only where it does not run into another one, behind the shrine or down behind the hills
+      const clear = taken.every(([a, d]) => Math.abs(a - x) > 34 * u || Math.abs(d - y) > 18 * u) && Math.abs(x - b.w / 2) > b.shrine * 0.36 && y + 34 * u < b.horizon;
       if (clear) {
         c.fillStyle = 'rgba(255,248,225,.9)';
         c.fillText(s.planetName(id), x, y + 16 * u);

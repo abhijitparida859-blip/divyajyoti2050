@@ -1,4 +1,5 @@
-import { calculatePlanetaryPositions, normalizeDegrees } from '../astronomy/ephemeris';
+import { dayPart } from '../ui/dayPart';
+import { calculateSunMoonSidereal, normalizeDegrees } from '../astronomy/ephemeris';
 import { timeRange } from '../ui/timeRange';
 import { calculateSunTimes } from '../astronomy/solar_lunar';
 import {
@@ -122,18 +123,11 @@ function formatTimeAscii(totalMinutes: number): string {
 function formatWindowTrilingual(startMin: number, endMin: number): TrilingualText {
   const sEn = formatTimeAscii(startMin);
   const eEn = formatTimeAscii(endMin);
-  // Same day-part words as `formatTime` in i18n.tsx
-  const partIdx = (min: number) => {
-    const h = Math.floor((((Math.round(min) % 1440) + 1440) % 1440) / 60);
-    return h < 4 ? 0 : h < 7 ? 1 : h < 12 ? 2 : h < 17 ? 3 : h < 20 ? 4 : 5;
-  };
-  const HI_PARTS = ['निशीथ', 'प्रातः', 'पूर्वाह्न', 'अपराह्न', 'सायं', 'रात्रि'];
-  const OR_PARTS = ['ନିଶୀଥ', 'ପ୍ରାତଃ', 'ପୂର୍ବାହ୍ନ', 'ଅପରାହ୍ନ', 'ସନ୍ଧ୍ୟା', 'ରାତ୍ରି'];
-  const withPart = (text: string, min: number, parts: string[]) => text.replace(/AM|PM/, parts[partIdx(min)]);
+  const withPart = (text: string, min: number, lang: 'or' | 'hi') => text.replace(/AM|PM/, dayPart((((Math.round(min) % 1440) + 1440) % 1440) / 60, lang));
 
   return {
-    or: timeRange(toOdiaDigits(withPart(sEn, startMin, OR_PARTS)), toOdiaDigits(withPart(eEn, endMin, OR_PARTS))),
-    hi: timeRange(toDevaDigits(withPart(sEn, startMin, HI_PARTS)), toDevaDigits(withPart(eEn, endMin, HI_PARTS))),
+    or: timeRange(toOdiaDigits(withPart(sEn, startMin, 'or')), toOdiaDigits(withPart(eEn, endMin, 'or'))),
+    hi: timeRange(toDevaDigits(withPart(sEn, startMin, 'hi')), toDevaDigits(withPart(eEn, endMin, 'hi'))),
     en: timeRange(sEn, eEn),
   };
 }
@@ -339,7 +333,7 @@ export function findExactSankrantiInstant(year: number, rashiIdx: number): Date 
   const targetDeg = normRashi * 30;
 
   for (let i = 0; i < 10; i++) {
-    const sunDeg = normalizeDegrees(calculatePlanetaryPositions(new Date(t)).sun);
+    const sunDeg = normalizeDegrees(calculateSunMoonSidereal(new Date(t)).sun);
     const diff = wrapSigned180(sunDeg - targetDeg);
     t -= (diff / 0.98564736) * 86400000;
   }
@@ -389,7 +383,7 @@ export function computeMonthStartForSankranti(
   if (rule === 'odisha_sunrise') {
     const srInstant = istInstantFromMinutes(dSank, srMin);
     const sunRashiAtSunrise =
-      Math.floor(normalizeDegrees(calculatePlanetaryPositions(srInstant).sun) / 30) % 12;
+      Math.floor(normalizeDegrees(calculateSunMoonSidereal(srInstant).sun) / 30) % 12;
     return sunRashiAtSunrise === rashiIdx ? dSank : addCivilDays(dSank, 1);
   }
 
@@ -420,7 +414,7 @@ export function computeMonthStartForSankranti(
  */
 export interface SankrantiObservanceRule {
   rule: RegionalSankrantiRule;
-  offsetDays: 0 | -1;
+  offsetDays: 0 | -1 | 1;
 }
 
 export interface ObservedSankrantiWindow {
@@ -434,7 +428,7 @@ export interface ObservedSankrantiWindow {
 }
 
 const sunRashiAt = (instant: Date): number =>
-  Math.floor(normalizeDegrees(calculatePlanetaryPositions(instant).sun) / 30) % 12;
+  Math.floor(normalizeDegrees(calculateSunMoonSidereal(instant).sun) / 30) % 12;
 
 /**
  * Finds which Sankranti (if any) is kept on the day before yesterday, yesterday, today and tomorrow,
@@ -611,7 +605,7 @@ export const GOWRI_NIGHT: readonly (readonly GowriId[])[] = [
   [u, a, r, l, d, s, o, v],
   [a, v, r, l, d, s, o, u],
   [r, l, d, s, o, u, v, a],
-  [l, d, s, o, u, v, a, o],
+  [l, d, s, o, u, v, a, r],
 ];
 const GOWRI_NAME: Partial<Record<GowriId, TrilingualText>> = {
   uthi: { or: 'ଉତ୍ତି', hi: 'उत्ति', en: 'Uthi' },

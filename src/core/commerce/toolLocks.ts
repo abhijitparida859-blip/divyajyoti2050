@@ -1,7 +1,7 @@
 // ============================================================================
 //  WHAT IS LOCKED ON THE KUNDALI AND MARRIAGE MATCH PAGES (docs/free-ya-lock.md, owner's yes 23 Dec 2026)
 //  One ad opens one tool for 24 hours. A paid book of a person opens every tool of that Kundali;
-//  a paid match PDF opens every tool of that couple. PRO and the pandit pack open all.
+//  a running Milan pass opens the tools of the match page. PRO and the pandit passes open all of their page.
 //  A dosha, why it is cancelled and its remedy are never locked: hiding them would be selling fear.
 //  While the app is free (freeForNow.ts) nothing here is locked.
 // ============================================================================
@@ -162,16 +162,8 @@ export function personOnly(key: string): string {
 // ── Items that belong to one person or couple ──
 
 export const KUNDALI_BOOK_SKUS: readonly PlanSku[] = ['pdf_three_299', 'pdf_year_life_199', 'pdf_maha_199', 'pdf_full_life', 'pdf_year_365'];
-export const COUPLE_SKUS: readonly PlanSku[] = ['pdf_milan_3p', 'milan_love_cert_29', 'wedding_cards_pack_29'];
-export const CERT_SKUS: readonly PlanSku[] = ['muhurta_cert_19', 'japa_cert_19', 'dhyana_cert_19'];
-
-/**
- * May this item be sold now? A book needs its person, a match PDF its couple and a certificate its
- * page: without that the money would be taken and nothing could be given.
- */
+/** May this item be sold now? Without its person the money would be taken and nothing could be given. */
 export function planFitsKey(sku: PlanSku, key: string | undefined): boolean {
-  if (KUNDALI_BOOK_SKUS.includes(sku) || sku === 'kundali_short_pdf_29') return !!parsePersonKey(key);
-  if (COUPLE_SKUS.includes(sku)) return !!key && !parsePersonKey(key);
-  if (CERT_SKUS.includes(sku)) return !!key;
+  if (KUNDALI_BOOK_SKUS.includes(sku)) return !!parsePersonKey(key);
   return true;
 }

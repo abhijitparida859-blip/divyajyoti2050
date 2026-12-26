@@ -408,7 +408,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                 placeholder={
                   isPinOnly
                     ? L('୬-ଅଙ୍କ PIN (ଯଥା ୭୫୧୦୦୧)', '६ अंकों का पिनकोड (जैसे ७५१००१)', '6-digit PIN (e.g. 751001)')
-                    : L('ସହର, ଗାଁ, ଜିଲ୍ଲା କିମ୍ବା PIN ଖୋଜନ୍ତୁ', 'शहर, गाँव, ज़िला या पिनकोड खोजें', 'Search town, village, district or PIN')
+                    : L('ସହର, ଗାଁ କିମ୍ବା PIN', 'शहर, गाँव या पिनकोड', 'Town, village or PIN')
                 }
                 className="w-full min-h-[3rem] pl-10 pr-11 rounded-2xl bg-dj-surface border border-dj-line focus:border-dj-accent focus:outline-none text-base text-dj-text placeholder:text-dj-muted"
               />
@@ -467,8 +467,8 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
                   >
                     <MapPin className="w-4 h-4 shrink-0 text-dj-accent" />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[0.9375rem] font-semibold truncate">{place.name[language]}</span>
-                      <span className="block text-[0.75rem] text-dj-muted truncate">
+                      <span className="block text-[0.9375rem] font-semibold leading-snug">{place.name[language]}</span>
+                      <span className="block text-[0.75rem] leading-snug text-dj-muted">
                         {Array.from(
                           new Set(
                             [
@@ -561,7 +561,7 @@ export const AllIndiaLocationPickerModal: React.FC<AllIndiaLocationPickerModalPr
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">
                   {L(
-                    `${selectedStateObj.or} ର ଜିଲ୍ଲା (${localDigits(districts.length, 'or')})`,
+                    `${selectedStateObj.or}ର ଜିଲ୍ଲା (${localDigits(districts.length, 'or')})`,
                     `${selectedStateObj.hi} के ज़िले (${localDigits(districts.length, 'hi')})`,
                     `Districts of ${selectedStateObj.en} (${districts.length})`
                   )}

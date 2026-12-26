@@ -425,7 +425,7 @@ export const VedicRingtoneStudioModal: React.FC<VedicRingtoneStudioModalProps> =
             <h2 className="text-[1.0625rem] font-bold leading-tight">
               {L('ଆଲାର୍ମ ଧ୍ୱନି', 'अलार्म की धुन', 'Alarm sound')}
             </h2>
-            <p className="text-[0.75rem] text-dj-muted truncate" data-testid="ringtone-selected-name">
+            <p className="text-[0.75rem] text-dj-muted line-clamp-2" data-testid="ringtone-selected-name">
               {selectedName
                 ? L(`ବଛା: ${selectedName}`, `चुनी हुई: ${selectedName}`, `Chosen: ${selectedName}`)
                 : L('ଗୋଟିଏ ଧ୍ୱନି ବାଛନ୍ତୁ', 'एक धुन चुनें', 'Pick a sound')}
@@ -536,10 +536,10 @@ export const VedicRingtoneStudioModal: React.FC<VedicRingtoneStudioModalProps> =
                         <RingtoneVectorIcon iconKey={tone.iconKey} className="w-4 h-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[0.9375rem] font-semibold leading-tight truncate">
+                        <span className="text-[0.9375rem] block font-semibold leading-snug break-words">
                           {tone.name[language] || tone.name.en}
                         </span>
-                        <span className="block text-[0.75rem] text-dj-muted truncate">
+                        <span className="text-[0.75rem] text-dj-muted line-clamp-2">
                           {formatNumber(Math.round(tone.durationSec))} {L('ସେ', 'से', 's')} · {tone.description[language] || tone.description.en}
                         </span>
                       </span>
@@ -619,7 +619,7 @@ export const VedicRingtoneStudioModal: React.FC<VedicRingtoneStudioModalProps> =
                             label={isPlaying ? L('ବନ୍ଦ କରନ୍ତୁ', 'रोकें', 'Stop') : L('ଶୁଣନ୍ତୁ', 'सुनें', 'Listen')}
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="block text-[0.9375rem] font-semibold leading-tight truncate">{song.name}</span>
+                            <span className="text-[0.9375rem] block font-semibold leading-snug break-words">{song.name}</span>
                             <span className="block text-[0.75rem] text-dj-muted truncate tabular-nums">
                               {formatAudioSeconds(song.clipStartSec)}–{formatAudioSeconds(song.clipEndSec)} ({formatNumber(Math.round(clipLen))}{L('ସେ', 'से', 's')}) · {formatFileSize(song.sizeBytes)}
                             </span>

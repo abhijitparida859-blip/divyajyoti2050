@@ -53,7 +53,7 @@ const STATE_PRINT_MONTH: Record<string, { month0: number; expectedEn: string; ex
   'Puducherry': { month0: 7, expectedEn: 'De Jure Transfer Day', expectedHi: 'डे जुरे' },
   'Punjab': { month0: 3, expectedEn: 'Baisakhi', expectedHi: 'बैसाखी' },
   'Rajasthan': { month0: 2, expectedEn: 'Gangaur', expectedHi: 'गणगौर' },
-  'Sikkim': { month0: 8, expectedEn: 'Pang Lhabsol', expectedHi: 'पांग ल्हाबसोल' },
+  'Sikkim': { month0: 7, expectedEn: 'Pang Lhabsol', expectedHi: 'पांग ल्हाबसोल' },
   'Tamil Nadu': { month0: 0, expectedEn: 'Thai Pongal', expectedHi: 'थाई पोंगल' },
   'Telangana': { month0: 5, expectedEn: 'Telangana Formation Day', expectedHi: 'तेलंगाना स्थापना दिवस' },
   'Tripura': { month0: 6, expectedEn: 'Kharchi Puja', expectedHi: 'खर्ची पूजा' },

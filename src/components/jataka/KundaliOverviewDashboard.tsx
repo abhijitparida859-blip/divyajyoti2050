@@ -382,7 +382,7 @@ export const KundaliOverviewDashboard: React.FC<Props> = ({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-base font-bold text-dj-bad leading-snug">
-              {language === 'or' ? 'ବିବାହ ମିଳନ' : language === 'hi' ? 'विवाह मिलान' : 'Marriage match'}
+              {language === 'or' ? 'ବିବାହ ମେଳକ' : language === 'hi' ? 'विवाह मिलान' : 'Marriage match'}
             </span>
             <span className="block text-xs text-dj-bad/85 leading-snug mt-0.5">
               {language === 'or'

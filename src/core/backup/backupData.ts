@@ -34,7 +34,9 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
       'divyajyoti_page_turn_v1',
       'divyajyoti_zoom_lens_v1',
       'dj_book_page_sound_v1',
+      'dj_book_page_paper_v1',
       'divyajyoti_book_places_v1',
+      'dj_book_choice_v1',
       'divyajyoti_bell_ringtone_v1',
       'divyajyoti_daily_notif_prefs_v1',
       'divyajyoti_crash_reports_v1',
@@ -54,6 +56,7 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
       'divyajyoti_ringtone_fadein_v1',
       'vedic_watch_active_logo_v2',
       'vedic_watch_sweep_mode',
+      'divyajyoti_planner_look_v1',
     ],
   },
   {
@@ -64,7 +67,6 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
       'divyajyoti_malas',
       'divyajyoti_mala_skin_v1',
       'divyajyoti_mala_look_v1',
-      'divyajyoti_planner_look_v1',
       'divyajyoti_sankalpa_name_v1',
       'divyajyoti_sankalpa_gotra_v1',
       'divyajyoti_anushthana_vows_v1',
@@ -87,7 +89,7 @@ export const BACKUP_GROUPS: readonly BackupGroup[] = [
   },
   {
     id: 'milan',
-    name: { or: 'ବିବାହ ମିଳନ ଓ ନିମନ୍ତ୍ରଣ', hi: 'विवाह मिलान व निमंत्रण', en: 'Marriage match and invitation' },
+    name: { or: 'ବିବାହ ମେଳକ ଓ ନିମନ୍ତ୍ରଣ', hi: 'विवाह मिलान व निमंत्रण', en: 'Marriage match and invitation' },
     keys: ['divyajyoti_milan_saved_v1', 'divyajyoti_milan_state_v3', 'divyajyoti_vivah_invite_v1', 'divyajyoti_vivah_photo_v1', 'divyajyoti_name_spellings_v1', 'divyajyoti_milan_look_v1'],
   },
   {
@@ -206,10 +208,23 @@ const MADE_KEYS = [
   'divyajyoti_vivah_invite_v1', 'divyajyoti_poster_profile_v1', 'divyajyoti_print_shops_v1', 'divyajyoti_tithi_yaad_v1',
   'divyajyoti_vrat_kept_v1', 'divyajyoti_palm_readings_v2',
 ];
+const NOTHING = ['[]', '{}', '0', 'null'];
 /** Nothing in it that would be missed: a new or just emptied phone. */
 export function isEmptyBackup(b: BackupFile): boolean {
   if (b.vault.length) return false;
-  return !MADE_KEYS.some((k) => b.data[k] && !['[]', '{}', '0', 'null'].includes(b.data[k]));
+  return !MADE_KEYS.some((k) => b.data[k] && !NOTHING.includes(b.data[k]));
+}
+
+/** The same question for this phone, without building the whole file. */
+export function anythingKeptHere(): boolean {
+  const s = store();
+  if (!s) return false;
+  if (readVault(s).length) return true;
+  return MADE_KEYS.some((k) => {
+    if (bigStoreReady() && isBigList(k)) return loadBigList(k).length > 0;
+    const v = (bigStoreReady() ? bigStore.getItem(k) : null) ?? s.getItem(k);
+    return !!v && !NOTHING.includes(v);
+  });
 }
 
 /** How many things a loss of the phone would take along. */
@@ -250,9 +265,19 @@ export function countsHere(): Counts {
   };
 }
 
+/** Only a choice of look, sound or time, or the name alone: that is a setting, no Kundali and no family date. */
+const CHOICE = /_look_v1$|_pdf_theme$|_skin_v1$|_sounds?_v1$|_autoshot_v1$|_shape_v1$|_prefs_v1$|_reminder_v1$|_imported_v1$|_ringtone_|^vedic_watch_|^divyajyoti_primary_jataka_profile_v1$/;
+
 /** Which parts of the app have something in a backup (for the screen). */
 export function backupSummary(b: Pick<BackupFile, 'data' | 'vault' | 'profile'>): { groups: BackupGroup['id'][]; vault: number } {
-  const groups = BACKUP_GROUPS.filter((g) => g.keys.some((k) => k in b.data) || (g.id === 'kundali' && b.vault.length > 0) || (g.id === 'studio' && !!b.profile?.acharyaBranding?.studioName)).map((g) => g.id);
+  const brand = b.profile?.acharyaBranding;
+  const has = (g: BackupGroup): boolean => {
+    if (g.id === 'settings') return BACKUP_KEYS.some((k) => k in b.data && (g.keys.includes(k) || CHOICE.test(k)));
+    if (g.id === 'kundali' && b.vault.length > 0) return true;
+    if (g.id === 'studio' && (brand?.studioName || brand?.astrologerName)) return true;
+    return g.keys.some((k) => k in b.data && !CHOICE.test(k) && !NOTHING.includes(b.data[k]));
+  };
+  const groups = BACKUP_GROUPS.filter(has).map((g) => g.id);
   return { groups, vault: b.vault.length };
 }
 

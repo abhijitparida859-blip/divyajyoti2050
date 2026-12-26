@@ -9,13 +9,11 @@ import { AcharyaStudioScreen } from './AcharyaStudioScreen';
 const AcharyaFromAccount: React.FC<{ onClose: () => void; onMilan: () => void }> = ({ onClose, onMilan }) => {
   const { language } = useI18n();
   const commerce = useCommerce();
-  const quota = entitlementService.getKundaliPanditQuota();
   return (
     <AcharyaStudioScreen
       language={language}
-      brand={quota.hasUnlimited ? commerce.acharyaBranding : commerce.kundaliPanditProfile}
-      onBrand={(patch: Partial<AcharyaBranding>) =>
-        quota.hasUnlimited ? entitlementService.updateAcharyaBranding(patch) : entitlementService.updateKundaliPanditProfile(patch)
+      brand={commerce.acharyaBranding}
+      onBrand={(patch: Partial<AcharyaBranding>) => entitlementService.updateAcharyaBranding(patch)
       }
       palette={MILAN_COVER_PALETTES.sindoor_gold}
       onBook={() => undefined}

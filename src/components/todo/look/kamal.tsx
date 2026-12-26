@@ -113,7 +113,7 @@ export const KamalScene: React.FC<SceneProps> = ({ tasks, done, dateText, tithiT
             ? tithiText
             : left === 0
               ? L('ଆଜିର ପଦ୍ମ ପୂରା ଫୁଟିଲା', 'आज का कमल पूरा खिला', 'Today’s lotus is in full bloom')
-              : L(`${N(done)} ପାଖୁଡ଼ା ଫୁଟିଲା, ${N(left)} ବାକି`, `${N(done)} पंखुड़ी खिलीं, ${N(left)} बाकी`, `${done} petals open, ${left} left`)}
+              : L(`${N(done)} ପାଖୁଡ଼ା ଫୁଟିଲା, ${N(left)} ବାକି`, `${N(done)} पंखुड़ी ${done === 1 ? 'खिली' : 'खिलीं'}, ${N(left)} बाकी`, `${done} ${done === 1 ? 'petal' : 'petals'} open, ${left} left`)}
           {more > 0 && (
             <button type="button" onClick={onOpenAll} className="ml-2 min-h-[1.75rem] cursor-pointer font-bold text-[#a51d55] underline">
               {L(`ଆଉ ${N(more)}`, `और ${N(more)}`, `${more} more`)}
@@ -361,7 +361,7 @@ export const KamalProgress: React.FC<ProgressPictureProps> = ({ week, todayKey, 
             {L(`${N(streak)} ଦିନ ଲଗାତାର`, `${N(streak)} दिन लगातार`, streak === 1 ? '1 day in a row' : `${streak} days in a row`)}
           </b>
           <b className="text-right text-[0.9375rem] leading-tight text-dj-accent">
-            {L(`୭ ଦିନରେ ${N(open)} ପାଖୁଡ଼ା`, `७ दिन में ${N(open)} पंखुड़ी`, `${open} petals in 7 days`)}
+            {L(`୭ ଦିନରେ ${N(open)} ପାଖୁଡ଼ା`, `७ दिन में ${N(open)} पंखुड़ी`, `${open} ${open === 1 ? 'petal' : 'petals'} in 7 days`)}
           </b>
         </div>
         <ul className={`grid gap-2 ${boxes.length > 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>

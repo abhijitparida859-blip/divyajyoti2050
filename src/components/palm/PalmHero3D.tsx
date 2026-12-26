@@ -1,4 +1,6 @@
 import { getSafePixelRatio } from '../../core/ui/appearance';
+import { loopWhileSeen } from '../../core/perf/frameLoop';
+import { releaseGl, sceneGapMs } from '../../core/perf/webgl';
 import React, { useRef, useState, useEffect } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -228,7 +230,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
   onRequestUnlock3D,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const holderRef = useRef<HTMLDivElement>(null);
   const [visualMode, setVisualMode] = useState<VisualMode>('skin');
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [showLabels, setShowLabels] = useState(false);
@@ -273,9 +275,13 @@ export const Palm3D: React.FC<Palm3DProps> = ({
   const tx = (or: string, hi: string, en: string) => (lang === 'or' ? or : lang === 'hi' ? hi : en);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
+    const holder = holderRef.current;
     const container = containerRef.current;
-    if (!canvas || !container) return;
+    if (!holder || !container) return;
+    // A canvas of its own for every run: releaseGl takes the canvas and its context away with it
+    const canvas = document.createElement('canvas');
+    canvas.className = 'block h-full w-full touch-none';
+    holder.appendChild(canvas);
 
     const width = container.clientWidth || 520;
     const height = container.clientHeight || 420;
@@ -739,17 +745,16 @@ export const Palm3D: React.FC<Palm3DProps> = ({
 
     // === ANIMATION LOOP ===
     const clock = new THREE.Clock();
-    let onScreen = true;
-    const seen = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; }) : null;
-    seen?.observe(container);
-    let animId = 0;
+    let before = 0;
 
-    const animate = () => {
-      animId = requestAnimationFrame(animate);
-      if (!onScreen) return;
+    const animate = (at = performance.now()) => {
       const elapsed = clock.getElapsedTime();
+      // Written for 60 pictures a second: a picture that comes later goes as many steps at once
+      const steps = before ? Math.min(6, (at - before) / (1000 / 60)) : 1;
+      before = at;
+      const k = (perFrame: number) => 1 - Math.pow(1 - perFrame, steps);
 
-      camera.position.z += (targetZoom - camera.position.z) * 0.08;
+      camera.position.z += (targetZoom - camera.position.z) * k(0.08);
       outerRing.rotation.z = elapsed * 0.08;
       innerRing.rotation.z = -elapsed * 0.11;
 
@@ -760,8 +765,8 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       const targetScaleY = !activeData ? 1.0 : hType === 'agni' || hType === 'jala' ? 1.04 : hType === 'prithvi' ? 0.97 : 1.0;
       const side = handRef.current === 'left' ? -1 : 1;
       const wide = Math.abs(handGroup.scale.x);
-      handGroup.scale.x = side * (wide + (targetScaleX - wide) * 0.06);
-      handGroup.scale.y += (targetScaleY - handGroup.scale.y) * 0.06;
+      handGroup.scale.x = side * (wide + (targetScaleX - wide) * k(0.06));
+      handGroup.scale.y += (targetScaleY - handGroup.scale.y) * k(0.06);
 
       // Visual Shader Modes: Real Photographic Skin vs Sculpted Bronze Relief vs glow view
       const mode = modeRef.current;
@@ -800,17 +805,17 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       // Real-time subtle 3D palmar mount elevation morphing
       const currentMounts = mountsRef.current;
       let needsSculpt = false;
-      (Object.keys(MOUNT_META_3D) as ParvatKey[]).forEach((k) => {
-        const level = activeData ? currentMounts[k]?.level || 'normal' : 'normal';
+      (Object.keys(MOUNT_META_3D) as ParvatKey[]).forEach((mount) => {
+        const level = activeData ? currentMounts[mount]?.level || 'normal' : 'normal';
         const targetMult = level === 'raised' ? 1.55 : level === 'depressed' ? 0.55 : level === 'flat' ? 0.8 : 1.0;
-        const diff = targetMult - currentMountScales[k];
+        const diff = targetMult - currentMountScales[mount];
         if (Math.abs(diff) > 0.004) {
-          currentMountScales[k] += diff * 0.1;
+          currentMountScales[mount] += diff * k(0.1);
           needsSculpt = true;
         }
       });
       if (needsSculpt) applyPalmSculpt();
-      const shape = (Object.keys(currentMountScales) as ParvatKey[]).map((k) => currentMountScales[k].toFixed(2)).join();
+      const shape = (Object.keys(currentMountScales) as ParvatKey[]).map((mount) => currentMountScales[mount].toFixed(2)).join();
 
       // View Presets
       const preset = presetRef.current;
@@ -819,8 +824,8 @@ export const Palm3D: React.FC<Palm3DProps> = ({
 
       if (!isDragging) {
         const orbitOffset = orbitRef.current ? Math.sin(elapsed * 0.48) * 0.16 : 0;
-        handGroup.rotation.y += (targetPresetY + userRotY + orbitOffset - handGroup.rotation.y) * 0.08;
-        handGroup.rotation.x += (targetPresetX + userRotX - handGroup.rotation.x) * 0.08;
+        handGroup.rotation.y += (targetPresetY + userRotY + orbitOffset - handGroup.rotation.y) * k(0.08);
+        handGroup.rotation.x += (targetPresetX + userRotX - handGroup.rotation.x) * k(0.08);
         handGroup.position.y = -0.09 + Math.sin(elapsed * 1.3) * 0.014;
       } else {
         handGroup.rotation.y = targetPresetY + userRotY;
@@ -893,6 +898,8 @@ export const Palm3D: React.FC<Palm3DProps> = ({
     };
 
     animate();
+    const gap = sceneGapMs();
+    const endLoop = loopWhileSeen(container, animate, () => (isDragging ? 0 : gap));
 
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -908,9 +915,8 @@ export const Palm3D: React.FC<Palm3DProps> = ({
 
     return () => {
       isDisposed = true;
-      cancelAnimationFrame(animId);
+      endLoop();
       resizeObserver.disconnect();
-      seen?.disconnect();
       canvas.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('mousemove', onPointerMove);
       window.removeEventListener('mouseup', onPointerUp);
@@ -923,7 +929,12 @@ export const Palm3D: React.FC<Palm3DProps> = ({
       skinMat.dispose();
       starGeo.dispose();
       starMat.dispose();
-      renderer?.dispose();
+      scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        mesh.geometry?.dispose();
+        for (const mat of [mesh.material].flat()) mat?.dispose();
+      });
+      releaseGl(renderer);
     };
   }, []);
 
@@ -1068,10 +1079,7 @@ export const Palm3D: React.FC<Palm3DProps> = ({
         </div>
       )}
 
-      <canvas
-        ref={canvasRef}
-        className="w-full h-full cursor-grab active:cursor-grabbing block touch-none"
-      />
+      <div ref={holderRef} className="h-full w-full cursor-grab touch-none active:cursor-grabbing" />
 
       {/* Clean Floating Localized Callout Pill */}
       {activeCallout && (

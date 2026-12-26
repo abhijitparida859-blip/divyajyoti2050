@@ -1,3 +1,4 @@
+import { dayPart } from '../core/ui/dayPart';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import en from './en.json';
 import hi from './hi.json';
@@ -424,23 +425,6 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!timeStr) return '';
     if (language === 'en') return timeStr;
 
-    const getPeriodLabel = (h24: number): string => {
-      if (language === 'hi') {
-        if (h24 >= 0 && h24 < 4) return 'निशीथ';
-        if (h24 >= 4 && h24 < 7) return 'प्रातः';
-        if (h24 >= 7 && h24 < 12) return 'पूर्वाह्न';
-        if (h24 >= 12 && h24 < 17) return 'अपराह्न';
-        if (h24 >= 17 && h24 < 20) return 'सायं';
-        return 'रात्रि';
-      }
-      if (h24 >= 0 && h24 < 4) return 'ନିଶୀଥ';
-      if (h24 >= 4 && h24 < 7) return 'ପ୍ରାତଃ';
-      if (h24 >= 7 && h24 < 12) return 'ପୂର୍ବାହ୍ନ';
-      if (h24 >= 12 && h24 < 17) return 'ଅପରାହ୍ନ';
-      if (h24 >= 17 && h24 < 20) return 'ସନ୍ଧ୍ୟା';
-      return 'ରାତ୍ରି';
-    };
-
     const digits = language === 'hi' ? DEV_NUMERALS : ODIA_NUMERALS;
     let res = timeStr.replace(
       /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)/gi,
@@ -449,7 +433,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const isPm = mer.toUpperCase() === 'PM';
         const h24 = (h12 % 12) + (isPm ? 12 : 0);
         const clock = sStr ? `${hStr}:${mStr}:${sStr}` : `${hStr}:${mStr}`;
-        return `${clock} ${getPeriodLabel(h24)}`;
+        return `${clock} ${dayPart(h24, language)}`;
       }
     );
 

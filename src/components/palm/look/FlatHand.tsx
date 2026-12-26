@@ -16,7 +16,7 @@ export const LINE_RUN = Object.fromEntries(REKHA_KEYS.map((k) => [k, evenPath(LI
 /** Width of the ink of a line, in px of the 864 px drawing: main lines wider, a faint one thin, by its depth. */
 export const inkWidth = (k: RekhaKey, o: { visible: string; depth?: string }): number =>
   (k === 'ayu' || k === 'buddhi' || k === 'hridaya' ? 7.5 : 5.5) * (o.visible === 'faint' ? 0.5 : 1) * (o.depth === 'deep' ? 1.3 : o.depth === 'shallow' ? 0.7 : 1);
-const INK: Record<RekhaKey, string> = { ayu: '#ffc94d', buddhi: '#5ff0b0', hridaya: '#ff7fa6', bhagya: '#62c8ff', surya: '#ffe27a', vivaha: '#ff9fc0', swasthya: '#6fe6ee' };
+export const LINE_INK: Record<RekhaKey, string> = { ayu: '#ffc94d', buddhi: '#5ff0b0', hridaya: '#ff7fa6', bhagya: '#62c8ff', surya: '#ffe27a', vivaha: '#ff9fc0', swasthya: '#6fe6ee' };
 
 export interface MarginLabel {
   key: string;
@@ -124,6 +124,8 @@ export const FlatHand: React.FC<FlatHandProps> = ({ language, ink, reading, hand
     return { k, o, parts: lineParts(o) };
   });
   const etch = ink === 'etch';
+  // Labels stand 0.23 of a hand unit apart: two rows of letters never grow taller than that
+  const letter = `min(0.8125rem, ${((0.225 * K * s) / 2.2).toFixed(1)}px)`;
   const margin = labels && reading ? marginLabels(reading, language) : [];
   const picked = (k: RekhaKey) => focus.type === 'line' && focus.k === k;
   return (
@@ -141,12 +143,12 @@ export const FlatHand: React.FC<FlatHandProps> = ({ language, ink, reading, hand
                   const d = way(run.slice(Math.round(a * 59), Math.round(b * 59) + 1));
                   return (
                     <React.Fragment key={a}>
-                      <path d={d} fill="none" stroke={etch ? '#f6e2b4' : INK[k]} strokeWidth={wide + (etch ? 7 : 16)} strokeLinecap="round" opacity={etch ? 0.8 : 0.28} />
-                      <path d={d} fill="none" stroke={etch ? '#b3261a' : INK[k]} strokeWidth={wide} strokeLinecap="round" opacity={o.visible === 'faint' ? 0.75 : 1} />
+                      <path d={d} fill="none" stroke={etch ? '#f6e2b4' : LINE_INK[k]} strokeWidth={wide + (etch ? 7 : 16)} strokeLinecap="round" opacity={etch ? 0.8 : 0.28} />
+                      <path d={d} fill="none" stroke={etch ? '#b3261a' : LINE_INK[k]} strokeWidth={wide} strokeLinecap="round" opacity={o.visible === 'faint' ? 0.75 : 1} />
                     </React.Fragment>
                   );
                 })}
-                {!parts.length && picked(k) && <path d={way(run)} fill="none" stroke={etch ? '#b3261a' : INK[k]} strokeWidth="6" strokeLinecap="round" strokeDasharray="2 15" />}
+                {!parts.length && picked(k) && <path d={way(run)} fill="none" stroke={etch ? '#b3261a' : LINE_INK[k]} strokeWidth="6" strokeLinecap="round" strokeDasharray="2 15" />}
               </g>
             );
           })}
@@ -182,11 +184,11 @@ export const FlatHand: React.FC<FlatHandProps> = ({ language, ink, reading, hand
             type="button"
             data-testid={`palm-tag-${m.key}`}
             onClick={() => onTap?.(m.focus)}
-            className={`absolute flex min-h-[2.75rem] flex-col justify-center text-[0.8125rem] leading-[1.15] cursor-pointer ${m.side === 'l' ? 'items-end text-right' : 'items-start text-left'}`}
-            style={{ top: y, transform: 'translateY(-50%)', width: Math.max(40, room), ...(m.side === 'l' ? { right: size.w - x + 4 } : { left: x + 4 }) }}
+            className={`absolute flex min-h-[2.75rem] flex-col justify-center leading-[1.15] cursor-pointer ${m.side === 'l' ? 'items-end text-right' : 'items-start text-left'}`}
+            style={{ fontSize: letter, top: y, transform: 'translateY(-50%)', width: Math.max(40, room), ...(m.side === 'l' ? { right: size.w - x + 4 } : { left: x + 4 }) }}
           >
             <b className="font-bold text-dj-text">{m.name}</b>
-            <span className="text-xs font-semibold text-dj-accent">{m.says}</span>
+            <span className="text-[0.92em] font-semibold text-dj-accent">{m.says}</span>
           </button>
         );
       })}

@@ -6,6 +6,7 @@ import { useI18n } from '../../localization/i18n';
 import { generateVedicSankalpa, type DynamicOdiaDayInfo, type OdishaCityLocation } from '../../core/panjika/odia_calendar_engine';
 import { VEDIC_STOTRA_LIST } from '../../core/panjika/vedicStotras';
 import { cardClass, Chips, rowButtonClass } from './calendarUi';
+import { limbUntilLabel } from '../home/LimbProgressTile';
 import { openWhatsApp, pickTri } from './calendarShared';
 
 /**
@@ -57,8 +58,10 @@ export const CalendarSankalpa: React.FC<{
   isOdisha: boolean;
   onToast: (msg: string) => void;
 }> = ({ day, city, isToday, isOdisha, onToast }) => {
-  const { language, formatNumber } = useI18n();
+  const { language, formatNumber, formatTime, tTithiFromKey } = useI18n();
   const L = (or: string, hi: string, en: string) => pickTri(language, or, hi, en);
+  /** Said for a name or gotra not written, as on the Mala page: "so-and-so", never a gotra of our own. */
+  const amuka = L('ଅମୁକ', 'अमुक', 'Amuka');
   const [name, setName] = useState('');
   const [gotra, setGotra] = useState('');
   const [purpose, setPurpose] = useState<Purpose>('daily_puja');
@@ -68,8 +71,8 @@ export const CalendarSankalpa: React.FC<{
       generateVedicSankalpa(
         day,
         city,
-        name.trim() || L('ଭକ୍ତ', 'भक्त', 'Devotee'),
-        gotra.trim() || L('କାଶ୍ୟପ', 'कश्यप', 'Kashyapa'),
+        name.trim() || amuka,
+        gotra.trim() || amuka,
         purpose,
         isToday
       ),
@@ -102,9 +105,18 @@ export const CalendarSankalpa: React.FC<{
           </label>
           <label className="block text-sm font-semibold">
             {L('ଗୋତ୍ର', 'गोत्र', 'Gotra')}
-            <input data-testid="sankalpa-gotra" value={gotra} onChange={(e) => setGotra(e.target.value)} placeholder={L('ଜଣା ନଥିଲେ କାଶ୍ୟପ', 'पता न हो तो कश्यप', 'If unknown: Kashyapa')} className={`${inputClass} mt-1 font-normal`} />
+            <input data-testid="sankalpa-gotra" value={gotra} onChange={(e) => setGotra(e.target.value)} placeholder={L('ଗୋତ୍ର ଲେଖନ୍ତୁ', 'गोत्र लिखें', 'Write your gotra')} className={`${inputClass} mt-1 font-normal`} />
           </label>
         </div>
+        {(!name.trim() || !gotra.trim()) && (
+          <p data-testid="sankalpa-amuka-note" className="mt-2 text-xs leading-snug text-dj-muted">
+            {L(
+              'ନାମ ବା ଗୋତ୍ର ନ ଲେଖିଲେ ସଂକଳ୍ପରେ "ଅମୁକ" ରହେ। ଗୋତ୍ର ଜଣା ନ ଥିଲେ ପରମ୍ପରାରେ "କାଶ୍ୟପ" କୁହାଯାଏ।',
+              'नाम या गोत्र न भरें तो संकल्प में "अमुक" रहता है। गोत्र पता न हो तो परंपरा में "कश्यप" बोला जाता है।',
+              'Without a name or gotra the Sankalpa says "Amuka" (so-and-so). When the gotra is not known, tradition says "Kashyapa".'
+            )}
+          </p>
+        )}
         <p className="mb-1.5 mt-3 text-sm font-semibold">{L('କେଉଁଥି ପାଇଁ?', 'किसके लिए?', 'What for?')}</p>
         <Chips
           testId="sankalpa-purpose"
@@ -123,6 +135,13 @@ export const CalendarSankalpa: React.FC<{
       <section className={cardClass}>
         {era && <p className="text-xs font-semibold text-dj-muted">{era}</p>}
         <p data-testid="sankalpa-mantra" className="mt-1 whitespace-pre-line text-lg font-medium leading-relaxed">{mantra}</p>
+        <p data-testid="sankalpa-tithi-note" className="mt-2 text-xs leading-snug text-dj-muted">
+          {L(
+            `ଏଥିରେ ସୂର୍ଯ୍ୟୋଦୟର ତିଥି ଅଛି: ${tTithiFromKey(day.panjika.tithi.nameKey)}, ${limbUntilLabel(language, formatTime, day.panjika.tithi)}। ତା’ପରେ ପୂଜା କଲେ ନିଜ ପଣ୍ଡିତଙ୍କୁ ତିଥି ପଚାରନ୍ତୁ।`,
+            `इसमें सूर्योदय की तिथि है: ${tTithiFromKey(day.panjika.tithi.nameKey)}, ${limbUntilLabel(language, formatTime, day.panjika.tithi)}। उसके बाद पूजा हो तो तिथि अपने पंडित जी से पूछें।`,
+            `It names the Tithi of sunrise: ${tTithiFromKey(day.panjika.tithi.nameKey)}, ${limbUntilLabel(language, formatTime, day.panjika.tithi)}. For a puja after that, ask your priest which Tithi to say.`
+          )}
+        </p>
         {meaning && (
           <p className="mt-2 rounded-2xl bg-dj-surface-2 px-3 py-2 text-sm leading-relaxed">
             <span className="font-semibold text-dj-accent">{L('ଅର୍ଥ', 'अर्थ', 'Meaning')}: </span>
@@ -189,7 +208,7 @@ export const CalendarStotras: React.FC<{ isOdisha: boolean; onOpenMala: () => vo
           {s.verses.map((v) => (
             <li key={v.num} className="rounded-2xl bg-dj-surface-2 px-3 py-3 text-center">
               <span className="text-xs font-semibold text-dj-muted">{formatNumber(v.num)}</span>
-              <p className="whitespace-pre-line text-lg font-medium leading-relaxed">{L(v.textOr, v.textHi, v.textEn)}</p>
+              <p className="whitespace-pre-line text-lg font-medium leading-relaxed [overflow-wrap:anywhere]">{L(v.textOr, v.textHi, v.textEn)}</p>
             </li>
           ))}
         </ol>

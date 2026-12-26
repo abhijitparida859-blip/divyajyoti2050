@@ -12,7 +12,7 @@ import { PROFILE_SIGNS, isUnnamed, signOf } from '../components/settings/Profile
 import { TextSizer, ThemeMirrors } from '../components/settings/ThemeMirror';
 import { TraditionPicker } from '../components/settings/TraditionPicker';
 import { SETTING_ENTRIES, searchSettings } from '../components/settings/settingsIndex';
-import { greetingAt, skyNowAt } from '../components/settings/settingsSky';
+import { greetingAt, placeLine, skyNowAt } from '../components/settings/settingsSky';
 import { MIRROR_COLOURS } from '../components/settings/themeMirrorColours';
 import { SACRED_RINGTONE_CATALOG } from '../core/audio/sacredRingtoneEngine';
 import { MORNING_TIMES } from '../core/daily/dailyReminders';
@@ -26,7 +26,6 @@ const files = {
   home: read('src/components/settings/SettingsHome.tsx'),
   account: read('src/components/commerce/AccountVaultModal.tsx'),
   profile: read('src/components/commerce/WelcomeOnboardingModal.tsx'),
-  paid: read('src/components/commerce/PaidAccountCaptureModal.tsx'),
   index: read('src/components/settings/settingsIndex.ts'),
 };
 const page = (el: React.ReactElement) => renderToStaticMarkup(<I18nProvider>{el}</I18nProvider>);
@@ -44,7 +43,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('nothing of the old Settings is lost', () => {
   it('every old tool still has its button or its page', () => {
-    const all = files.sheet + files.home + read('src/components/settings/ThemeMirror.tsx') + read('src/components/settings/BellPicker.tsx') + read('src/components/settings/AboutAppSheet.tsx');
+    const all = files.sheet + files.home + read('src/components/settings/ThemeMirror.tsx') + read('src/components/settings/BellPicker.tsx') + read('src/components/settings/AboutAppSheet.tsx') + read('src/components/book/BookSettings.tsx');
     for (const id of [
       'settings-profile', 'settings-search', 'settings-language-${', 'settings-city-btn', 'settings-gps-btn', 'settings-theme-${', 'settings-text-${',
       'settings-zoom-lens', 'settings-page-turn-${', 'settings-page-turn-speed', 'settings-notify-web', 'settings-morning', 'settings-family-dates',
@@ -71,6 +70,14 @@ describe('nothing of the old Settings is lost', () => {
 });
 
 describe('the sky and the greeting', () => {
+  it('writes the state once only', () => {
+    expect(placeLine('Thiruvananthapuram (Kerala)', 'Kerala')).toBe('Thiruvananthapuram (Kerala)');
+    expect(placeLine('तिरुवनंतपुरम (केरल)', 'केरल')).toBe('तिरुवनंतपुरम (केरल)');
+    expect(placeLine('Cuttack', 'Odisha')).toBe('Cuttack, Odisha');
+    expect(placeLine('Chandigarh', 'Chandigarh')).toBe('Chandigarh');
+    expect(placeLine('Cuttack', '')).toBe('Cuttack');
+  });
+
   it('greets by the hour, and never says good morning at night', () => {
     const at = (h: number) => greetingAt(h * 60).en;
     expect([1, 3, 4, 11, 12, 16, 17, 20, 21, 23].map(at)).toEqual(['Namaste', 'Namaste', 'Good morning', 'Good morning', 'Namaste', 'Namaste', 'Good evening', 'Good evening', 'Namaste', 'Namaste']);

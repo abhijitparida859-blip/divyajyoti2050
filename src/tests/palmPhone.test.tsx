@@ -19,7 +19,8 @@ import {
   setShape,
 } from '../components/palm/palmReading';
 import { LINE_TRADITION, MOUNT_TRADITION, PALM_BOOKS } from '../components/palm/palmSources';
-import { checkFit, nextSteadyCount, STEADY_FRAMES_NEEDED } from '../components/palm/palmFit';
+import { checkFit, guideOf, nextSteadyCount, STEADY_FRAMES_NEEDED } from '../components/palm/palmFit';
+import { placeHand } from '../components/palm/look/ScanGuide';
 import { isPalmSoundOn, setPalmSoundOn } from '../components/palm/palmScanSounds';
 import { PALM_READINGS_KEY, saveReading, loadReadings, PALM_MAX_PHOTO } from '../components/palm/palmStore';
 
@@ -157,7 +158,7 @@ describe('Palm option cards', () => {
   });
 });
 
-describe('Scan screen maths: the hand must sit inside the dashed outline', () => {
+describe('Scan screen maths: the hand must lie inside the drawn hand', () => {
   const frame = (fill: (x: number, y: number) => [number, number, number], w = 60, h = 80) => {
     const data = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y++)
@@ -175,10 +176,49 @@ describe('Scan screen maths: the hand must sit inside the dashed outline', () =>
   const WALL: [number, number, number] = [120, 150, 190];
 
   it('reads a dark frame, an empty frame, a hand inside and a hand spilling out', () => {
-    expect(checkFit(frame(() => [10, 10, 12])).state).toBe('dark');
-    expect(checkFit(frame(() => WALL)).state).toBe('none');
-    expect(checkFit(frame((x, y) => (x > 12 && x < 48 && y > 10 && y < 70 ? SKIN : WALL))).state).toBe('ok');
-    expect(checkFit(frame(() => SKIN)).state).toBe('off');
+    const place = (dx = 0, dy = 0) => placeHand(390, 520, 'right', 'dweep').map(([x, y]) => [(x + dx) / 390, (y + dy) / 520] as const);
+    const guide = guideOf(place(), 60, 80);
+    const handAt = (dx: number, dy: number) => {
+      const at = guideOf(place(dx, dy), 60, 80).mask;
+      return frame((x, y) => (at[y * 60 + x] ? SKIN : WALL));
+    };
+    expect(checkFit(frame(() => [10, 10, 12]), guide).state).toBe('dark');
+    expect(checkFit(frame(() => WALL), guide).state).toBe('none');
+    expect(checkFit(handAt(0, 0), guide)).toMatchObject({ state: 'ok', filled: 1, between: 0, outside: 0 });
+    // A little beside the outline is still good, half a hand beside it is not
+    expect(checkFit(handAt(8, 8), guide).state).toBe('ok');
+    expect(checkFit(handAt(90, 60), guide).state).not.toBe('ok');
+    // Skin everywhere: a wall of that colour, or a palm held much too near
+    expect(checkFit(frame(() => SKIN), guide).state).toBe('off');
+    expect(checkFit(frame((x, y) => (x >= guide.box.x0 && x < guide.box.x1 && y >= guide.box.y0 && y < guide.box.y1 ? SKIN : WALL)), guide).state).toBe('off');
+  });
+
+  it('draws the whole hand inside the view, thumb on the side of the picked hand', () => {
+    for (const [w, h] of [[360, 330], [390, 600], [800, 900], [420, 360]])
+      for (const look of ['dweep', 'graha', 'pothi'] as const) {
+        const right = placeHand(w, h, 'right', look);
+        const left = placeHand(w, h, 'left', look);
+        for (const [x, y] of [...right, ...left]) {
+          expect(x).toBeGreaterThanOrEqual(8);
+          expect(x).toBeLessThanOrEqual(w - 8);
+          expect(y).toBeGreaterThanOrEqual(12);
+          expect(y).toBeLessThanOrEqual(h - 20);
+        }
+        right.forEach(([x, y], i) => {
+          expect(left[i][0]).toBeCloseTo(w - x, 6);
+          expect(left[i][1]).toBeCloseTo(y, 6);
+        });
+      }
+  });
+
+  it('the scan screen keeps every button and shows only the lines that were found', () => {
+    const src = read('components/palm/PalmScanScreen.tsx');
+    for (const id of ['back', 'sound', 'gallery', 'shutter', 'retake', 'auto', 'status', 'retry', 'nocam', 'checks', 'open', 'names']) expect(src).toContain(`data-testid="palm-scan-${id}"`);
+    expect(src).toContain('data-testid={`palm-scan-hand-${h}`}');
+    // No photo by itself while the gallery is open, and no blur over the running camera
+    expect(src).toContain('if (busy.current || choosing.current || !sctx) return;');
+    expect(src + read('components/palm/look/ScanGuide.tsx')).not.toMatch(/backdrop-blur|feGaussianBlur|filter=/);
+    expect(read('components/palm/AdvancePalmReader.tsx')).toContain("r.rekha[k].visible !== 'absent').map(key => ({ key, path: ap.lines[key].path }))");
   });
 
   it('takes the photo only after the hand fits and holds still', () => {

@@ -7,10 +7,10 @@ import { BirthChartData, PlanetName } from '../../types/jataka';
 import { calculateNavamshaSign, ZODIAC_SIGNS } from '../../core/jataka/kundali_engine';
 import { dateText } from '../../core/jataka/jataka_localization';
 import { EAST_INDIAN_CELLS } from '../jataka/KundaliCharts';
-import { MilanSynastryMandalaSvg } from './MilanSynastry3D';
+import { MilanSynastryMandalaSvg } from './MilanSynastryMandala';
 import { RashiEmblem } from '../jataka/RashiEmblem';
 import { useCommerce } from '../../core/commerce/useCommerce';
-import { entitlementService } from '../../core/commerce/entitlementService';
+import { entitlementService, type PdfAccess } from '../../core/commerce/entitlementService';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
@@ -28,6 +28,8 @@ export type MilanChartStyle = 'east' | 'north' | 'south';
 const PLAY_STORE_QR_URL = APP_PLAY_STORE_URL;
 
 interface Props {
+  /** Whose name is printed: decided with the access of this very match. */
+  access?: PdfAccess;
   result: AdvancedMilanResult;
   groomLagna: string;
   brideLagna: string;
@@ -542,6 +544,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
   edition = 'grantha_4p',
   chartStyle = 'east',
   watermark = false,
+  access,
 }) => {
   const { language, formatNumber, tNakshatra, tRashi, tGraha, tVerdict } = useI18n();
   const langKey = (language === 'or' || language === 'hi' ? language : 'en') as 'en' | 'hi' | 'or';
@@ -669,7 +672,7 @@ export const MilanPrintSheet: React.FC<Props> = ({
   );
 
   useCommerce();
-  const acharyaBrand = entitlementService.getActiveAcharyaBranding();
+  const acharyaBrand = entitlementService.getActiveAcharyaBranding('milan', access);
   const acharyaQrTarget = acharyaBrand
     ? resolveSmartQrTarget(acharyaBrand.qrLink, acharyaBrand.phone)
     : '';

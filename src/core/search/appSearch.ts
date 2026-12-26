@@ -40,8 +40,8 @@ const TILE_KEYS: Record<string, string> = {
   vivah: 'wedding card invitation shaadi shadi vivah nimantran card video',
   family: 'family tithi birthday anniversary shraddha shradh barsi janmdin जन्मदिन श्राद्ध',
   rashi: 'rashifal horoscope rashi zodiac rasi राशि',
-  kundali: 'kundli kundali janam kundli birth chart horoscope jataka janmapatri janampatri dasha',
-  milan: 'milan matching kundli milan gun milan guna marriage match shaadi',
+  kundali: 'कुंडली kundli kundali janam kundli birth chart horoscope jataka janmapatri janampatri dasha',
+  milan: 'ବିବାହ ମିଳନ ଯୋଟକ कुंडली मिलान milan matching kundli milan gun milan guna marriage match shaadi',
   palm: 'palm hasta rekha hastrekha palmistry hand',
   mala: 'japa jap mala mantra counter 108 naam jap',
   meditation: 'meditation dhyan dhyana breath pranayam calm',
@@ -106,12 +106,17 @@ export function searchableTools(): SearchTool[] {
   return allTools;
 }
 
-/** Lower case, no accents, spaces or signs, so "Rahu-Kaal", "rahu kaal" and "rahukaal" meet. */
+/**
+ * Lower case, no accents, spaces or signs, so "Rahu-Kaal", "rahu kaal" and "rahukaal" meet. In Hindi and
+ * Odia the dot below (सफ़र / सफर) and the two ways to write a nasal (कुण्डली / कुंडली, पाँच / पांच) count as the same.
+ */
 export function normalizeQuery(s: string): string {
   return s
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0300-\u036f\u093c\u0b3c\u200c\u200d]/g, '')
+    .replace(/[ङञणनम]\u094d(?=[क-ह])|\u0901/g, '\u0902')
+    .replace(/[ଙଞଣନମ]\u0b4d(?=[କ-ହ])|\u0b01/g, '\u0b02')
     .replace(/[\s\-_.,'’"()/·:;!?]+/g, '');
 }
 
