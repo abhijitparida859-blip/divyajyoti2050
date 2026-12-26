@@ -333,7 +333,7 @@ export const AdvancePalmReader: React.FC<AdvancePalmReaderProps> = ({ onNavigate
       parvat: T({ or: `${n(9)} ରୁ ${n(c.mountsKnown)}`, hi: `${n(9)} में ${n(c.mountsKnown)}`, en: `${c.mountsKnown} of 9` }),
       banavat: itemOrigin(reading, 'shape:hasta') === 'none' ? T(ORIGIN_LABEL.none) : shape.hasta.split(' · ')[0],
       chinh: c.marks + c.figures ? T({ or: `${n(c.marks + c.figures)} ଚିହ୍ନ`, hi: `${n(c.marks + c.figures)} निशान`, en: `${c.marks + c.figures} noted` }) : T({ or: 'ଗ୍ରନ୍ଥରୁ', hi: 'ग्रंथ से', en: 'from the books' }),
-      milan: T({ or: 'ମିଳାନ', hi: 'मिलान', en: 'matching' }),
+      milan: T({ or: 'ମେଳକ', hi: 'मिलान', en: 'matching' }),
       patrika: T({ or: 'PDF, କାର୍ଡ', hi: 'PDF, कार्ड', en: 'PDF, card' }),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -244,7 +244,7 @@ export function calculateSpecialLagnas(
     degreeInSign: Number(Math.max(0, maxDegInSign).toFixed(2)),
     house: karakamshaHouse,
     signLord: SIGN_LORDS[akNavamshaSign],
-    significance: { en: "The Navamsha sign of the Atmakaraka, the planet furthest on in its sign. Jaimini astrology reads the leaning of the person from here.", hi: "आत्मकारक (अपनी राशि में सबसे अधिक अंश वाले ग्रह) की नवांश राशि। जैमिनी पद्धति में यहाँ से व्यक्ति के झुकाव का विचार होता है।", or: "ଆତ୍ମକାରକ (ନିଜ ରାଶିରେ ସର୍ବାଧିକ ଅଂଶ ଥିବା ଗ୍ରହ)ର ନବାଂଶ ରାଶି। ଜୈମିନୀ ପଦ୍ଧତିରେ ଏଠାରୁ ବ୍ୟକ୍ତିର ଝୁଙ୍କର ବିଚାର ହୁଏ।" },
+    significance: { en: "The Navamsha sign of the Atmakaraka, the planet furthest on in its sign. Jaimini astrology reads the leaning of the person from here.", hi: "आत्मकारक (अपनी राशि में सबसे अधिक अंश वाले ग्रह) की नवांश राशि। जैमिनी पद्धति में यहाँ से व्यक्ति के झुकाव का विचार होता है।", or: "ଆତ୍ମକାରକ (ନିଜ ରାଶିରେ ସର୍ବାଧିକ ଅଂଶ ଥିବା ଗ୍ରହ)ର ନବାଂଶ ରାଶି। ଜୈମିନୀ ପଦ୍ଧତିରେ ଏଠାରୁ ବ୍ୟକ୍ତିର ଆଗ୍ରହର ବିଚାର ହୁଏ।" },
     prediction: placeWords(akNavamshaSign, karakamshaHouse)
   };
 

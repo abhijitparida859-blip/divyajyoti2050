@@ -981,7 +981,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
       console.error('Share PDF failed:', err);
       setToastMsg(
         language === 'or'
-          ? '⚠️ PDF ସେୟାର ହୋଇପାରିଲା ନାହିଁ।'
+          ? '⚠️ PDF ଶେୟାର ହୋଇପାରିଲା ନାହିଁ।'
           : language === 'hi'
           ? '⚠️ PDF साझा नहीं हो सका।'
           : '⚠️ Failed to share PDF.'
@@ -1713,7 +1713,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
                 {language === 'or'
                   ? 'ଉତ୍ତର-ଭାରତୀୟ ହୀରା • ଦକ୍ଷିଣ-ଭାରତୀୟ ରାଶି • ପୂର୍ବ-ଭାରତୀୟ ଚଉକା ଢାଞ୍ଚାରେ ନିରୟଣ ଗ୍ରହ ସ୍ଥିତି'
                   : language === 'hi'
-                  ? 'उत्तर-भारतीय डायमंड • दक्षिण-भारतीय राशि • पूर्वी चौका शैली में निरयन ग्रह स्थिति'
+                  ? 'उत्तर-भारतीय डायमंड • दक्षिण-भारतीय राशि • पूर्वी चौका शैली में निरयण ग्रह स्थिति'
                   : 'North Diamond • South Fixed-Rashi • East Chouka styles with sidereal planet positions'}
               </p>
             </div>
@@ -1946,7 +1946,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
                   {ok ? <CheckCircle className="w-4 h-4 text-dj-good" /> : <AlertTriangle className="w-4 h-4 text-dj-bad" />}
                 </div>
                 <p className={`text-[11px] font-bold mb-1 ${ok ? 'text-dj-good' : 'text-dj-bad'}`}>
-                  {ok ? (d.cancelled ? (language === 'or' ? 'ବାତିଳ (ଶାସ୍ତ୍ରୀୟ ପରିହାର)' : language === 'hi' ? 'निरसित (शास्त्रीय परिहार)' : 'Cancelled (Parihara)') : (language === 'or' ? 'ସ୍ଥିତି ଶୁଭ' : language === 'hi' ? 'स्थिति शुभ' : 'Clear'))
+                  {ok ? (d.cancelled ? (language === 'or' ? 'ବାତିଲ (ଶାସ୍ତ୍ରୀୟ ପରିହାର)' : language === 'hi' ? 'निरसित (शास्त्रीय परिहार)' : 'Cancelled (Parihara)') : (language === 'or' ? 'ସ୍ଥିତି ଶୁଭ' : language === 'hi' ? 'स्थिति शुभ' : 'Clear'))
                       : (language === 'or' ? 'ଦୋଷ ବାକି ଅଛି' : language === 'hi' ? 'दोष बाकी है' : 'Dosha left')}
                 </p>
                 <p className="text-[0.6875rem] text-dj-muted leading-snug">{pick(d.note)}</p>
@@ -2061,7 +2061,7 @@ export const MilanMatchView: React.FC<{ onNavigate?: (tab: NavTab) => void }> = 
         <div className="bg-dj-surface-2 border border-dj-accent/25 rounded-2xl p-4 sm:p-5 shadow-xl">
           <h3 className="text-sm font-bold text-dj-text flex items-center gap-2 mb-3">
             <ScrollText className="w-4 h-4 text-dj-accent" />
-            {language === 'or' ? 'ବର ଓ କନ୍ୟାଙ୍କ ନବଗ୍ରହ ନିରୟଣ ସ୍ଫୁଟ' : language === 'hi' ? 'वर व वधू के नवग्रह निरयन स्पष्ट' : 'Partner 9-Planet Sidereal Chart Summary'}
+            {language === 'or' ? 'ବର ଓ କନ୍ୟାଙ୍କ ନବଗ୍ରହ ନିରୟଣ ସ୍ଫୁଟ' : language === 'hi' ? 'वर व वधू के नवग्रह निरयण स्पष्ट' : 'Partner 9-Planet Sidereal Chart Summary'}
           </h3>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {[

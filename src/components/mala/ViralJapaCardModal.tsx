@@ -379,7 +379,7 @@ export const ViralJapaCardModal: React.FC<Props> = ({
       const how = await savePosterImage(dataUrl, fileName);
       setNote({
         good: true,
-        text: how === 'native_android' ? L('ଛବି ଗ୍ୟାଲେରୀରେ ସେଭ୍ ହେଲା।', 'फोटो गैलरी में सेव हो गई।', 'Picture saved to your gallery.') : L('ଛବି ସେଭ୍ ହେଲା।', 'फोटो सेव हो गई।', 'Picture saved.'),
+        text: how === 'native_android' ? L('ଛବି ଗ୍ୟାଲେରିରେ ସେଭ୍ ହେଲା।', 'फोटो गैलरी में सेव हो गई।', 'Picture saved to your gallery.') : L('ଛବି ସେଭ୍ ହେଲା।', 'फोटो सेव हो गई।', 'Picture saved.'),
       });
     } catch {
       cannot();

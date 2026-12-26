@@ -371,7 +371,7 @@ export const ShapeTool: React.FC<{ lang: Lang; reading: PalmReading; onChange: (
         {says('manibandha')}
         <p className="text-xs leading-snug text-dj-muted">
           {L(lang, {
-            or: 'କିଛି ପୁସ୍ତକ କଲାଇ ରେଖାକୁ ଆୟୁ ସହ ଯୋଡ଼େ, ତାହା ଆମେ କହୁ ନାହିଁ।',
+            or: 'କିଛି ପୁସ୍ତକ କଚଟି ରେଖାକୁ ଆୟୁ ସହ ଯୋଡ଼େ, ତାହା ଆମେ କହୁ ନାହିଁ।',
             hi: 'कुछ किताबें कलाई की रेखाओं को आयु से जोड़ती हैं, वह हम नहीं कहते।',
             en: 'Some books tie the wrist lines to lifespan; we do not say that.',
           })}
@@ -504,18 +504,18 @@ export const MilanLinkTool: React.FC<{ lang: Lang; onMilan: () => void; onKundal
     <div className={card}>
       <div className="flex items-center gap-2 text-sm font-bold text-dj-text">
         <Heart className="h-4 w-4 text-dj-accent" aria-hidden="true" />
-        {L(lang, { or: 'ହାତରୁ ଯୋଡ଼ି ମିଳାନ ନାହିଁ', hi: 'हथेली से जोड़ी मिलान नहीं', en: 'No matching from palms' })}
+        {L(lang, { or: 'ହାତରୁ ଯୋଡ଼ି ମେଳକ ନାହିଁ', hi: 'हथेली से जोड़ी मिलान नहीं', en: 'No matching from palms' })}
       </div>
       <p className="text-sm leading-snug text-dj-text">
         {L(lang, {
-          or: 'ଆମେ ପଢ଼ିଥିବା ଗ୍ରନ୍ଥରେ ଦୁଇ ଜଣଙ୍କ ହାତ ମିଳାଇବାର କୌଣସି ବିଧି ନାହିଁ, ତେଣୁ ଆମେ ହାତରୁ ଯୋଡ଼ିର ନମ୍ବର ଦେଉ ନାହିଁ। ଯୋଡ଼ି ମିଳାନ ପାଇଁ ଜନ୍ମ ବିବରଣରୁ କୁଣ୍ଡଳୀ ମିଳାନ ଦେଖନ୍ତୁ।',
+          or: 'ଆମେ ପଢ଼ିଥିବା ଗ୍ରନ୍ଥରେ ଦୁଇ ଜଣଙ୍କ ହାତ ମିଳାଇବାର କୌଣସି ବିଧି ନାହିଁ, ତେଣୁ ଆମେ ହାତରୁ ଯୋଡ଼ିର ନମ୍ବର ଦେଉ ନାହିଁ। ଯୋଡ଼ି ମେଳକ ପାଇଁ ଜନ୍ମ ବିବରଣରୁ କୁଣ୍ଡଳୀ ମେଳକ ଦେଖନ୍ତୁ।',
           hi: 'जिन ग्रंथों को हमने पढ़ा उनमें दो लोगों की हथेली मिलाने की कोई विधि नहीं है, इसलिए हम हथेली से जोड़ी का कोई अंक नहीं देते। जोड़ी मिलान के लिए जन्म विवरण से कुण्डली मिलान देखें।',
           en: 'The books we read give no method for matching two people’s palms, so we give no match score from palms. For matching, use Kundali Milan from birth details.',
         })}
       </p>
     </div>
     <button type="button" data-testid="palm-go-milan" onClick={onMilan} className="dj-3d-press flex min-h-[3.25rem] w-full items-center justify-between gap-2 rounded-2xl border border-dj-accent bg-dj-accent px-4 text-[0.9375rem] font-bold text-dj-on-accent cursor-pointer">
-      {L(lang, { or: 'କୁଣ୍ଡଳୀ ମିଳାନ ଖୋଲନ୍ତୁ', hi: 'कुण्डली मिलान खोलें', en: 'Open Kundali Milan' })}
+      {L(lang, { or: 'କୁଣ୍ଡଳୀ ମେଳକ ଖୋଲନ୍ତୁ', hi: 'कुण्डली मिलान खोलें', en: 'Open Kundali Milan' })}
       <ExternalLink className="h-4 w-4" aria-hidden="true" />
     </button>
     <button type="button" data-testid="palm-go-kundali" onClick={onKundali} className="dj-3d-press flex min-h-[3.25rem] w-full items-center justify-between gap-2 rounded-2xl border border-dj-line bg-dj-surface px-4 text-[0.9375rem] font-bold text-dj-text cursor-pointer">

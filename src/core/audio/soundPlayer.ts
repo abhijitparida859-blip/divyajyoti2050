@@ -31,6 +31,9 @@ export function soundContext(): AudioContext | null {
   }
 }
 
+/** Where every sound of the app goes out (behind the limiter); null before the first sound. */
+export const soundOutput = (): AudioNode | null => out;
+
 const kept = new Map<string, AudioBuffer>();
 
 /** The samples as the phone's audio wants them. */

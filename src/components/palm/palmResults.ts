@@ -101,7 +101,7 @@ export function shapeResults(r: PalmReading): PalmResult[] {
   if (has('tip')) push('tip', 'mind', { or: 'ଆଙ୍ଗୁଠି ମୁନ', hi: 'उँगलियों के सिरे', en: 'Finger tips' }, TIP_LABEL[s.tip], TIP_SAYS[s.tip]);
   if (has('flex')) push('flex', 'energy', { or: 'ବୁଢ଼ା ଆଙ୍ଗୁଠି', hi: 'अँगूठा', en: 'Thumb' }, FLEX_LABEL[s.flex], FLEX_SAYS[s.flex]);
   if (has('knots')) push('knots', 'mind', { or: 'ଆଙ୍ଗୁଠି ଗଣ୍ଠି', hi: 'उँगलियों के जोड़', en: 'Finger joints' }, KNOT_LABEL[s.knots], KNOT_SAYS[s.knots]);
-  if (has('manibandha') && s.manibandha === 3) push('manibandha', 'blessing', { or: 'କଲାଇ ରେଖା', hi: 'कलाई की रेखाएँ', en: 'Wrist lines' }, { or: 'ତିନି', hi: 'तीन', en: 'three' }, [BRACELET_NOTE]);
+  if (has('manibandha') && s.manibandha === 3) push('manibandha', 'blessing', { or: 'କଚଟି ରେଖା', hi: 'कलाई की रेखाएँ', en: 'Wrist lines' }, { or: 'ତିନି', hi: 'तीन', en: 'three' }, [BRACELET_NOTE]);
   return out;
 }
 

@@ -1380,7 +1380,7 @@ export const MilanSynastry3D: React.FC<MilanSynastry3DProps> = ({ groomChart, br
               </h3>
               <p className="text-[11px] text-slate-400">
                 {langKey === 'or'
-                  ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • ଗ୍ରହ ଓ ୮ କୁଟର ସ୍ତମ୍ଭ`
+                  ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • ଗ୍ରହ ଓ ୮ କୂଟର ସ୍ତମ୍ଭ`
                   : langKey === 'hi'
                   ? `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • ग्रह और ८ कूट के स्तंभ`
                   : `${result.groomName} (${tNakshatra(result.groomMoon.nakshatra)}) ↔ ${result.brideName} (${tNakshatra(result.brideMoon.nakshatra)}) • planets and 8 Koota pillars`}

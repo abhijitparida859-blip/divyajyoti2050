@@ -356,7 +356,7 @@ describe('Phase 3: All 8 Regional Indian Calendar Systems, Consecutive Solar Day
       {
         city: {
           id: 'dist_tamil-nadu_chennai',
-          nameOr: 'ଚେନ୍ନାଇ (ତାମିଲନାଡ଼ୁ)',
+          nameOr: 'ଚେନ୍ନାଇ (ତାମିଲନାଡୁ)',
           nameHi: 'चेन्नई (तमिलनाडु)',
           nameEn: 'Chennai (Tamil Nadu)',
           lat: 13.0827,

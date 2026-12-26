@@ -40,7 +40,7 @@ export const COMPASS_PROBLEM_TEXT: Record<CompassProblem, Tr> = {
     en: 'This feature cannot work on your phone, because it has no compass sensor.',
   },
   insecure: {
-    or: 'ଆପଣଙ୍କ ଫୋନ୍ ଠିକ୍ ଅଛି। ଏହି ଲିଙ୍କ୍ (http) ରେ ବ୍ରାଉଜର୍ କମ୍ପାସ୍ ଚଲାଇବାକୁ ଦିଏ ନାହିଁ; ଆପ୍ ବା https ଲିଙ୍କ୍‌ରୁ ଖୋଲନ୍ତୁ।',
+    or: 'ଆପଣଙ୍କ ଫୋନ୍ ଠିକ୍ ଅଛି। ଏହି ଲିଙ୍କ୍ (http) ରେ ବ୍ରାଉଜର୍ କମ୍ପାସ୍ ଚଳାଇବାକୁ ଦିଏ ନାହିଁ; ଆପ୍ ବା https ଲିଙ୍କ୍‌ରୁ ଖୋଲନ୍ତୁ।',
     hi: 'आपका फ़ोन ठीक है। इस लिंक (http) पर ब्राउज़र कंपास नहीं चलने देता; ऐप या https लिंक से खोलें।',
     en: 'Your phone is fine. On this link (http) the browser does not allow the compass; open the app or an https link.',
   },

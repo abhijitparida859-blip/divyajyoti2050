@@ -143,7 +143,7 @@ export const ROYAL_WISH_OCCASIONS: readonly WishOccasionMeta[] = [
       en: 'Happy Wedding Anniversary!',
     },
     defaultBlessing: {
-      or: 'ଆପଣ ଦୁହିଁଙ୍କ ପ୍ରେମ, ବିଶ୍ୱାସ ଓ ସାଥୀତ୍ୱ ଜୀବନସାରା ଏମିତି ଅତୁଟ ଓ ମଧୁର ରହୁ।',
+      or: 'ଆପଣ ଦୁହିଁଙ୍କ ପ୍ରେମ, ବିଶ୍ୱାସ ଓ ସାହଚର୍ଯ୍ୟ ଜୀବନସାରା ଏମିତି ଅତୁଟ ଓ ମଧୁର ରହୁ।',
       hi: 'आप दोनों का प्रेम, विश्वास और साथ जन्म-जन्मांतर तक यूँ ही मधुर व अटूट बना रहे।',
       en: 'May your sacred bond grow deeper with love, laughter, harmony, and divine blessings every passing year.',
     },
@@ -155,7 +155,7 @@ export const ROYAL_WISH_OCCASIONS: readonly WishOccasionMeta[] = [
   {
     id: 'festival',
     emoji: '🎉',
-    label: { or: 'ପର୍ବପର୍ବାଣୀ ଓ ବ୍ରତ', hi: 'पर्व व त्योहार', en: 'Festival Wishes' },
+    label: { or: 'ପର୍ବପର୍ବାଣି ଓ ବ୍ରତ', hi: 'पर्व व त्योहार', en: 'Festival Wishes' },
     topMantra: {
       or: '॥ ଶ୍ରୀ ଗଣେଶାୟ ନମଃ • ପବିତ୍ର ପର୍ବ ଶୁଭେଚ୍ଛା ॥',
       hi: '॥ श्री गणेशाय नमः • पावन पर्व शुभकामनाएँ ॥',

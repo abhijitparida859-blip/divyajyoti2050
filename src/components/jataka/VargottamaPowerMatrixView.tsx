@@ -41,7 +41,7 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
 
   const T = {
     title: language === 'or' ? 'ବର୍ଗୋତ୍ତମ ଗ୍ରହ' : language === 'hi' ? 'वर्गोत्तम ग्रह' : 'Vargottama grahas',
-    subtitle: language === 'or' ? 'ନବଂଶ (D9) ସହିତ ସମାନ ରାଶିରେ ଥିବା ଗ୍ରହ — ଏହାକୁ ବର୍ଗୋତ୍ତମ କହନ୍ତି।' : language === 'hi' ? 'नवंश (D9) में वही राशि — इसे वर्गोत्तम कहते हैं।' : 'Planets occupying the SAME sign in D9 (Navamsha) as D1 — called Vargottama.',
+    subtitle: language === 'or' ? 'ନବାଂଶ (D9) ସହିତ ସମାନ ରାଶିରେ ଥିବା ଗ୍ରହ — ଏହାକୁ ବର୍ଗୋତ୍ତମ କହନ୍ତି।' : language === 'hi' ? 'नवांश (D9) में वही राशि — इसे वर्गोत्तम कहते हैं।' : 'Planets occupying the SAME sign in D9 (Navamsha) as D1 — called Vargottama.',
     vargottama: language === 'or' ? 'ବର୍ଗୋତ୍ତମ' : language === 'hi' ? 'वर्गोत्तम' : 'Vargottama',
     motionCol: language === 'or' ? 'ବକ୍ରୀ / ଅସ୍ତ' : language === 'hi' ? 'वक्री / अस्त' : 'Rx / Asta',
     strongest: language === 'or' ? 'ସର୍ବାଧିକ ପ୍ରବଳ' : language === 'hi' ? 'सर्वाधिक प्रबल' : 'Strongest',
@@ -49,7 +49,7 @@ export const VargottamaPowerMatrixView: React.FC<Props> = ({ chartData }) => {
     powerIdx: language === 'or' ? 'ଷଡ଼ବଳ (ଆବଶ୍ୟକର %)' : language === 'hi' ? 'षड्बल (ज़रूरत का %)' : 'Shadbala (% of need)',
     dignity: language === 'or' ? 'ଅବସ୍ଥା' : language === 'hi' ? 'स्थिति / गरिमा' : 'Dignity',
     d1: language === 'or' ? 'ରାଶି (D1)' : language === 'hi' ? 'राशि (D1)' : 'D1 Rashi',
-    d9: language === 'or' ? 'ନବଂଶ (D9)' : language === 'hi' ? 'नवंश (D9)' : 'D9 Navamsha',
+    d9: language === 'or' ? 'ନବାଂଶ (D9)' : language === 'hi' ? 'नवांश (D9)' : 'D9 Navamsha',
     planet: language === 'or' ? 'ଗ୍ରହ' : language === 'hi' ? 'ग्रह' : 'Graha',
     none: language === 'or' ? 'କୌଣସି ବର୍ଗୋତ୍ତମ ଗ୍ରହ ନାହିଁ' : language === 'hi' ? 'कोई वर्गोत्तम ग्रह नहीं' : 'None in this chart',
     note: language === 'or'

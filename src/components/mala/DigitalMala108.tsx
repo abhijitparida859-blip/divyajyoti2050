@@ -18,7 +18,7 @@ import {
   RotateCcw, Sparkles, ChevronLeft, ChevronRight, Flame, Clock,
   CircleDot, BookOpen, Compass, Wind, Play, Pause,
   ShieldCheck, Sparkle, Award, Layers, ScrollText, Gauge,
-  Volume2, Mic, Eye, MessageCircle, FileText, MapPin, X,
+  Volume2, Music, Mic, Eye, MessageCircle, FileText, MapPin, X,
 } from 'lucide-react';
 import {
   MANTRA_LIBRARY,
@@ -85,7 +85,10 @@ import { useBackToClose } from '../../core/ui/useBackToClose';
 import { useKeepsRunning, usePageUnseen } from '../../core/ui/keepRunning';
 import { useKeepAwake } from '../../core/ui/keepAwake';
 import { onIndianClock } from '../../core/geo/indianClock';
+import { MantraPlayer, type MantraPlayerState } from '../../core/audio/mantraPlayer';
+import { loadMantraMusic, mantraVoiceOf, musicFor, saveMantraMusic, type MantraMusicPrefs } from '../../core/japa/mantraVoices';
 import { JapaHistoryCard } from './JapaHistoryCard';
+import { MantraVoiceCard, useSungWords } from './MantraVoiceCard';
 import {
   MALA_HUBS,
   MALA_SCREEN_TOOLS,
@@ -308,6 +311,12 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const [customAudio, setCustomAudio] = useState<CustomAudioLoaded | null>(null);
   const [loopAudioRunning, setLoopAudioRunning] = useState<boolean>(false);
   const japaEngineRef = useRef<JapaAudioEngine | null>(null);
+  // The recited mantra with its music
+  const [sung, setSung] = useState<MantraPlayerState>('idle');
+  const [sungProblem, setSungProblem] = useState<boolean>(false);
+  const [musicPrefs, setMusicPrefs] = useState<MantraMusicPrefs>(loadMantraMusic);
+  const [voicePick, setVoicePick] = useState<string>('');
+  const sungRef = useRef<MantraPlayer | null>(null);
 
   // --- Windows -------------------------------------------
   const [showViralCard, setShowViralCard] = useState<boolean>(false);
@@ -353,6 +362,13 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   const stopVoice = useCallback(() => {
     japaEngineRef.current?.stop(true);
     setLoopAudioRunning(false);
+    sungRef.current?.stop();
+  }, []);
+  /** The round is full: the own voice stops, the recited mantra goes over into its ending. */
+  const endVoice = useCallback(() => {
+    japaEngineRef.current?.stop(true);
+    setLoopAudioRunning(false);
+    sungRef.current?.finish();
   }, []);
 
   // Rollover daily counter if midnight crosses during session
@@ -370,6 +386,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     return () => {
       try {
         japaEngineRef.current?.stop(true);
+        sungRef.current?.stop();
         audioSynth.stopAll();
       } catch {
         /* ignore */
@@ -570,7 +587,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
   const celebrateComplete = useCallback(() => {
     try {
-      if (bellRef.current) {
+      // The ending of the music has its own bell.
+      if (bellRef.current && !sungRef.current?.hasMusic) {
         audioSynth.playTempleChime();
       }
     } catch {
@@ -601,7 +619,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     const prevBead = beadRef.current;
     if (prevBead >= target) {
       setPacerRunning(false);
-      stopVoice();
+      endVoice();
       return;
     }
 
@@ -644,11 +662,13 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     window.setTimeout(() => setBeadPulse(false), 180);
 
     const quarter = nextBead % 27 === 0 && nextBead < target;
+    // While a mantra is heard no bead clicks into it, and the phone does not shake at every japa.
+    const heard = sungRef.current !== null && sungRef.current.now !== 'idle';
     try {
-      if (beadClickRef.current && nextBead < target) {
+      if (beadClickRef.current && !heard && nextBead < target) {
         audioSynth.playBeadClick();
       }
-      if (bellRef.current && quarter) {
+      if (bellRef.current && quarter && !sungRef.current?.hasMusic) {
         // Eyes closed, the ear tells: a small bell at each quarter, the big one at each full mala.
         if (nextBead % 108 === 0) audioSynth.playTempleChime();
         else audioSynth.playQuarterBell();
@@ -659,7 +679,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
     try {
       if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate(quarter ? 45 : 20);
+        if (quarter || !heard) navigator.vibrate(quarter ? 45 : 20);
       }
     } catch {
       /* ignore */
@@ -669,10 +689,10 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
       celebratedRef.current = true;
       setCelebrated(true);
       setPacerRunning(false);
-      stopVoice(); // the round is full, whether the voice, the thumb or both filled it
+      endVoice(); // the round is full, whether the voice, the thumb or both filled it
       celebrateComplete();
     }
-  }, [celebrateComplete, persistStats, selectedMantraId, stopVoice]);
+  }, [celebrateComplete, persistStats, selectedMantraId, endVoice]);
   // The voice player is made once and lives longer than one mantra: it always calls the present counter,
   // else its japa would go to the mantra that was open when it first played.
   const advanceRef = useRef(advanceOneBead);
@@ -807,7 +827,9 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   useKeepAwake(!unseen && (eyesClosedMode || pacerRunning));
   useKeepsRunning(
     'mala',
-    loopAudioRunning
+    sung !== 'idle'
+      ? { title: tr('ମନ୍ତ୍ର ଶୁଣା ଚାଲିଛି', 'मंत्र जप सुन रहे हैं', 'Mantra japa is playing'), note: `${formatNumber(beadCount)}/${formatNumber(japaTarget)}` }
+      : loopAudioRunning
       ? { title: tr('ଜପ ଚାଲିଛି', 'जप चल रहा है', 'Japa is running'), note: `${formatNumber(beadCount)}/${formatNumber(japaTarget)}` }
       : omDroneOn
       ? { title: tr('ତାନପୁରା ବାଜୁଛି', 'तानपुरा बज रहा है', 'Tanpura is playing'), note: '' }
@@ -889,7 +911,8 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
 
   const changeTarget = (n: number) => {
     setPacerRunning(false);
-    stopVoice();
+    // A mantra that is heard goes on: its music simply ends at the new count
+    if (sung !== 'playing' || beadRef.current >= n) stopVoice();
     setJapaTarget(n);
     // The beads already told stay, unless the new target is not larger than them
     if (celebrated || beadRef.current >= n) newRound();
@@ -934,6 +957,41 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
     setLoopAudioRunning(ok);
   };
 
+  // --- The recited mantra: heard and counted by itself ---
+  const mantraVoice = mantraVoiceOf(selectedMantraId, voicePick);
+  const sungWords = useSungWords(mantraVoice, sung !== 'idle', language);
+  const playSung = (prefs: MantraMusicPrefs = musicPrefs, voice = mantraVoice) => {
+    if (!voice) return;
+    setPacerRunning(false); // one counter at a time, else each japa counts twice
+    stopVoice();
+    // The tanpura and the hum stand on another note than the voice
+    audioSynth.stopAll();
+    setOmDroneOn(false);
+    setBowl432On(false);
+    if (beadRef.current >= targetRef.current) newRound();
+    setSungProblem(false);
+    sungRef.current ??= new MantraPlayer({
+      onJapa: () => advanceRef.current(),
+      told: () => beadRef.current,
+      left: () => targetRef.current - beadRef.current,
+      onState: setSung,
+      onProblem: () => setSungProblem(true),
+    });
+    void sungRef.current.start(voice, musicFor(voice, prefs.music), prefs.volume);
+  };
+  const toggleSung = () => (sung === 'idle' ? playSung() : stopVoice());
+  const changeMusic = (prefs: MantraMusicPrefs) => {
+    setMusicPrefs(prefs);
+    saveMantraMusic(prefs);
+    if (sung === 'idle') return;
+    if (prefs.music !== musicPrefs.music) playSung(prefs);
+    else sungRef.current?.setVolume(prefs.volume);
+  };
+  const pickVoice = (id: string) => {
+    setVoicePick(id);
+    if (sung !== 'idle') playSung(musicPrefs, mantraVoiceOf(selectedMantraId, id));
+  };
+
   const formatSec = (val: number) =>
     tr(`${formatNumber(val)} ସେ.`, `${formatNumber(val)} से.`, `${val}s`);
 
@@ -959,7 +1017,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
       ? 'text-lg sm:text-xl'
       : 'text-base sm:text-lg';
 
-  const mantraSanskritDisplay = toOdiaScript(activeMantra.text.original, language);
+  const mantraSanskritDisplay = sungWords ?? toOdiaScript(activeMantra.text.original, language);
 
   // ---- Sections. Each is drawn once: on a wide screen in the stacked page, on a phone in
   // its own tool screen (MALA_HUBS in MalaPhoneHome.tsx).
@@ -1234,6 +1292,12 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="block min-w-0 break-words text-xs font-bold">{nm}</span>
+                  {mantraVoiceOf(m.id) && (
+                    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md bg-dj-good/15 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-dj-good">
+                      <Volume2 className="h-3 w-3" aria-hidden="true" />
+                      {tr('ଶୁଣନ୍ତୁ', 'सुनें', 'Listen')}
+                    </span>
+                  )}
                   {verseBadge && (
                     <span className="shrink-0 text-[0.6875rem] px-1.5 py-0.5 rounded-md bg-dj-accent/15 border border-dj-accent/30 text-dj-accent font-semibold">
                       {verseBadge}
@@ -1727,6 +1791,24 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
             </div>
   ) : null;
 
+  const secListen = (
+    <MantraVoiceCard
+      language={language}
+      formatNumber={formatNumber}
+      mantraId={selectedMantraId}
+      voice={mantraVoice}
+      state={sung}
+      problem={sungProblem}
+      count={beadCount}
+      target={japaTarget}
+      prefs={musicPrefs}
+      onToggle={toggleSung}
+      onPrefs={changeMusic}
+      onVoice={pickVoice}
+      onMantra={selectMantra}
+    />
+  );
+
   const secSound = (
           <div className="w-full rounded-2xl border border-dj-line bg-dj-surface-2 p-3 space-y-2">
             <div className="flex items-center justify-between text-[0.6875rem]">
@@ -2009,6 +2091,45 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
           </button>
         </div>
 
+        {mantraVoice && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              data-testid="mala-hero-listen"
+              aria-pressed={sung !== 'idle'}
+              onClick={toggleSung}
+              className="dj-3d-press dj-mala-glass flex min-h-[3rem] min-w-0 flex-1 items-center gap-2.5 rounded-2xl border px-3 py-1.5 text-left text-dj-text"
+            >
+              {sung === 'idle' ? <Volume2 className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" /> : <Pause className="h-5 w-5 shrink-0 text-dj-bad" aria-hidden="true" />}
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 text-sm font-bold leading-tight">
+                  {sung === 'idle'
+                    ? tr('ମନ୍ତ୍ର ଶୁଣି ଜପ', 'मंत्र सुनकर जप', 'Japa by listening')
+                    : sung === 'loading'
+                    ? tr('ଆରମ୍ଭ ହେଉଛି…', 'शुरू हो रहा है…', 'Starting…')
+                    : sung === 'ending'
+                    ? tr('ଜପ ପୂର୍ଣ୍ଣ, ସମାପ୍ତି ସଙ୍ଗୀତ', 'जप पूरा, समापन संगीत', 'Japa done, closing music')
+                    : tr('ଚାଲିଛି, ରୋକିବାକୁ ଦବାନ୍ତୁ', 'चल रहा है, रोकने के लिए दबाएँ', 'Playing, tap to stop')}
+                </span>
+                <span className="line-clamp-2 text-xs leading-tight text-dj-muted">
+                  {sungProblem
+                    ? tr('ଧ୍ୱନି ଖୋଲିଲା ନାହିଁ, ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ', 'आवाज़ नहीं खुली, फिर कोशिश करें', 'The sound did not open, try again')
+                    : tr('ପ୍ରତି ଥର ନିଜେ ଗଣାଯିବ', 'हर बार अपने-आप गिना जाएगा', 'Each one is counted by itself')}
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="mala-hero-music"
+              onClick={() => setPhoneTool('sound')}
+              className="dj-3d-press dj-mala-glass flex min-h-[3rem] min-w-[4.25rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border px-2 text-xs font-semibold text-dj-text"
+            >
+              <Music className="h-5 w-5" aria-hidden="true" />
+              {tr('ସଙ୍ଗୀତ', 'संगीत', 'Music')}
+            </button>
+          </div>
+        )}
+
         {pacerRunning && (
           <div data-testid="mala-hero-pacer" className="dj-mala-card space-y-1 rounded-2xl px-3 py-2">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-dj-line/60">
@@ -2037,6 +2158,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
   );
 
   const soundsOn = [
+    mantraVoice && tr('ମନ୍ତ୍ର ଶୁଣନ୍ତୁ', 'मंत्र सुनें', 'Hear the mantra'),
     beadClickOn && tr('ମାଳା ଶବ୍ଦ', 'मनका आवाज़', 'Bead click'),
     bellOn && tr('ଘଣ୍ଟି', 'घंटी', 'Bell'),
     omDroneOn && tr('ତାନପୁରା', 'तानपुरा', 'Tanpura'),
@@ -2140,7 +2262,12 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
           </>
         );
       case 'sound':
-        return secSound;
+        return (
+          <>
+            {secListen}
+            {secSound}
+          </>
+        );
       default:
         return null;
     }
@@ -2373,6 +2500,7 @@ export const DigitalMala108: React.FC<{ initialMantraId?: string }> = ({ initial
           {secSkins}
           <div className="dj-stage grid w-full place-items-center rounded-3xl p-2">{secRing}</div>
           {secCelebrate}
+          {secListen}
           {secSound}
           {secPacer}
         </div>

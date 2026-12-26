@@ -1443,7 +1443,7 @@ export const OdiaPrintableWallCalendar: React.FC<OdiaPrintableWallCalendarProps>
                   }
                 >
                   {language === 'or'
-                    ? 'ପର୍ବପର୍ବାଣୀ ସୂଚୀ'
+                    ? 'ପର୍ବପର୍ବାଣି ସୂଚୀ'
                     : language === 'hi'
                     ? 'पर्व-त्योहार सूची'
                     : 'FESTIVALS INDEX'}

@@ -311,7 +311,7 @@ const HOUSE_PROFILES: Record<
     tone: 'shubha',
     headline: { or: 'ମିଶିକି କାମ କରିବା ପାଇଁ ଭଲ ଦିନ', hi: 'साथ मिलकर काम करने का अच्छा दिन', en: 'A good day to work together' },
     guidance: {
-      or: 'ଚନ୍ଦ୍ର ଆପଣଙ୍କ ରାଶିରୁ ସପ୍ତମ ସ୍ଥାନରେ (ଦାମ୍ପତ୍ୟ ଓ ଭାଗୀଦାରି) ଅଛନ୍ତି। ଏହା ଶୁଭ ଧରାଯାଏ — ଗ୍ରନ୍ଥ ଏହାକୁ ମାନ, ଗାଡ଼ି, ଭଲ ଭୋଜନ ଓ ଧନ ସହ ଯୋଡ଼େ।',
+      or: 'ଚନ୍ଦ୍ର ଆପଣଙ୍କ ରାଶିରୁ ସପ୍ତମ ସ୍ଥାନରେ (ଦାମ୍ପତ୍ୟ ଓ ଭାଗୀଦାରୀ) ଅଛନ୍ତି। ଏହା ଶୁଭ ଧରାଯାଏ — ଗ୍ରନ୍ଥ ଏହାକୁ ମାନ, ଗାଡ଼ି, ଭଲ ଭୋଜନ ଓ ଧନ ସହ ଯୋଡ଼େ।',
       hi: 'चंद्रमा आपकी राशि से सातवें स्थान (दांपत्य व साझेदारी) में हैं। यह शुभ माना जाता है — ग्रंथ इसे मान, वाहन, अच्छे भोजन और धन से जोड़ता है।',
       en: 'The Moon is in the 7th place (marriage and partnership) from your sign. This is considered good — the book links it with respect, a vehicle, good food and money.',
     },

@@ -85,17 +85,17 @@ export const LINE_STATE: Record<RekhaKey, Partial<Record<LineState, BookSay[]>>>
     'visible:faint': [FAINT_ANY],
     'visible:broken': [say(HEART, 'ପ୍ରେମରେ କେବେ ବଡ଼ ଦୁଃଖ।', 'प्रेम में कभी बड़ा दुख।', 'A great sorrow in love at some time.')],
     'visible:absent': [say(HEART, 'ଭାବନା କମ୍ ଦେଖାଉଥିବା ସ୍ୱଭାବ।', 'भावनाएँ कम दिखाने वाला स्वभाव।', 'A nature that shows little feeling.')],
-    'length:long': [say(HEART, 'ବହୁତ ଲମ୍ବା ରେଖା: ପ୍ରେମରେ ଈର୍ଷା ଆଡ଼କୁ ଝୁଙ୍କ।', 'बहुत लंबी रेखा: प्रेम में जलन की ओर झुकाव।', 'Extremely long: a leaning to jealousy in love.')],
+    'length:long': [say(HEART, 'ବହୁତ ଲମ୍ବା ରେଖା: ପ୍ରେମରେ ଈର୍ଷା ଆଡ଼କୁ ଢଳେ।', 'बहुत लंबी रेखा: प्रेम में जलन की ओर झुकाव।', 'Extremely long: a leaning to jealousy in love.')],
     'length:short': [say(HEART, 'ଯେତେ ଛୋଟ, ସ୍ନେହର ଗଭୀର ଭାବନା ସେତେ କମ୍ ଦେଖାଯାଏ।', 'जितनी छोटी, स्नेह की गहरी भावना उतनी कम दिखती है।', 'The shorter it is, the less the deeper feelings show.')],
   },
   bhagya: {
     'visible:clear': [say(FATE, 'ସ୍ପଷ୍ଟ ଭାଗ୍ୟ ରେଖା ସହ ସୂର୍ଯ୍ୟ ରେଖା ମଧ୍ୟ ଥିଲେ, ତାହା ସତରେ ଭଲ ଭାଗ୍ୟ ରେଖା।', 'साफ़ भाग्य रेखा के साथ सूर्य रेखा भी हो, तो वह सचमुच अच्छी भाग्य रेखा है।', 'Clear, with a Sun line beside it: a really good line of fate.')],
     'visible:faint': [say(FATE, 'ଭାଗ୍ୟ ଅପେକ୍ଷା ନିଜ ଉପରେ ଭରସା। ମସ୍ତିଷ୍କ ରେଖା ସ୍ପଷ୍ଟ ଥିଲେ ନିଜ ବୁଦ୍ଧିରେ ସଫଳ।', 'किस्मत से ज़्यादा अपने पर भरोसा। मस्तिष्क रेखा साफ़ हो तो अपनी बुद्धि से सफल।', 'Trusts own self more than fate. With a clear head line, wins success by the mind alone.')],
     'visible:broken': [say(FATE, 'କାମରେ ଅନେକ ବଦଳ। ଗୋଟିଏ ଖଣ୍ଡ ସରିବା ପୂର୍ବରୁ ଅନ୍ୟଟି ଆରମ୍ଭ ହୋଇ ସିଧା ଗଲେ, ସେ ବଦଳ ଉନ୍ନତି ଆଣେ।', 'काम-काज में कई बदलाव। एक टुकड़ा खत्म होने से पहले दूसरा शुरू होकर सीधा जाए, तो वह बदलाव तरक्की लाता है।', 'Many changes in work. If a new part starts before the old one ends and runs straight, the change brings a better position.')],
-    'visible:absent': [say(FATE, 'ମସ୍ତିଷ୍କ ରେଖା ମଧ୍ୟ ସାଧାରଣ ହେଲେ: ଜୀବନ ବଡ଼ ଉଠାପଡ଼ା ବିନା ଚାଲେ, କୌଣସି କଥା ବେଶି ଛୁଏଁ ନାହିଁ।', 'मस्तिष्क रेखा भी साधारण हो तो: जीवन बिना बड़े उतार-चढ़ाव के चलता है, कोई बात ज़्यादा नहीं छूती।', 'With an ordinary head line too: a life without big ups and downs, few things touch such a person much.')],
+    'visible:absent': [say(FATE, 'ମସ୍ତିଷ୍କ ରେଖା ମଧ୍ୟ ସାଧାରଣ ହେଲେ: ଜୀବନ ବଡ଼ ଉଠାପଡ଼ା ବିନା ଚାଲେ, କୌଣସି କଥା ବେଶି ଛୁଏ ନାହିଁ।', 'मस्तिष्क रेखा भी साधारण हो तो: जीवन बिना बड़े उतार-चढ़ाव के चलता है, कोई बात ज़्यादा नहीं छूती।', 'With an ordinary head line too: a life without big ups and downs, few things touch such a person much.')],
     'length:long': [
-      say(FATE, 'କଲାଇରୁ ସିଧା ଶନି ପର୍ବତ ପର୍ଯ୍ୟନ୍ତ, ଓ ସୂର୍ଯ୍ୟ ରେଖା ମଧ୍ୟ ଭଲ: ଭାଗ୍ୟର ସାଥ୍, ନାମ ଓ ସଫଳତା।', 'कलाई से सीधे शनि पर्वत तक, और सूर्य रेखा भी अच्छी हो: भाग्य का साथ, चमक और सफलता।', 'From the wrist straight up to Saturn, with a good Sun line: luck, brilliance and success.'),
-      say(bs('70.12'), 'ସ୍ତ୍ରୀଙ୍କ ହାତରେ କଲାଇରୁ ମଧ୍ୟମା ପର୍ଯ୍ୟନ୍ତ ରେଖା: ରାଣୀ ହେବାର ବା ସ୍ୱାମୀ ରାଜା ହେବାର ଲକ୍ଷଣ।', 'स्त्री के हाथ में कलाई से मध्यमा तक रेखा: रानी होने या पति के राजा होने का लक्षण।', 'On a woman’s hand, a line from the wrist to the middle finger: the sign of a queen, or of a husband who becomes king.'),
+      say(FATE, 'କଚଟିରୁ ସିଧା ଶନି ପର୍ବତ ପର୍ଯ୍ୟନ୍ତ, ଓ ସୂର୍ଯ୍ୟ ରେଖା ମଧ୍ୟ ଭଲ: ଭାଗ୍ୟର ସାଥ୍, ନାମ ଓ ସଫଳତା।', 'कलाई से सीधे शनि पर्वत तक, और सूर्य रेखा भी अच्छी हो: भाग्य का साथ, चमक और सफलता।', 'From the wrist straight up to Saturn, with a good Sun line: luck, brilliance and success.'),
+      say(bs('70.12'), 'ସ୍ତ୍ରୀଙ୍କ ହାତରେ କଚଟିରୁ ମଧ୍ୟମା ପର୍ଯ୍ୟନ୍ତ ରେଖା: ରାଣୀ ହେବାର ବା ସ୍ୱାମୀ ରାଜା ହେବାର ଲକ୍ଷଣ।', 'स्त्री के हाथ में कलाई से मध्यमा तक रेखा: रानी होने या पति के राजा होने का लक्षण।', 'On a woman’s hand, a line from the wrist to the middle finger: the sign of a queen, or of a husband who becomes king.'),
     ],
     'depth:deep': [say(FATE, 'ବହୁତ ଭାରୀ ନ ହୋଇ କେବଳ ସ୍ପଷ୍ଟ ହେଲେ ଏହି ରେଖା ଭଲ।', 'यह रेखा बहुत भारी न होकर बस साफ़ हो तो अच्छी मानी जाती है।', 'This line is best when not too heavy, just clear and distinct.')],
   },
@@ -125,7 +125,7 @@ export const LINE_SIGNS: Record<RekhaKey, PalmSign[]> = {
   ayu: [
     sign('a-broad', t('ଓସାରିଆ ଓ ଅଗଭୀର', 'चौड़ी और उथली', 'Broad and shallow'), say(LIFE, 'ଓସାରିଆ, ଅଗଭୀର ରେଖା: ଇଚ୍ଛାଶକ୍ତି ଅପେକ୍ଷା ଦେହର ବଳ ବେଶି।', 'चौड़ी, उथली रेखा: इच्छा-शक्ति से ज़्यादा शरीर का बल।', 'Broad and shallow: more bodily strength than will power.')),
     sign('a-jupiter', t('ଉପରୁ, ଗୁରୁ ପର୍ବତ ପାଖରୁ ଆରମ୍ଭ', 'ऊपर, गुरु पर्वत के पास से शुरू', 'Begins high, near Jupiter'), say(LIFE, 'ନିଜ ଉପରେ ଭଲ ନିୟନ୍ତ୍ରଣ, ଆଗକୁ ବଢ଼ିବାର ଇଚ୍ଛା ଜୀବନକୁ ଚଳାଏ।', 'अपने पर अच्छा काबू, आगे बढ़ने की चाह जीवन को चलाती है।', 'Good self-control, a life led by ambition.')),
-    sign('a-mars', t('ତଳୁ, ବୁଢ଼ା ଆଙ୍ଗୁଠି ପାଖରୁ ଆରମ୍ଭ', 'नीचे, अँगूठे के पास से शुरू', 'Begins low, near the thumb'), say(LIFE, 'ରାଗ ଉପରେ କମ୍ ନିୟନ୍ତ୍ରଣ, ପିଲାଦିନେ ବେଶି ଜିଦି।', 'गुस्से पर कम काबू, बचपन में ज़्यादा ज़िद।', 'Less control over temper, more so when young.')),
+    sign('a-mars', t('ତଳୁ, ବୁଢ଼ା ଆଙ୍ଗୁଠି ପାଖରୁ ଆରମ୍ଭ', 'नीचे, अँगूठे के पास से शुरू', 'Begins low, near the thumb'), say(LIFE, 'ରାଗ ଉପରେ କମ୍ ନିୟନ୍ତ୍ରଣ, ପିଲାଦିନେ ବେଶି ଅଝଟ।', 'गुस्से पर कम काबू, बचपन में ज़्यादा ज़िद।', 'Less control over temper, more so when young.')),
     sign('a-rising', t('ଏଥିରୁ ଉପରକୁ ଉଠୁଥିବା ଛୋଟ ରେଖା', 'इससे ऊपर उठती छोटी रेखाएँ', 'Small lines rising from it'), say(LIFE, 'ବେଶି ଉତ୍ସାହ। ପ୍ରତି ରେଖା କୌଣସି ବିଶେଷ ଚେଷ୍ଟାର ଚିହ୍ନ।', 'ज़्यादा जोश। हर रेखा किसी खास कोशिश की निशानी।', 'A life of greater energy; each line is a special effort made.')),
     sign('a-rise-jupiter', t('ଉଠୁଥିବା ରେଖା ଗୁରୁ ପର୍ବତ ଆଡ଼କୁ', 'उठती रेखा गुरु पर्वत की ओर', 'A rising line goes to Jupiter'), say(LIFE, 'ଜୀବନରେ ଉପରକୁ ଉଠିବା ଓ ଦାୟିତ୍ୱ ନେବାର ଇଚ୍ଛା।', 'जीवन में ऊपर उठने और ज़िम्मेदारी संभालने की चाह।', 'The wish to rise in life and to lead others.')),
     sign('a-inner', t('ଭିତର ପଟେ ସାଥିରେ ଚାଲୁଥିବା ଆଉ ଏକ ରେଖା', 'भीतर की ओर साथ चलती दूसरी रेखा', 'A second line running inside it'), say(MARS_LINE, 'ଏହାକୁ ମଙ୍ଗଳ ରେଖା କହନ୍ତି: ବହୁତ ଜୀବନୀ ଶକ୍ତି, ଲଢ଼ୁଆ ସ୍ୱଭାବ। ସୈନିକଙ୍କ ହାତରେ ବହୁତ ଭଲ।', 'इसे मंगल रेखा कहते हैं: बहुत जीवन-शक्ति, जुझारू स्वभाव। सैनिकों के हाथ में बहुत अच्छी।', 'Called the line of Mars: great vitality and a fighting nature. Excellent on a soldier’s hand.')),
@@ -226,7 +226,7 @@ export const MOUNT_STATE: Record<ParvatKey, Partial<Record<ParvatObs['level'], B
     depressed: [FLAT_ANY],
   },
   budha: {
-    raised: [say(cheiro(2, 'X', 'The Mount of Mercury'), 'ତୀକ୍ଷ୍ଣ ବୁଦ୍ଧି, ହାଜିରଜବାବ୍, କହିବାର କଳା, ବ୍ୟବସାୟ ଓ ବିଜ୍ଞାନରେ ଦକ୍ଷତା। ମସ୍ତିଷ୍କ ରେଖା ଭଲ ଥିଲେ ଏହା ଆହୁରି ବଢ଼େ।', 'तेज़ दिमाग, हाज़िरजवाबी, बोलने की कला, व्यापार और विज्ञान में ढलने की क्षमता। मस्तिष्क रेखा अच्छी हो तो यह और बढ़ता है।', 'Quick brain, wit and eloquence, ability in trade and science. A good head line adds to it.')],
+    raised: [say(cheiro(2, 'X', 'The Mount of Mercury'), 'ତୀକ୍ଷ୍ଣ ବୁଦ୍ଧି, ଚଟାପଟ୍ ଉତ୍ତର, କହିବାର କଳା, ବ୍ୟବସାୟ ଓ ବିଜ୍ଞାନରେ ଦକ୍ଷତା। ମସ୍ତିଷ୍କ ରେଖା ଭଲ ଥିଲେ ଏହା ଆହୁରି ବଢ଼େ।', 'तेज़ दिमाग, हाज़िरजवाबी, बोलने की कला, व्यापार और विज्ञान में ढलने की क्षमता। मस्तिष्क रेखा अच्छी हो तो यह और बढ़ता है।', 'Quick brain, wit and eloquence, ability in trade and science. A good head line adds to it.')],
     flat: [FLAT_ANY],
     depressed: [FLAT_ANY],
   },
@@ -359,7 +359,7 @@ export const KNOT_SAYS: Partial<Record<FingerKnots, BookSay[]>> = {
 
 export const BRACELET_NOTE: BookSay = say(
   BRACELETS,
-  'ଗ୍ରୀକ୍ ଲୋକ ତିନି କଲାଇ ରେଖାକୁ ସ୍ୱାସ୍ଥ୍ୟ, ଧନ ଓ ସୁଖର ରେଖା କହୁଥିଲେ। କାଇରୋ ଏହାକୁ ବେଶି ମହତ୍ତ୍ୱ ଦିଅନ୍ତି ନାହିଁ।',
+  'ଗ୍ରୀକ୍ ଲୋକ ତିନି କଚଟି ରେଖାକୁ ସ୍ୱାସ୍ଥ୍ୟ, ଧନ ଓ ସୁଖର ରେଖା କହୁଥିଲେ। କାଇରୋ ଏହାକୁ ବେଶି ମହତ୍ତ୍ୱ ଦିଅନ୍ତି ନାହିଁ।',
   'यूनानी कलाई की तीन रेखाओं को सेहत, धन और सुख की रेखाएँ कहते थे। कीरो इन्हें ज़्यादा महत्व नहीं देते।',
   'The Greeks called the three wrist lines health, wealth and happiness. Cheiro gives them little weight.'
 );
@@ -406,13 +406,13 @@ export const HAND_SIGNS: HandSignGroup[] = [
   },
   {
     id: 'palm',
-    title: t('ପାପୁଲି, ନଖ ଓ କଲାଇ', 'हथेली, नाखून और कलाई', 'Palm, nails and wrist'),
+    title: t('ପାପୁଲି, ନଖ ଓ କଚଟି', 'हथेली, नाखून और कलाई', 'Palm, nails and wrist'),
     signs: [
       mark('blessing', sign('p-red', t('ଲାଲ ପାପୁଲି', 'लाल हथेली', 'Red palms'), say(bs('68.40'), 'ଧନୀ।', 'धनी।', 'Rich.'), say(gp('65', '169'), 'ବହୁତ ଧନୀ।', 'बहुत धनी।', 'Very rich.'))),
       mark('blessing', sign('p-lotus', t('ପଦ୍ମ ପାଖୁଡ଼ା ପରି କୋମଳ, ଝାଳ ହୁଏ ନାହିଁ', 'कमल की पंखुड़ी जैसी कोमल, पसीना नहीं आता', 'Soft as lotus petals, not perspiring'), say(gp('63', '162'), 'ରାଜା ହେବାର ଲକ୍ଷଣ।', 'राजा होने का लक्षण।', 'The mark of a king.'))),
       mark('energy', sign('p-firm', t('ହାତ ଦୃଢ଼, ଟାଣ', 'हाथ मज़बूत, कसा हुआ', 'A firm hand'), say(CHEIRO_RULES, 'ଉତ୍ସାହୀ ଓ ଭରସାଯୋଗ୍ୟ ସ୍ୱଭାବ।', 'जोश वाला और भरोसेमंद स्वभाव।', 'An energetic, reliable nature.'))),
       mark('blessing', sign('p-nails', t('ତମ୍ବା ରଙ୍ଗର ଲାଲ ନଖ', 'ताँबे जैसे लाल नाखून', 'Copper-red nails'), say(bs('68.41'), 'ରାଜା ହେବାର ଲକ୍ଷଣ।', 'राजा होने का लक्षण।', 'The mark of a king.'), say(gp('65', '169'), 'ରାଜା ହେବାର ଲକ୍ଷଣ।', 'राजा होने का लक्षण।', 'The mark of a king.'))),
-      mark('blessing', sign('p-wrist', t('କଲାଇ ଦୃଢ଼, ଗଣ୍ଠି ଦେଖାଯାଏ ନାହିଁ', 'कलाई मज़बूत, जोड़ दिखता नहीं', 'Firm wrist, the joint not seen'), say(bs('68.38'), 'ରାଜା ହେବାର ଲକ୍ଷଣ।', 'राजा होने का लक्षण।', 'The mark of a king.'))),
+      mark('blessing', sign('p-wrist', t('କଚଟି ଦୃଢ଼, ଗଣ୍ଠି ଦେଖାଯାଏ ନାହିଁ', 'कलाई मज़बूत, जोड़ दिखता नहीं', 'Firm wrist, the joint not seen'), say(bs('68.38'), 'ରାଜା ହେବାର ଲକ୍ଷଣ।', 'राजा होने का लक्षण।', 'The mark of a king.'))),
     ],
   },
   {
@@ -420,10 +420,10 @@ export const HAND_SIGNS: HandSignGroup[] = [
     title: t('ପୂରା ହାତର ରେଖା', 'पूरे हाथ की रेखाएँ', 'Lines of the whole hand'),
     signs: [
       mark('blessing', sign('l-deep', t('ସବୁ ରେଖା ଗଭୀର ଓ ଚିକ୍କଣ', 'सारी रेखाएँ गहरी और चिकनी', 'All lines deep and glossy'), say(bs('68.43'), 'ଧନୀ।', 'धनी।', 'Rich.'))),
-      mark('blessing', sign('l-three', t('କଲାଇରୁ ତିନି ରେଖା ପାପୁଲି ମଝି ଯାଏ', 'कलाई से तीन रेखाएँ हथेली के बीच तक', 'Three lines from the wrist to mid-palm'), say(bs('68.44'), 'ରାଜା ହେବାର ଲକ୍ଷଣ।', 'राजा होने का लक्षण।', 'The mark of a king.'), say(gp('65', '169'), 'ରାଜା ହେବାର ଲକ୍ଷଣ।', 'राजा होने का लक्षण।', 'The mark of a king.'))),
+      mark('blessing', sign('l-three', t('କଚଟିରୁ ତିନି ରେଖା ପାପୁଲି ମଝି ଯାଏ', 'कलाई से तीन रेखाएँ हथेली के बीच तक', 'Three lines from the wrist to mid-palm'), say(bs('68.44'), 'ରାଜା ହେବାର ଲକ୍ଷଣ।', 'राजा होने का लक्षण।', 'The mark of a king.'), say(gp('65', '169'), 'ରାଜା ହେବାର ଲକ୍ଷଣ।', 'राजा होने का लक्षण।', 'The mark of a king.'))),
       mark('mind', sign('l-net', t('ସାରା ହାତରେ ସରୁ ରେଖାର ଜାଲ', 'पूरे हाथ पर बारीक रेखाओं का जाल', 'A net of fine lines over the whole hand'), say(CLASSES, 'ବହୁତ ସମ୍ବେଦନଶୀଳ, ଚିନ୍ତା ବେଶି, ନିଷ୍ପତ୍ତିରେ ଡେରି।', 'बहुत संवेदनशील, चिंता ज़्यादा, फ़ैसले में देर।', 'Highly strung, worries much, slow to decide.'))),
       mark('mind', sign('l-space', t('ହୃଦୟ ଓ ମସ୍ତିଷ୍କ ରେଖା ମଝିର ଜାଗା ସମାନ', 'हृदय और मस्तिष्क रेखा के बीच की जगह बराबर', 'Even space between heart and head lines'), say(SPACES, 'ସନ୍ତୁଳିତ ବିଚାର, ଥଣ୍ଡା ମୁଣ୍ଡ। ବହୁତ ଭଲ ଚିହ୍ନ।', 'संतुलित समझ, ठंडा दिमाग। बहुत अच्छा निशान।', 'Balanced judgment, level-headed. A most excellent sign.'))),
-      mark('mind', sign('l-mystic', t('ସେହି ଜାଗା ମଝିରେ ଅଲଗା କ୍ରସ୍', 'उसी जगह के बीच अलग क्रॉस', 'A separate cross in the middle of that space'), say(MYSTIC, 'ଗୂଢ଼ ବିଦ୍ୟା ଓ ଆଧ୍ୟାତ୍ମ ପାଇଁ ସ୍ୱାଭାବିକ ଗୁଣ।', 'गूढ़ विद्या और अध्यात्म का स्वाभाविक गुण।', 'A natural gift for mysticism and hidden learning.'))),
+      mark('mind', sign('l-mystic', t('ସେହି ଜାଗା ମଝିରେ ଅଲଗା କ୍ରସ୍', 'उसी जगह के बीच अलग क्रॉस', 'A separate cross in the middle of that space'), say(MYSTIC, 'ଗୂଢ଼ ବିଦ୍ୟା ଓ ଆଧ୍ୟାତ୍ମିକତା ପାଇଁ ସ୍ୱାଭାବିକ ଗୁଣ।', 'गूढ़ विद्या और अध्यात्म का स्वाभाविक गुण।', 'A natural gift for mysticism and hidden learning.'))),
       mark('mind', sign('l-solomon', t('ତର୍ଜନୀ ମୂଳରେ ଅର୍ଦ୍ଧଗୋଲ ମୁଦି ପରି ରେଖା', 'तर्जनी की जड़ में अँगूठी जैसा आधा गोला', 'A half ring at the root of the index finger'), say(MYSTIC, 'ଗୂଢ଼ ବିଦ୍ୟାରେ ଗୁରୁ ସ୍ତର ଯାଏ ପହଞ୍ଚିବାର ଇଚ୍ଛା।', 'गूढ़ विद्या में गुरु के स्तर तक पहुँचने की चाह।', 'The wish to become a master of hidden learning.'))),
     ],
   },

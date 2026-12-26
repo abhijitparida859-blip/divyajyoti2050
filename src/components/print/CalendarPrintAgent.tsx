@@ -299,7 +299,7 @@ const Panel: React.FC<{ m: PrintMonth; ink: PrintInk; lang: PrintLang; height: n
   const listH = height - 28 - factsH - miniH - 14;
   return (
     <div data-print-part="agent-festivals" style={{ width: PANEL_W, height, boxSizing: 'border-box', borderRadius: 10, border: `2px solid ${ink.main}`, background: '#fffbe9', overflow: 'hidden' }}>
-      <div style={{ height: 26, lineHeight: '26px', background: MARIGOLD, color: ink.main, textAlign: 'center', fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden' }}>{tri(lang, 'ପର୍ବପର୍ବାଣୀ', 'पर्व-त्योहार', 'Festivals')}</div>
+      <div style={{ height: 26, lineHeight: '26px', background: MARIGOLD, color: ink.main, textAlign: 'center', fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden' }}>{tri(lang, 'ପର୍ବପର୍ବାଣି', 'पर्व-त्योहार', 'Festivals')}</div>
       <div style={{ height: listH, padding: '4px 7px 0', boxSizing: 'border-box', overflow: 'hidden' }}>
         <FestColumns groups={m.dayList} ink={ink} lang={lang} num={m.numOf} width={PANEL_W - 18} height={listH - 4} oneColumn />
       </div>

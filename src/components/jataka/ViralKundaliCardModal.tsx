@@ -593,7 +593,7 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
       setStatusMsg(
         res === 'native_android'
           ? L(
-              '✓ HD କୁଣ୍ଡଳୀ କାର୍ଡ ଗ୍ୟାଲେରୀରେ (Pictures/DivyaJyoti) ସେଭ୍ ହେଲା!',
+              '✓ HD କୁଣ୍ଡଳୀ କାର୍ଡ ଗ୍ୟାଲେରିରେ (Pictures/DivyaJyoti) ସେଭ୍ ହେଲା!',
               '✓ HD कुण्डली कार्ड गैलरी (Pictures/DivyaJyoti) में सहेजा गया!',
               '✓ HD Kundali Card saved to Gallery (Pictures/DivyaJyoti)!'
             )
@@ -640,9 +640,9 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
       });
 
       if (res === 'cancelled') {
-        setStatusMsg(L('ସେୟାର ବାତିଲ୍ କରାଗଲା।', 'शेयर रद्द किया गया।', 'Share cancelled.'));
+        setStatusMsg(L('ଶେୟାର ବାତିଲ୍ କରାଗଲା।', 'शेयर रद्द किया गया।', 'Share cancelled.'));
       } else if (res === 'native_android' || res === 'web_share') {
-        setStatusMsg(L('✓ ସଫଳତାର ସହ ସେୟାର ହେଲା!', '✓ सफलतापूर्वक शेयर किया गया!', '✓ Shared successfully!'));
+        setStatusMsg(L('✓ ସଫଳତାର ସହ ଶେୟାର ହେଲା!', '✓ सफलतापूर्वक शेयर किया गया!', '✓ Shared successfully!'));
       } else {
         setStatusMsg(
           L(
@@ -653,7 +653,7 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
         );
       }
     } catch {
-      setStatusMsg(L('କାର୍ଡ ସେୟାର କରିବାରେ ତ୍ରୁଟି ହେଲା।', 'कार्ड शेयर करने में त्रुटि हुई।', 'Could not share Kundali card.'));
+      setStatusMsg(L('କାର୍ଡ ଶେୟାର କରିବାରେ ତ୍ରୁଟି ହେଲା।', 'कार्ड शेयर करने में त्रुटि हुई।', 'Could not share Kundali card.'));
     } finally {
       setBusy(false);
     }
@@ -687,7 +687,7 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
               </h3>
               <p className="text-[0.6875rem] text-dj-muted">
                 {L(
-                  'ପରିବାର ଓ ବନ୍ଧୁଙ୍କ ସହ ସେୟାର ପାଇଁ HD କାର୍ଡ (QR ସହ)',
+                  'ପରିବାର ଓ ବନ୍ଧୁଙ୍କ ସହ ଶେୟାର ପାଇଁ HD କାର୍ଡ (QR ସହ)',
                   'परिवार व मित्रों संग शेयर हेतु HD कार्ड (QR सहित)',
                   '1080×1350 HD Status Card with Scannable App QR'
                 )}
@@ -760,7 +760,7 @@ export const ViralKundaliCardModal: React.FC<Props> = ({
           >
             <MessageCircle className="w-4 h-4" />
             <span>
-              {L('WhatsApp / Status ସେୟାର', 'WhatsApp / स्टेटस शेयर करें', 'Share on WhatsApp / Status')}
+              {L('WhatsApp / Status ଶେୟାର', 'WhatsApp / स्टेटस शेयर करें', 'Share on WhatsApp / Status')}
             </span>
           </button>
           <button

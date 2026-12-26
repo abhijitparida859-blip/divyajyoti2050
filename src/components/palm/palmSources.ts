@@ -332,7 +332,7 @@ export const HASTA_SHAPE: Record<HastaType, { name: Tri; shape: Tri }> = {
   },
   akasha: {
     name: { or: 'ଜଣା ପଡ଼ିଲା ନାହିଁ', hi: 'पता नहीं चला', en: 'Not known' },
-    shape: { or: 'ଫଟୋରୁ ନାପି ହେଲା ନାହିଁ', hi: 'फोटो से नापा नहीं जा सका', en: 'could not be measured from the photo' },
+    shape: { or: 'ଫଟୋରୁ ମାପି ହେଲା ନାହିଁ', hi: 'फोटो से नापा नहीं जा सका', en: 'could not be measured from the photo' },
   },
 };
 
