@@ -166,6 +166,11 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
     [eventType, startDateObj, effectiveDays, lat, lon, natalNakIdx, natalRashiIdx]
   );
 
+  // Today's good time may be over already; the rest is shown a few days at a time.
+  const days = result.candidates.filter((c) => c.endsAt > nowTick.getTime() || startDateObj.getMonth() !== istNowParts.month || startDateObj.getFullYear() !== istNowParts.year);
+  const [shown, setShown] = useState(FIRST_DAYS);
+  useEffect(() => setShown(FIRST_DAYS), [result]);
+
   /** Odisha: no wedding day while Guru is in Simha, so a short or empty list says why. */
   const simhastha = useMemo(
     () =>
@@ -174,11 +179,6 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
       [0, effectiveDays].some((d) => isSimhasthaGuru(startDateObj.getTime() + d * 86400000)),
     [eventType, startDateObj, effectiveDays, lat, lon]
   );
-
-  // Today's good time may be over already; the rest is shown a few days at a time.
-  const days = result.candidates.filter((c) => c.endsAt > nowTick.getTime() || startDateObj.getMonth() !== istNowParts.month || startDateObj.getFullYear() !== istNowParts.year);
-  const [shown, setShown] = useState(FIRST_DAYS);
-  useEffect(() => setShown(FIRST_DAYS), [result]);
 
   const handleRangeClick = (days: number) => {
     if (days === 30 && !can30d) {
