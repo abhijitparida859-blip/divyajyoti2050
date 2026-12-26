@@ -82,7 +82,7 @@ const TRADITION_RULES: Record<TraditionEventType, { nakshatras: ReadonlySet<numb
 export const isTraditionEvent = (e: MuhurtaEventType): e is TraditionEventType => e in TRADITION_RULES;
 
 /** Kinds of work whose days come from the same day list as the Calendar page. */
-const DAY_LIST_KIND: Record<Exclude<MuhurtaEventType, TraditionEventType>, SamskaraKind> = {
+export const DAY_LIST_KIND: Record<Exclude<MuhurtaEventType, TraditionEventType>, SamskaraKind> = {
   vivaha: 'vivaha',
   griha_pravesh: 'gruhapravesha',
   vehicle: 'vahana',

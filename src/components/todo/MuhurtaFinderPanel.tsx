@@ -14,6 +14,7 @@ import {
   MuhurtaRecommendation,
   findPersonalMuhurtas,
   isTraditionEvent,
+  DAY_LIST_KIND,
 } from '../../core/muhurta/muhurta_finder_engine';
 import { PUJA_CARD_COLOURS, PUJA_CARD_H, PUJA_CARD_W, type PujaCardColour } from '../../core/panjika/pujaCard';
 import { renderMuhurtaSheet, type MuhurtaSheetInput } from '../../core/muhurta/muhurtaSheet';
@@ -22,6 +23,7 @@ import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { hasSavedUserRashi, loadSavedUserRashiIndex } from '../../core/panjika/dailyRashiEngine';
 import { resolveStateFromCoordinatesSync } from '../../core/panjika/indianStateFestivals';
 import { isSimhasthaGuru, keepsSimhasthaGuru, SIMHASTHA_NOTE } from '../../core/panjika/samskaraMuhurta';
+import { ruleNoteFor } from '../../core/panjika/ruleNote';
 import { timeRange } from '../../core/ui/timeRange';
 import { BookScreen } from '../book/BookScreen';
 import { CertificateActions, CertificatePanel } from '../book/CertificateControls';
@@ -171,6 +173,8 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   const [shown, setShown] = useState(FIRST_DAYS);
   useEffect(() => setShown(FIRST_DAYS), [result]);
 
+  const ruleNote = isTraditionEvent(eventType) ? null : ruleNoteFor(DAY_LIST_KIND[eventType], resolveStateFromCoordinatesSync(lat, lon));
+
   /** Where the days come from; above the list for gold, travel and savings. */
   const listNote = (
     <p data-testid="muhurta-finder-note" className="text-xs leading-snug text-dj-muted">
@@ -243,7 +247,9 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
     if (from === to && item.windowEndDate) {
       return L(`ସାରା ଦିନ ଓ ରାତି, ${formatNumber(item.windowEndDate)} ତାରିଖ ${formatTime(to)} ପର୍ଯ୍ୟନ୍ତ`, `पूरा दिन और रात, ${formatNumber(item.windowEndDate)} तारीख ${formatTime(to)} तक`, `All day and night, until ${formatTime(to)} on date ${item.windowEndDate}`);
     }
-    return fmtWin(item.auspiciousWindow) + (item.windowEndDate ? ` (${
+    // Across midnight both times keep their part of the day: "09:21 – 06:47 AM" would mislead.
+    const across = item.windowEndDate && !item.windowAfterMidnight;
+    return (across ? `${formatTime(from)} – ${formatTime(to)}` : fmtWin(item.auspiciousWindow)) + (item.windowEndDate ? ` (${
           item.windowAfterMidnight
             ? L(`${formatNumber(item.windowEndDate)} ତାରିଖ`, `${formatNumber(item.windowEndDate)} तारीख`, `on date ${item.windowEndDate}`)
             : L(`${formatNumber(item.windowEndDate)} ତାରିଖରେ ଶେଷ`, `${formatNumber(item.windowEndDate)} तारीख को समाप्त`, `ends on date ${item.windowEndDate}`)
@@ -541,6 +547,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
         </>
       )}
       {!isTraditionEvent(eventType) && listNote}
+      {ruleNote && <p data-testid="muhurta-finder-rule" className="text-xs leading-snug text-dj-muted">{ruleNote[language]}</p>}
 
       <BookScreen
         open={isCertOpen}
