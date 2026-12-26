@@ -15,7 +15,8 @@ Branch `cloud/mala-mantra-voice`, 26 Dec 2026.
 
 ## Kaunse mantra abhi bolte hain
 
-Gayatri, Mahamrityunjaya, Om Namah Shivaya, Vakratunda Mahakaya. Baaki ek-ek karke, har shabd jaanch kar hi aayenge.
+Das: Gayatri, Mahamrityunjaya, Om Namah Shivaya, Om Gam Ganapataye, Vakratunda Mahakaya, Hare Krishna, Om Namo Bhagavate
+Vasudevaya, Om Ham Hanumate, Om Aim Saraswatyai, Jai Jagannath. Baaki (Lakshmi, Navarna, navagraha, beej, lambe stotra) ek-ek karke, har shabd jaanch kar hi aayenge.
 Jis mantra ki aawaz nahi hai wahan app saaf likhta hai aur jo sune ja sakte hain unke naam deta hai.
 
 ## Kaise bana hai
@@ -26,7 +27,8 @@ Jis mantra ki aawaz nahi hai wahan app saaf likhta hai aur jo sune ja sakte hain
 - Aawaz ek muft Sanskrit model (Vagdhenu, Apache-2.0) se **computer par** bani hai; model app mein nahi hai. Yeh baat
   app mein likhi hai (dhwani ka card, Settings → Sources). Vedic svar ka daava nahi hai.
 - Sangeet app ke apne vaadyon se bana hai: `scripts/mantra-music/music.ts`; ek jap ki file: `voice.ts`.
-- Vajan: teen sangeet milkar 2.4 MB, har mantra 0.03 se 0.13 MB.
+- Chhote naye mantron (Ganapati, Hanuman, Saraswati, Vasudevaya) mein "Om" alag se bana kar aage rakha gaya hai: saath bolne par woh "Um" jaisa sunai deta tha. Sunne wala model ab bhi is Om ko "ऊं" ke paas sunta hai (Om Namah Shivaya mein bhi): yeh kaan se sun kar tay karna hai.
+- Vajan: teen sangeet milkar 2.4 MB, har mantra 0.04 se 0.13 MB.
 
 ## Jaanch
 

@@ -71,7 +71,13 @@ export const MANTRA_VOICES: readonly MantraVoice[] = [
   { id: 'gayatri', mantraId: 'suktam-gayatri', url: '/audio/mantra/gayatri.mp3', spoken: 11.22, music: 'bhor', text: 'ॐ भूर्भुवः स्वः तत्सवितुर्वरेण्यं\nभर्गो देवस्य धीमहि धियो यो नः प्रचोदयात्॥' },
   { id: 'mrityunjaya', mantraId: 'suktam-mrityunjaya', url: '/audio/mantra/mahamrityunjaya.mp3', spoken: 14.79, music: 'mandir', text: 'ॐ त्र्यम्बकं यजामहे सुगन्धिं पुष्टिवर्धनम्।\nउर्वारुकमिव बन्धनान् मृत्योर्मुक्षीय मामृतात्॥' },
   { id: 'shivaya', mantraId: 'deity-shivaya', url: '/audio/mantra/namah-shivaya.mp3', spoken: 2.05, music: 'mandir', text: 'ॐ नमः शिवाय' },
+  { id: 'ganapati', mantraId: 'deity-ganapati', name: { or: 'ଓଁ ଗଂ ଗଣପତୟେ', hi: 'ॐ गं गणपतये', en: 'Om Gam Ganapataye' }, url: '/audio/mantra/ganapati.mp3', spoken: 3.82, music: 'veena', text: 'ॐ गं गणपतये नमः' },
   { id: 'vakratunda', mantraId: 'deity-ganapati', name: { or: 'ବକ୍ରତୁଣ୍ଡ ମହାକାୟ', hi: 'वक्रतुण्ड महाकाय', en: 'Vakratunda Mahakaya' }, url: '/audio/mantra/vakratunda.mp3', spoken: 11.08, music: 'veena', text: 'वक्रतुण्ड महाकाय सूर्यकोटि समप्रभ।\nनिर्विघ्नं कुरु मे देव सर्वकार्येषु सर्वदा॥' },
+  { id: 'harekrishna', mantraId: 'deity-harekrishna', url: '/audio/mantra/hare-krishna.mp3', spoken: 10.92, music: 'bhor', text: 'हरे कृष्ण हरे कृष्ण कृष्ण कृष्ण हरे हरे\nहरे राम हरे राम राम राम हरे हरे॥' },
+  { id: 'vasudevaya', mantraId: 'deity-vasudevaya', url: '/audio/mantra/vasudevaya.mp3', spoken: 4.64, music: 'bhor', text: 'ॐ नमो भगवते वासुदेवाय॥' },
+  { id: 'hanuman', mantraId: 'deity-hanuman', url: '/audio/mantra/hanuman.mp3', spoken: 3.51, music: 'mandir', text: 'ॐ हं हनुमते नमः' },
+  { id: 'saraswati', mantraId: 'deity-saraswati', url: '/audio/mantra/saraswati.mp3', spoken: 4.02, music: 'veena', text: 'ॐ ऐं सरस्वत्यै नमः' },
+  { id: 'jagannath', mantraId: 'deity-jagannath', url: '/audio/mantra/jagannath.mp3', spoken: 7.36, music: 'mandir', text: 'जय जगन्नाथ॥\nजगन्नाथः स्वामी नयनपथगामी भवतु मे॥' },
 ];
 
 export const voicesOf = (mantraId: string): MantraVoice[] => MANTRA_VOICES.filter((v) => v.mantraId === mantraId);
