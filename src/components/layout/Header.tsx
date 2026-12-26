@@ -62,7 +62,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({ onOpenSettings }) => 
         <div className="max-w-5xl mx-auto flex items-center gap-2.5 min-h-[3.75rem] py-1.5">
           <DivyaJyotiBrandLogo size="sm" className="shrink-0" />
           <div className="flex-1 min-w-0">
-            <h1 className="text-[0.95rem] sm:text-lg font-semibold leading-tight truncate text-dj-accent">{t('app_name')}</h1>
+            <h1 className="text-[min(0.95rem,4vw)] sm:text-lg font-semibold leading-tight truncate text-dj-accent">{t('app_name')}</h1>
             <button
               type="button"
               data-testid="header-location-btn"

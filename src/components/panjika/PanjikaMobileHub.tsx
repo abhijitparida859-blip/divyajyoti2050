@@ -114,7 +114,7 @@ export const PanjikaMobileTabStrip: React.FC<TabStripProps> = React.memo(
                   <SevaIcon id={sec.icon} className="h-5 w-5 md:h-6 md:w-6" />
                 </span>
                 <span className="block min-w-0 max-w-full md:text-left">
-                  <span className="block truncate text-[min(0.8125rem,3.6vw)] font-semibold leading-tight md:text-sm">{tabLabel}</span>
+                  <span className="block truncate text-[min(0.8125rem,3.6vw)] [&:lang(or)]:text-[min(0.8125rem,3.05vw)] font-semibold leading-tight md:text-sm">{tabLabel}</span>
                   {fact && (
                     <span
                       className={`block truncate text-[min(0.6875rem,3.2vw)] leading-tight md:text-xs ${
@@ -147,7 +147,7 @@ export const PanjikaFirstTiles: React.FC<TilesProps> = ({ language, onSelectSect
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const tile = 'flex min-w-0 min-h-[2.75rem] flex-col items-center text-center cursor-pointer transition-transform active:scale-95';
   const plate = 'flex h-12 w-12 items-center justify-center rounded-[1.0625rem] border border-dj-line bg-[#fff6e3] shadow-[0_4px_10px_rgba(60,20,0,0.16),inset_0_1px_0_rgba(255,255,255,0.8)] md:h-16 md:w-16';
-  const name = 'mt-1 block max-w-full truncate text-[min(0.8125rem,3.5vw)] font-semibold leading-tight md:text-sm';
+  const name = 'mt-1 block max-w-full truncate text-[min(0.8125rem,3.5vw)] [&:lang(or)]:text-[min(0.8125rem,3.05vw)] font-semibold leading-tight md:text-sm';
   return (
     <nav data-testid="panjika-mobile-hub-tabs" aria-label={L('ପାଞ୍ଜି ବିଭାଗ', 'पंचांग विभाग', 'Panchang sections')} className="grid grid-cols-5 gap-1">
       {PANJIKA_MOBILE_SECTIONS.filter((s) => s.id !== 'today').map((s) => {

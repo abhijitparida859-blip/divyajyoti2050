@@ -157,7 +157,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab, on
                     <Icon className="w-6 h-6 shrink-0" />
                   </>
                 )}
-                <span className={`text-[min(0.75rem,3.5vw)] leading-tight truncate max-w-full ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                <span className={`text-[min(0.75rem,3.5vw)] [&:lang(or)]:text-[min(0.6875rem,2.95vw)] leading-tight truncate max-w-full ${isActive ? 'font-semibold' : 'font-medium'}`}>
                   {pick(label)}
                 </span>
               </button>
