@@ -13,91 +13,63 @@ type Lang = 'or' | 'hi' | 'en';
 
 const NITI_I18N: Record<
   string,
-  { timeHi: string; timeEn: string; sevakaHi: string; sevakaEn: string }
+  { timeHi: string; timeEn: string }
 > = {
   dwaraphita: {
     timeHi: 'प्रातः 05:00',
     timeEn: '05:00 AM',
-    sevakaHi: 'भितरच्छ महापात्र, तलिच्छ महापात्र, गोच्छिकार',
-    sevakaEn: 'Bhitarchha Mahapatra, Talichha Mahapatra, Gochhikar',
   },
   mangala_alati: {
     timeHi: 'प्रातः 05:30',
     timeEn: '05:30 AM',
-    sevakaHi: 'भितरच्छ एवं पति महापात्र',
-    sevakaEn: 'Bhitarchha & Pati Mahapatra',
   },
   mailam: {
     timeHi: 'प्रातः 06:00',
     timeEn: '06:00 AM',
-    sevakaHi: 'पशुपालक सेवक, खुंटिया',
-    sevakaEn: 'Pashupalaka Sevaka, Khuntia',
   },
   abakasha: {
     timeHi: 'प्रातः 06:30',
     timeEn: '06:30 AM',
-    sevakaHi: 'सुआर बड़ु, अमुणिया सुआर, तलिच्छ',
-    sevakaEn: 'Suara Badu, Amunia Suara, Talichha',
   },
   roshahoma_surya: {
     timeHi: 'पूर्वाह्न 07:30',
     timeEn: '07:30 AM',
-    sevakaHi: 'देउल पुरोहित, पूजापंडा',
-    sevakaEn: 'Deula Purohita, Pujapanda',
   },
   dwarapala_puja: {
     timeHi: 'पूर्वाह्न 08:00',
     timeEn: '08:00 AM',
-    sevakaHi: 'पूजापंडा सेवक',
-    sevakaEn: 'Pujapanda Sevaka',
   },
   besha: {
     timeHi: 'पूर्वाह्न 08:15',
     timeEn: '08:15 AM',
-    sevakaHi: 'पशुपालक, सिंगारी',
-    sevakaEn: 'Pashupalaka, Singari',
   },
   gopal_ballav: {
     timeHi: 'पूर्वाह्न 09:00',
     timeEn: '09:00 AM',
-    sevakaHi: 'पूजापंडा, वल्लभ जोगाणिया',
-    sevakaEn: 'Pujapanda, Ballav Jogania',
   },
   sakala_dhupa: {
     timeHi: 'पूर्वाह्न 10:00',
     timeEn: '10:00 AM',
-    sevakaHi: '3 पूजापंडा (जगन्नाथ, बलभद्र व सुभद्रा हेतु)',
-    sevakaEn: '3 Pujapandas (for Jagannath, Balabhadra & Subhadra)',
   },
   bhogamandapa: {
     timeHi: 'पूर्वाह्न 11:30',
     timeEn: '11:30 AM',
-    sevakaHi: 'सुआर महापात्र, पूजापंडा',
-    sevakaEn: 'Suara Mahapatra, Pujapanda',
   },
   madhyanna_dhupa: {
     timeHi: 'अपराह्न 12:30',
     timeEn: '12:30 PM',
-    sevakaHi: 'पूजापंडा, पत्रीबड़ु, सुआरबड़ु',
-    sevakaEn: 'Pujapanda, Patribadu, Suarabadu',
   },
   sandhya_alati_dhupa: {
     timeHi: 'सायं 06:30 से 07:30',
     timeEn: '06:30 PM – 07:30 PM',
-    sevakaHi: 'तलिच्छ महापात्र, पूजापंडा',
-    sevakaEn: 'Talichha Mahapatra, Pujapanda',
   },
   badasimhara_besha: {
     timeHi: 'रात्रि 10:30',
     timeEn: '10:30 PM',
-    sevakaHi: 'सिंगारी, पशुपालक, विमानबड़ु',
-    sevakaEn: 'Singari, Pashupalaka, Bimanabadu',
   },
   pahuda: {
     timeHi: 'रात्रि 11:30',
     timeEn: '11:30 PM',
-    sevakaHi: 'भितरच्छ, खुंटिया, पति महापात्र',
-    sevakaEn: 'Bhitarchha, Khuntia, Pati Mahapatra',
   },
 };
 
@@ -471,20 +443,18 @@ const BESHA_I18N: Record<
 export function localizeSrimandirNiti(
   niti: SrimandirNiti,
   lang: Lang
-): { timeApprox: string; sevaka: string } {
+): { timeApprox: string } {
   if (lang === 'or') {
-    return { timeApprox: niti.timeApprox, sevaka: niti.sevakaOr };
+    return { timeApprox: niti.timeApprox };
   }
   const hit = NITI_I18N[niti.id];
   if (lang === 'hi') {
     return {
       timeApprox: hit?.timeHi || `क्रम ${niti.order}`,
-      sevaka: hit?.sevakaHi || 'श्रीमंदिर नियुक्त सेवक',
     };
   }
   return {
     timeApprox: hit?.timeEn || `Ritual #${niti.order}`,
-    sevaka: hit?.sevakaEn || 'Designated Srimandir Servitors',
   };
 }
 
