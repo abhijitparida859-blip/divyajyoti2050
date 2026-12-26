@@ -1,6 +1,6 @@
 // ============================================================================
 //  DAILY COMPLETE BHAGAVAD GITA SHLOKA ENGINE
-//  • 36 Authentic, Complete 4-Pada (2-Line) Shlokas spanning all key chapters
+//  • 54 complete 4-Pada (2-Line) Shlokas spanning all key chapters
 //  • Deterministic Daily Rotation by Absolute Civil Day (Future-Proof 1950–2100+)
 //  • Pure Trilingual Script Separation (Odia Sanskrit, Devanagari, Roman/English)
 // ============================================================================
@@ -23,7 +23,7 @@ export const DAILY_GITA_SHLOKAS: readonly DailyGitaShloka[] = [
     verse: 47,
     saOr: 'କର୍ମଣ୍ୟେବାଧିକାରସ୍ତେ ମା ଫଳେଷୁ କଦାଚନ।\nମା କର୍ମଫଳହେତୁର୍ଭୂର୍ମା ତେ ସଙ୍ଗୋଽସ୍ତ୍ୱକର୍ମଣି॥',
     saHi: 'कर्मण्येवाधिकारस्ते मा फलेषु कदाचन।\nमा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि॥',
-    saEn: 'Karmanye vadhikaraste ma phaleshu kadachana,\nMa karmaphalaheturbhur ma te sango’stvakarmaṇi.',
+    saEn: 'Karmanyevadhikaraste ma phaleshu kadachana,\nMa karmaphalaheturbhur ma te sango’stvakarmani.',
     meaningOr: 'କେବଳ କର୍ତ୍ତବ୍ୟ କର୍ମ କରିବାରେ ତୁମର ଅଧିକାର ଅଛି, ଫଳରେ କେବେ ନୁହେଁ। କର୍ମଫଳର ଆସକ୍ତି ରଖ ନାହିଁ ଏବଂ ଅକର୍ମଣ୍ୟତା ପ୍ରତି ମଧ୍ୟ ଆସକ୍ତ ହୁଅ ନାହିଁ।',
     meaningHi: 'तुम्हारा अधिकार केवल कर्तव्य कर्म करने में है, फल में कभी नहीं। तुम कर्मफल के हेतु मत बनो और अकर्मण्यता में भी तुम्हारी आसक्ति न हो।',
     meaningEn: 'You have a right to perform your prescribed duty alone, never to its fruits. Let not the fruit of action be your motive, nor let your attachment be to inaction.',
@@ -352,7 +352,7 @@ export const DAILY_GITA_SHLOKAS: readonly DailyGitaShloka[] = [
     chap: 16,
     verse: 3,
     saOr: 'ତେଜଃ କ୍ଷମା ଧୃତିଃ ଶୌଚମଦ୍ରୋହୋ ନାତିମାନିତା।\nଭବନ୍ତି ସମ୍ପଦଂ ଦୈବୀମଭିଜାତସ୍ୟ ଭାରତ॥',
-    saHi: 'तेजः क्षमा धृतिः शौचमद्रोहो नातिमानिता।\nभवन्ति सम्पदां दैवीमभिजातस्य भारत॥',
+    saHi: 'तेजः क्षमा धृतिः शौचमद्रोहो नातिमानिता।\nभवन्ति सम्पदं दैवीमभिजातस्य भारत॥',
     saEn: 'Tejah kshama dhritih shaucham adroho natimanita,\nBhavanti sampadam daivim abhijatasya bharata.',
     meaningOr: 'ହେ ଭାରତ! ତେଜ, କ୍ଷମା, ଧୈର୍ଯ୍ୟ, ପବିତ୍ରତା, ଅଦ୍ରୋହ ଏବଂ ନିରଭିମାନିତା — ଏସବୁ ଦୈବୀ ସମ୍ପଦଯୁକ୍ତ ଶ୍ରେଷ୍ଠ ମନୁଷ୍ୟଙ୍କ ସ୍ୱାଭାବିକ ଗୁଣ।',
     meaningHi: 'हे भारत! तेज, क्षमा, धैर्य, पवित्रता, किसी से द्वेष न करना और अभिमान का अभाव — ये दैवी संपदा वाले मनुष्य के सद्गुण हैं।',
@@ -411,7 +411,7 @@ export const DAILY_GITA_SHLOKAS: readonly DailyGitaShloka[] = [
   {
     chap: 2,
     verse: 71,
-    saOr: 'ବିହାୟ କାମନ୍ ଯଃ ସର୍ବାନ୍ ପୁମାଂଶ୍ଚରତି ନିଃସ୍ପୃହଃ।\nନିର୍ମମୋ ନିରହଙ୍କାରଃ ସ ଶାନ୍ତିମଧିଗଚ୍ଛତି॥',
+    saOr: 'ବିହାୟ କାମାନ୍ ଯଃ ସର୍ବାନ୍ ପୁମାଂଶ୍ଚରତି ନିଃସ୍ପୃହଃ।\nନିର୍ମମୋ ନିରହଙ୍କାରଃ ସ ଶାନ୍ତିମଧିଗଚ୍ଛତି॥',
     saHi: 'विहाय कामान्यः सर्वान्पुमांश्चरति निःस्पृहः।\nनिर्ममो निरहङ्कारः स शान्तिमधिगच्छति॥',
     saEn: 'Vihaya kaman yah sarvan pumansh charati nihsprihah,\nNirmamo nirahankarah sa shantim adhigachchhati.',
     meaningOr: 'ଯେ ସମସ୍ତ କାମନା ତ୍ୟାଗ କରି ମମତା ଓ ଅହଙ୍କାର ଶୂନ୍ୟ ହୋଇ ନିଷ୍କାମ ଭାବରେ ବିଚରଣ କରନ୍ତି, ସେ ପରମ ଶାନ୍ତି ପ୍ରାପ୍ତ କରନ୍ତି।',
@@ -421,7 +421,7 @@ export const DAILY_GITA_SHLOKAS: readonly DailyGitaShloka[] = [
   {
     chap: 3,
     verse: 8,
-    saOr: 'ନିୟତଂ କୁରୁ କର୍ମ ତ୍ୱଂ କର୍ମ ଜ୍ୟାୟୋ ହ୍ୟକର୍ମଣଃ।\nଶରୀରଯାତ୍ରାପି ଚ ତେ ନ ପ୍ରସିଧ୍ୟେଦକର୍ମଣଃ॥',
+    saOr: 'ନିୟତଂ କୁରୁ କର୍ମ ତ୍ୱଂ କର୍ମ ଜ୍ୟାୟୋ ହ୍ୟକର୍ମଣଃ।\nଶରୀରଯାତ୍ରାପି ଚ ତେ ନ ପ୍ରସିଦ୍ଧ୍ୟେଦକର୍ମଣଃ॥',
     saHi: 'नियतं कुरु कर्म त्वं कर्म ज्यायो ह्यकर्मणः।\nशरीरयात्रापि च ते न प्रसिद्ध्येदकर्मणः॥',
     saEn: 'Niyatam kuru karma tvam karma jyayo hy akarmanah,\nSharira-yatrapi cha te na prasiddhyed akarmanah.',
     meaningOr: 'ନିଜ କର୍ତ୍ତବ୍ୟ କର୍ମ ନିୟମିତ କର, କାରଣ ଅକର୍ମଠାରୁ କର୍ମ ଶ୍ରେଷ୍ଠ। କର୍ମ ନ କଲେ ତୁମର ଶରୀର ନିର୍ବାହ ମଧ୍ୟ ସମ୍ଭବ ହେବ ନାହିଁ।',
@@ -513,7 +513,7 @@ export const DAILY_GITA_SHLOKAS: readonly DailyGitaShloka[] = [
     verse: 29,
     saOr: 'ସମୋଽହଂ ସର୍ବଭୂତେଷୁ ନ ମେ ଦ୍ୱେଷ୍ୟୋଽସ୍ତି ନ ପ୍ରିୟଃ।\nଯେ ଭଜନ୍ତି ତୁ ମାଂ ଭକ୍ତ୍ୟା ମୟି ତେ ତେଷୁ ଚାପ୍ୟହମ୍॥',
     saHi: 'समोऽहं सर्वभूतेषु न मे द्वेष्योऽस्ति न प्रियः।\nये भजन्ति तु मां भक्त्या मयि ते तेषु चाप्यहम्॥',
-    saEn: 'Samo ham sarva-bhuteshu na me dveshyo sti na priyah,\nYe bhajanti tu mam bhaktya mayi te teshu chapy aham.',
+    saEn: 'Samo’ham sarva-bhuteshu na me dveshyo’sti na priyah,\nYe bhajanti tu mam bhaktya mayi te teshu chapy aham.',
     meaningOr: 'ମୁଁ ସମସ୍ତ ପ୍ରାଣୀଙ୍କ ପ୍ରତି ସମାନ — ମୋର କେହି ଦ୍ୱେଷୀ କିମ୍ବା ପକ୍ଷପାତୀ ନାହାନ୍ତି। କିନ୍ତୁ ଯେ ଭକ୍ତିରେ ମୋତେ ଭଜନ୍ତି, ସେ ମୋ ଠାରେ ଓ ମୁଁ ତାଙ୍କ ଠାରେ ରହେ।',
     meaningHi: 'मैं समस्त प्राणियों में समभाव से स्थित हूँ, न मेरा कोई द्वेषी है न पक्षपाती; पर जो प्रेमभक्ति से मुझे भजते हैं वे मुझमें और मैं उनमें निवास करता हूँ।',
     meaningEn: 'I am equal toward all beings; none is hated or favored by Me. Yet those who worship Me with devotion dwell in Me, and I dwell in them.',
@@ -531,7 +531,7 @@ export const DAILY_GITA_SHLOKAS: readonly DailyGitaShloka[] = [
   {
     chap: 12,
     verse: 12,
-    saOr: 'ଶ୍ରେୟୋ ହି ଜ୍ଞାନମଭ୍ୟାସାତ୍ ଜ୍ଞାନାଦ୍ ଧ୍ୟାନଂ ବିଶିଷ୍ୟତେ।\nଧ୍ୟାନାତ୍ କର୍ମଫଳତ୍ୟାଗସ୍ତ୍ୟାଗାଚ୍ଛାନ୍ତିରନନ୍ତରମ୍॥',
+    saOr: 'ଶ୍ରେୟୋ ହି ଜ୍ଞାନମଭ୍ୟାସାଜ୍ଜ୍ଞାନାଦ୍ଧ୍ୟାନଂ ବିଶିଷ୍ୟତେ।\nଧ୍ୟାନାତ୍ କର୍ମଫଳତ୍ୟାଗସ୍ତ୍ୟାଗାଚ୍ଛାନ୍ତିରନନ୍ତରମ୍॥',
     saHi: 'श्रेयो हि ज्ञानमभ्यासाज्ज्ञानाद्ध्यानं विशिष्यते।\nध्यानात्कर्मफलत्यागस्त्यागाच्छान्तिरनन्तरम्॥',
     saEn: 'Shreyo hi jnanam abhyasaj jnanad dhyanam vishishyate,\nDhyanat karma-phala-tyagas tyagach chhantir anantaram.',
     meaningOr: 'ଅଭ୍ୟାସଠାରୁ ଜ୍ଞାନ ଶ୍ରେଷ୍ଠ, ଜ୍ଞାନଠାରୁ ଧ୍ୟାନ ଶ୍ରେଷ୍ଠ ଏବଂ ଧ୍ୟାନଠାରୁ କର୍ମଫଳର ତ୍ୟାଗ ଶ୍ରେଷ୍ଠ — କାରଣ ତ୍ୟାଗରୁ ତୁରନ୍ତ ପରମ ଶାନ୍ତି ମିଳେ।',
