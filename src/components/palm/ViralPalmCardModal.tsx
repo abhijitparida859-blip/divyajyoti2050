@@ -67,7 +67,7 @@ const CARD_THEMES: Record<ViralPalmTheme, { top: string; mid: string; bot: strin
 };
 
 export const ViralPalmCardModal: React.FC<Props> = ({ reading, open, onClose, nativeName, handLabel, shapeLabel, summary, lines, sourcesLine, dateLabel, palmPhotoUrl }) => {
-  const { language, formatNumber } = useI18n();
+  const { language } = useI18n();
   const L = (or: string, hi: string, en: string) => (language === 'or' ? or : language === 'hi' ? hi : en);
   const [theme, setTheme] = useState<ViralPalmTheme>('gold');
   const [dataUrl, setDataUrl] = useState('');
@@ -143,7 +143,7 @@ export const ViralPalmCardModal: React.FC<Props> = ({ reading, open, onClose, na
       ctx.fillStyle = '#ffffff';
       fit(nativeName.trim() || L('ମୋ ହାତ', 'मेरी हथेली', 'My palm'), W / 2, 234, safe - 160, 50, 800, serif);
       ctx.fillStyle = '#e2e8f0';
-      fit(`${handLabel} · ${formatNumber(dateLabel)}`, W / 2, 280, safe - 160, 28, 600, sans);
+      fit(`${handLabel} · ${dateLabel}`, W / 2, 280, safe - 160, 28, 600, sans);
 
       if (palmPhotoUrl) {
         const p = await loadImg(palmPhotoUrl);
@@ -218,11 +218,11 @@ export const ViralPalmCardModal: React.FC<Props> = ({ reading, open, onClose, na
     return () => {
       cancelled = true;
     };
-    // L / formatNumber follow `language`.
+    // L follows `language`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, theme, nativeName, handLabel, shapeLabel, summary, lines, sourcesLine, dateLabel, palmPhotoUrl, language, reading]);
 
-  const fileName = `DivyaJyoti_Palm_${dateLabel}.png`;
+  const fileName = `DivyaJyoti_Palm_${reading.date}.png`;
   const caption = `${L('ମୋ ହାତର ପଢ଼ା (ସାମୁଦ୍ରିକ ପରମ୍ପରା)', 'मेरी हथेली की पढ़ाई (सामुद्रिक परंपरा)', 'My palm reading (Samudrika tradition)')}\n${APP_PLAY_STORE_URL}`;
 
   return (

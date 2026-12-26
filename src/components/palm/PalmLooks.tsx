@@ -73,7 +73,7 @@ export const PalmStageProvider: React.FC<{ look: PalmLook | null; reading: PalmR
 };
 
 /** Name tags over the mounts the user picked; each keeps clear of the ones beside it. */
-const Tags = React.forwardRef<{ place: (at: (k: ParvatKey) => Placed) => void }, { language: Language; look: PalmLook; reading: PalmReading; onTap?: (f: PalmFocus) => void }>(({ language, look, reading, onTap }, ref) => {
+const Tags = React.forwardRef<{ place: (at: (k: ParvatKey) => Placed) => void }, { language: Language; look: PalmLook; reading: PalmReading; top: number; onTap?: (f: PalmFocus) => void }>(({ language, look, reading, top, onTap }, ref) => {
   const els = useRef(new Map<ParvatKey, HTMLButtonElement>());
   const keys = PARVAT_KEYS.filter((k) => mountLevel(reading, k));
   const last = useRef<((k: ParvatKey) => Placed) | null>(null);
@@ -86,12 +86,24 @@ const Tags = React.forwardRef<{ place: (at: (k: ParvatKey) => Placed) => void },
       const w = el!.offsetWidth;
       const h = el!.offsetHeight;
       const wide = el!.parentElement?.clientWidth ?? 360;
-      const x = Math.max(w / 2 + 4, Math.min(wide - w / 2 - 4, p.x));
+      const inside = (v: number) => Math.max(w / 2 + 4, Math.min(wide - w / 2 - 4, v));
+      let x = inside(p.x);
       let y = p.y - (look === 'dweep' ? 14 : 20);
+      const hitAt = (cx: number) => done.find((d) => cx - w / 2 < d.r + 3 && cx + w / 2 > d.l - 3 && y - h < d.b && y > d.t);
       for (let i = 0; i < 6; i++) {
-        const hit = done.find((d) => x - w / 2 < d.r + 3 && x + w / 2 > d.l - 3 && y - h < d.b && y > d.t);
+        const hit = hitAt(x);
         if (!hit) break;
         y = hit.t - 3;
+      }
+      if (y - h < top) {
+        // no room above (small phone, very large letters): under the name of the reading, moved to the nearest free side
+        y = top + h;
+        for (let d = 0; d < wide; d += 6) {
+          const free = [p.x - d, p.x + d].map(inside).find((v) => !hitAt(v));
+          if (free === undefined) continue;
+          x = free;
+          break;
+        }
       }
       done.push({ l: x - w / 2, r: x + w / 2, t: y - h, b: y });
       el!.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${(y - h).toFixed(1)}px)`;
@@ -170,7 +182,7 @@ export const PalmPicture: React.FC<{
   if (look === 'pothi' || flat) return <FlatHand language={language} ink={look === 'pothi' ? 'etch' : 'glass'} reading={reading} hand={reading?.hand ?? hand} view={view} labels={look === 'pothi' && tags} onTap={onTap} />;
   return (
     <div ref={el} data-testid="palm-picture" data-look={look} className="absolute inset-0 overflow-hidden">
-      {tags && reading && stage && <Tags ref={tagRef} language={language} look={look} reading={reading} onTap={onTap} />}
+      {tags && reading && stage && <Tags ref={tagRef} language={language} look={look} reading={reading} top={top} onTap={onTap} />}
     </div>
   );
 };

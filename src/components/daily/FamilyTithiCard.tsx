@@ -1,13 +1,13 @@
 // The family's Tithi dates of one year on one card (picture or A4 PDF), drawn from the same list as
 // "Family Tithi dates" — the only family list in the app. The dates come from the app's engine
-// (calculateVedicTithiAnniversary) at the saved place; a year before the event itself is left out.
+// (vedicTithiAnniversaries) at the saved place; a year before the event itself is left out.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Crown, Download, Image as ImageIcon, PlayCircle, Printer, Share2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { formatPlanPrice, getPlanBySku } from '../../core/commerce/plans';
-import { calculateVedicTithiAnniversary } from '../../core/panjika/tithiAnniversaryEngine';
+import { vedicTithiAnniversaries } from '../../core/panjika/tithiAnniversaryEngine';
 import { getStateTrilingualName } from '../../core/panjika/indianStateFestivals';
 import { formatGitaReference, getDailyGitaShloka } from '../../core/panjika/daily_gita_shlokas';
 import type { StatusPosterTheme } from '../../core/social/royalWishCatalog';
@@ -36,7 +36,7 @@ const primaryClass =
 export function familyCardRows(entries: readonly TithiYaadEntry[], year: number, place: DailyPlace, lang: 'or' | 'hi' | 'en'): FamilyPatrikaRow[] {
   const rows: FamilyPatrikaRow[] = [];
   for (const e of entries) {
-    const res = calculateVedicTithiAnniversary({
+    for (const res of vedicTithiAnniversaries({
       mode: e.kind === 'shraddha' ? 'shraddha' : 'janmatithi',
       sourceDateStr: e.sourceDateStr,
       targetYear: year,
@@ -44,18 +44,19 @@ export function familyCardRows(entries: readonly TithiYaadEntry[], year: number,
       lon: place.lon,
       editionId: place.editionId,
       stateEn: place.stateEn,
-    });
-    if (!res || res.matchedDateStr <= e.sourceDateStr) continue;
-    rows.push({
-      id: e.id,
-      name: e.relation?.trim() ? `${e.name} (${e.relation.trim()})` : e.name,
-      mode: e.kind,
-      sourceDateStr: e.sourceDateStr,
-      matchedDateStr: res.matchedDateStr,
-      lunarMonthLabel: res.lunarMonthLabel[lang],
-      tithiLabel: res.tithiLabel[lang],
-      observanceWindow: res.observanceWindow[lang],
-    });
+    })) {
+      if (res.matchedDateStr <= e.sourceDateStr) continue;
+      rows.push({
+        id: e.id,
+        name: e.relation?.trim() ? `${e.name} (${e.relation.trim()})` : e.name,
+        mode: e.kind,
+        sourceDateStr: e.sourceDateStr,
+        matchedDateStr: res.matchedDateStr,
+        lunarMonthLabel: res.lunarMonthLabel[lang],
+        tithiLabel: res.tithiLabel[lang],
+        observanceWindow: res.observanceWindow[lang],
+      });
+    }
   }
   return rows.sort((a, b) => (a.matchedDateStr < b.matchedDateStr ? -1 : 1));
 }

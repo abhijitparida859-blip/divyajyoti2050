@@ -10,13 +10,17 @@
 //       table of contents (Part I lines, Part II shape of the hand and mounts).
 // - No age, illness, death or children's lifespan, even where an old book has it: such
 //   passages are named as left out, never shown.
-// - No invented Sanskrit verse. The five-element hand names are the app's own grouping of a
+// - No invented Sanskrit verse. The element names of the hand are the app's own grouping of a
 //   measured ratio and say so.
 import type { HastaType, ParvatKey, RekhaKey } from './palmShastra1';
 
 export type PalmLang = 'or' | 'hi' | 'en';
 export type Tri = { or: string; hi: string; en: string };
 export const pick = (lang: PalmLang, t: Tri) => (lang === 'or' ? t.or : lang === 'hi' ? t.hi : t.en);
+
+/** Numbers in the digits of the language. */
+export const palmDigits = (lang: PalmLang, x: number | string): string =>
+  lang === 'en' ? String(x) : String(x).replace(/[0-9]/g, d => (lang === 'or' ? '୦୧୨୩୪୫୬୭୮୯' : '०१२३४५६७८९')[Number(d)]);
 
 export type PalmSourceId = 'bs' | 'cheiro' | 'app';
 
@@ -32,7 +36,7 @@ export const PALM_BOOKS: PalmSourceBook[] = [
     name: { or: 'ବୃହତ୍ ସଂହିତା (ବରାହମିହିର)', hi: 'बृहत् संहिता (वराहमिहिर)', en: 'Brihat Samhita (Varahamihira)' },
     detail: {
       or: 'ଅଧ୍ୟାୟ ୬୯ ଓ ୭୦ · ଇଂରାଜୀ ଅନୁବାଦ: ଏନ୍. ଚିଦମ୍ବରମ୍ ଆୟର୍ (୧୮୮୪)',
-      hi: 'अध्याय 69 और 70 · अंग्रेज़ी अनुवाद: एन. चिदंबरम अय्यर (1884)',
+      hi: 'अध्याय ६९ और ७० · अंग्रेज़ी अनुवाद: एन. चिदंबरम अय्यर (१८८४)',
       en: 'Chapters 69 and 70 · English translation: N. Chidambaram Iyer (1884)',
     },
   },
@@ -41,7 +45,7 @@ export const PALM_BOOKS: PalmSourceBook[] = [
     name: { or: 'କାଇରୋ: “Palmistry for All”', hi: 'कीरो: “Palmistry for All”', en: 'Cheiro: “Palmistry for All”' },
     detail: {
       or: '୧୯୧୬ ର ପଶ୍ଚିମୀ ହସ୍ତରେଖା ପୁସ୍ତକ · ସୂର୍ଯ୍ୟ, ବୁଧ, ବିବାହ ରେଖା ଓ ପର୍ବତର ଅର୍ଥ ଏଠାରୁ',
-      hi: '1916 की पश्चिमी हस्तरेखा पुस्तक · सूर्य, बुध, विवाह रेखा और पर्वतों के अर्थ यहीं से',
+      hi: '१९१६ की पश्चिमी हस्तरेखा पुस्तक · सूर्य, बुध, विवाह रेखा और पर्वतों के अर्थ यहीं से',
       en: 'Western palmistry book of 1916 · meanings of the Sun, Mercury and marriage lines and of the mounts',
     },
   },
@@ -65,14 +69,14 @@ const cheiro = (part: 1 | 2, ch: string, title: string): PalmRef => ({
   src: 'cheiro',
   where: {
     or: `ଭାଗ ${part === 1 ? '୧' : '୨'}, ଅଧ୍ୟାୟ ${ch} · ${title}`,
-    hi: `भाग ${part}, अध्याय ${ch} · ${title}`,
+    hi: `भाग ${palmDigits('hi', part)}, अध्याय ${ch} · ${title}`,
     en: `Part ${part === 1 ? 'I' : 'II'}, ch. ${ch} · ${title}`,
   },
 });
 
 const bs = (verses: string): PalmRef => ({
   src: 'bs',
-  where: { or: `ଶ୍ଳୋକ ${verses}`, hi: `श्लोक ${verses}`, en: `verse ${verses}` },
+  where: { or: `ଶ୍ଳୋକ ${palmDigits('or', verses)}`, hi: `श्लोक ${palmDigits('hi', verses)}`, en: `verse ${verses}` },
 });
 
 /** Short line of the book and place, e.g. "Cheiro · Part I, ch. II · …". */
@@ -80,7 +84,7 @@ export function refLabel(lang: PalmLang, ref: PalmRef): string {
   const book = PALM_BOOKS.find(b => b.id === ref.src);
   const short =
     ref.src === 'cheiro'
-      ? pick(lang, { or: 'କାଇରୋ (୧୯୧୬)', hi: 'कीरो (1916)', en: 'Cheiro (1916)' })
+      ? pick(lang, { or: 'କାଇରୋ (୧୯୧୬)', hi: 'कीरो (१९१६)', en: 'Cheiro (1916)' })
       : ref.src === 'bs'
       ? pick(lang, { or: 'ବୃହତ୍ ସଂହିତା', hi: 'बृहत् संहिता', en: 'Brihat Samhita' })
       : book
@@ -303,9 +307,9 @@ export const HASTA_SHAPE: Record<HastaType, { name: Tri; shape: Tri }> = {
 };
 
 export const HASTA_NOTE: Tri = {
-  or: 'ପାଞ୍ଚ ତତ୍ତ୍ୱର ନାମ ଆପ୍ ନିଜେ ଦେଇଛି, ହାତର ଲମ୍ବ ଓ ଓସାରର ଅନୁପାତରୁ। ପୁରୁଣା ଭାରତୀୟ ଗ୍ରନ୍ଥରେ ଏହି ବିଭାଜନ ନାହିଁ। କାଇରୋ ସାତ ପ୍ରକାର ହାତ ଗଣନ୍ତି।',
-  hi: 'पाँच तत्वों के नाम ऐप ने खुद दिए हैं, हाथ की लंबाई और चौड़ाई के अनुपात से। पुराने भारतीय ग्रंथों में यह बाँट नहीं है। कीरो हाथ के सात प्रकार गिनते हैं।',
-  en: 'The five element names are the app’s own, given from the hand’s length to width ratio. The old Indian books have no such grouping. Cheiro counts seven types of hand.',
+  or: 'ଏହି ତତ୍ତ୍ୱର ନାମ ଆପ୍ ନିଜେ ଦେଇଛି, ହାତର ଲମ୍ବ ଓ ଓସାରର ଅନୁପାତରୁ। ପୁରୁଣା ଭାରତୀୟ ଗ୍ରନ୍ଥରେ ଏହି ବିଭାଜନ ନାହିଁ। କାଇରୋ ସାତ ପ୍ରକାର ହାତ ଗଣନ୍ତି।',
+  hi: 'तत्वों के ये नाम ऐप ने खुद दिए हैं, हाथ की लंबाई और चौड़ाई के अनुपात से। पुराने भारतीय ग्रंथों में यह बाँट नहीं है। कीरो हाथ के सात प्रकार गिनते हैं।',
+  en: 'These element names are the app’s own, given from the hand’s length to width ratio. The old Indian books have no such grouping. Cheiro counts seven types of hand.',
 };
 export const HASTA_REF: PalmRef = cheiro(2, 'I', 'The Shape of the Hands');
 export const THUMB_REF: PalmRef = cheiro(2, 'II', 'The Thumb');
@@ -413,7 +417,7 @@ export const FIGURE_NAME: Record<string, Tri> = Object.fromEntries(BS_HAND_FIGUR
 
 export const BS_LEFT_OUT: Tri = {
   or: 'ବୃହତ୍ ସଂହିତା ୭୦.୧୩–୧୪ ରେ ଆୟୁ ଓ ସନ୍ତାନଙ୍କ ଆୟୁର କଥା ଅଛି। ତାହା ଆମେ ଦେଖାଉ ନାହିଁ।',
-  hi: 'बृहत् संहिता 70.13–14 में आयु और संतान की आयु की बातें हैं। उन्हें हम नहीं दिखाते।',
+  hi: 'बृहत् संहिता ७०.१३–१४ में आयु और संतान की आयु की बातें हैं। उन्हें हम नहीं दिखाते।',
   en: 'Brihat Samhita 70.13–14 speaks of lifespan and of children’s lifespan. We do not show those.',
 };
 
@@ -439,7 +443,7 @@ export const PALM_NOTICE: Tri[] = [
 
 export const PALM_NEVER: Tri[] = [
   { or: 'ଆୟୁ, ରୋଗ ବା ମୃତ୍ୟୁର କଥା', hi: 'आयु, बीमारी या मृत्यु की बात', en: 'Lifespan, illness or death' },
-  { or: '“୧୦୦% ଠିକ୍” ବା “ନିଶ୍ଚୟ ହେବ”', hi: '“100% सही” या “पक्का होगा”', en: '“100% accurate” or “this will surely happen”' },
+  { or: '“୧୦୦% ଠିକ୍” ବା “ନିଶ୍ଚୟ ହେବ”', hi: '“१००% सही” या “पक्का होगा”', en: '“100% accurate” or “this will surely happen”' },
   { or: 'ଗ୍ରନ୍ଥରେ ନ ଥିବା କୌଣସି କଥା', hi: 'ग्रंथ में न लिखी कोई बात', en: 'Anything that is not in the books' },
 ];
 
