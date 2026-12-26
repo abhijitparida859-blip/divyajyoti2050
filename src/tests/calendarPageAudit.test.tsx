@@ -79,6 +79,13 @@ describe('Good days', () => {
     expect(out).not.toContain('Very good');
     expect(out).not.toContain('Best days first');
     expect(out).not.toContain('muhurta-finder-fit'); // the birth Rashi is not known
+    expect(out).toContain('Wedding days follow the Odia almanac rule');
+  });
+
+  it('a good time across midnight keeps AM or PM on both ends (Kochi, 2 Feb 2027)', () => {
+    const out = html('en', <MuhurtaFinderPanel lat={9.93} lon={76.27} defaultYear={2027} defaultMonth={1} allFree />);
+    expect(out).toContain('09:21 AM – 06:47 AM (ends on date 3)');
+    expect(out).toContain('Printed Kerala almanacs keep other rules');
   });
 });
 

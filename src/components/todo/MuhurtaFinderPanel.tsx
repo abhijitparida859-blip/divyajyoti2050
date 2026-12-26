@@ -173,7 +173,7 @@ export const MuhurtaFinderPanel: React.FC<Props> = ({
   const [shown, setShown] = useState(FIRST_DAYS);
   useEffect(() => setShown(FIRST_DAYS), [result]);
 
-  const ruleNote = isTraditionEvent(eventType) ? null : ruleNoteFor(DAY_LIST_KIND[eventType], resolveStateFromCoordinatesSync(lat, lon));
+  const ruleNote = isTraditionEvent(eventType) ? null : ruleNoteFor(DAY_LIST_KIND[eventType], resolveStateFromCoordinatesSync(lat, lon) ?? '');
 
   /** Where the days come from; above the list for gold, travel and savings. */
   const listNote = (
