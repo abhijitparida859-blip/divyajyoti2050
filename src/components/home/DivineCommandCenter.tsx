@@ -186,7 +186,7 @@ export const DivineCommandCenter: React.FC<Props> = React.memo(({ panjika, tomor
       key: 'yama',
       win: panjika.muhurtas.yamaganda,
       good: false,
-      label: L('ୟମଗଣ୍ଡ କାଳ', 'यमगण्ड काल', 'Yamaganda'),
+      label: L('ଯମଗଣ୍ଡ କାଳ', 'यमगण्ड काल', 'Yamaganda'),
       subLabel: L('ଯାତ୍ରା ଓ ମଙ୍ଗଳ ବର୍ଜନ', 'यात्रा व मंगल वर्जित', 'Inauspicious Period'),
       status: 'done',
       remainingMs: 0,

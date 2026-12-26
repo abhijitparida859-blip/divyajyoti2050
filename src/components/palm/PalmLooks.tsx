@@ -8,6 +8,7 @@ import { PALM_LOOKS, type PalmLook } from '../../core/palm/palmLook';
 import { useSkyTopBar } from '../jataka/look/useSkyTopBar';
 import type { ParvatKey } from './palmShastra1';
 import { HAND_LABEL, LEVEL_LABEL, mountLevel, ORIGIN_LABEL, PARVAT_KEYS, type PalmHand, type PalmReading } from './palmReading';
+import { ResultButton } from './PalmResultTool';
 import { MOUNT_NAME, pick, type Tri } from './palmSources';
 import { PalmTrustCard, type PalmHubId } from './PalmPhoneHome';
 import { FlatHand } from './look/FlatHand';
@@ -298,7 +299,7 @@ export const LookWelcome: React.FC<LookWelcomeProps> = ({ language, look, hand, 
           <div className="grid grid-cols-2 gap-2">
             <button type="button" data-testid="palm-start-gallery" disabled={busy} onClick={onGallery} className={second}>
               <ImageIcon className="h-[1.125rem] w-[1.125rem] shrink-0 text-dj-accent" aria-hidden="true" />
-              {busy ? t({ or: 'ଫଟୋ ପଢ଼ାଯାଉଛି…', hi: 'फोटो पढ़ी जा रही है…', en: 'Reading…' }) : t({ or: 'ଗ୍ୟାଲେରୀ ଫଟୋ', hi: 'गैलरी से फोटो', en: 'From gallery' })}
+              {busy ? t({ or: 'ଫଟୋ ପଢ଼ାଯାଉଛି…', hi: 'फोटो पढ़ी जा रही है…', en: 'Reading…' }) : t({ or: 'ଗ୍ୟାଲେରି ଫଟୋ', hi: 'गैलरी से फोटो', en: 'From gallery' })}
             </button>
             <button type="button" data-testid="palm-start-manual" disabled={busy} onClick={onManual} className={second}>
               <PenLine className="h-[1.125rem] w-[1.125rem] shrink-0 text-dj-accent" aria-hidden="true" />
@@ -350,6 +351,7 @@ export interface LookHomeProps {
   otherKept: boolean;
   onLook: (l: PalmLook) => void;
   onOpenHub: (id: PalmHubId) => void;
+  onResult: () => void;
   onTap: (f: PalmFocus) => void;
   onPdf: () => void;
   onCard: () => void;
@@ -359,7 +361,7 @@ export interface LookHomeProps {
   on3D: () => void;
 }
 
-export const LookHome: React.FC<LookHomeProps> = ({ language, look, reading, name, dateLabel, summary, hubFacts, arrive, otherKept, onLook, onOpenHub, onTap, onPdf, onCard, onNewScan, onOther, onSwapHand, on3D }) => {
+export const LookHome: React.FC<LookHomeProps> = ({ language, look, reading, name, dateLabel, summary, hubFacts, arrive, otherKept, onLook, onOpenHub, onResult, onTap, onPdf, onCard, onNewScan, onOther, onSwapHand, on3D }) => {
   const [foot, footH] = useHeight();
   const [strip, stripH] = useHeight();
   const six = useSix(look === 'graha');
@@ -415,6 +417,7 @@ export const LookHome: React.FC<LookHomeProps> = ({ language, look, reading, nam
                 {t({ or: 'ନୂଆ ସ୍କାନ୍', hi: 'नया स्कैन', en: 'New scan' })}
               </button>
             </div>
+            <ResultButton lang={language} reading={reading} onOpen={onResult} />
             <div data-testid="palm-hub-grid" className={`dj-palm-hubs grid ${look === 'graha' && six ? 'dj-palm-arc grid-cols-6' : 'grid-cols-3 gap-2'}`}>
               {HUB.map((h, i) => (
                 <button key={h.id} type="button" data-testid={`palm-hub-${h.id}`} data-hub={h.id} onClick={() => onOpenHub(h.id)} style={{ '--i': i } as React.CSSProperties} className="dj-palm-hub flex min-w-0 flex-col items-center justify-center gap-0.5 text-center text-[0.8125rem] font-bold leading-tight cursor-pointer active:scale-[0.97]">
@@ -432,6 +435,7 @@ export const LookHome: React.FC<LookHomeProps> = ({ language, look, reading, nam
         </div>
       </section>
       <div className="mx-auto w-full max-w-xl space-y-3 px-2.5 pb-4 pt-1">
+        <ResultButton lang={language} reading={reading} onOpen={onResult} peek />
         <div data-testid="palm-quick-row" className="grid grid-cols-3 gap-2">
           {[
             { id: 'pdf', icon: FileText, label: 'PDF', on: onPdf },

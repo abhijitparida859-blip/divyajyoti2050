@@ -1,5 +1,5 @@
 // WhatsApp card of a palm reading (1080 × 1350). It shows only what the reading holds: the
-// hand as an old engraving with what was picked beside it, what was seen on three main lines, plain counts, the books the meanings come from and
+// hand as an old engraving with what was picked beside it, three sentences of the books about it, plain counts, the books the meanings come from and
 // one line that palm reading is a tradition. No verdict, no yoga, no stamp of approval.
 import React, { useEffect, useState } from 'react';
 import { MessageCircle, Download } from 'lucide-react';
@@ -16,7 +16,8 @@ export type ViralPalmTheme = 'gold' | 'indigo' | 'emerald';
 
 export interface PalmCardLine {
   title: string;
-  seen: string;
+  /** What the book says about it. */
+  says: string;
 }
 
 interface Props {
@@ -131,35 +132,35 @@ export const ViralPalmCardModal: React.FC<Props> = ({ reading, open, onClose, na
       if (logo) {
         ctx.save();
         ctx.beginPath();
-        ctx.arc(W / 2, 92, 40, 0, Math.PI * 2);
+        ctx.arc(W - 122, 112, 50, 0, Math.PI * 2);
         ctx.clip();
-        ctx.drawImage(logo, W / 2 - 40, 52, 80, 80);
+        ctx.drawImage(logo, W - 172, 62, 100, 100);
         ctx.restore();
       }
       const safe = W - 180;
       ctx.textAlign = 'center';
       ctx.fillStyle = pal.accent;
-      fit(L('ସାମୁଦ୍ରିକ ପରମ୍ପରା · ହସ୍ତରେଖା', 'सामुद्रिक परंपरा · हस्तरेखा', 'Samudrika tradition · Palm reading'), W / 2, 172, safe - 160, 28, 700, sans);
+      fit(L('ସାମୁଦ୍ରିକ ପରମ୍ପରା · ହସ୍ତରେଖା', 'सामुद्रिक परंपरा · हस्तरेखा', 'Samudrika tradition · Palm reading'), W / 2, 84, safe - 170, 28, 700, sans);
       ctx.fillStyle = '#ffffff';
-      fit(nativeName.trim() || L('ମୋ ହାତ', 'मेरी हथेली', 'My palm'), W / 2, 234, safe - 160, 50, 800, serif);
+      fit(nativeName.trim() || L('ମୋ ହାତ', 'मेरी हथेली', 'My palm'), W / 2, 144, safe - 170, 48, 800, serif);
       ctx.fillStyle = '#e2e8f0';
-      fit(`${handLabel} · ${dateLabel}`, W / 2, 280, safe - 160, 28, 600, sans);
+      fit(`${handLabel} · ${dateLabel}`, W / 2, 190, safe - 170, 28, 600, sans);
 
       if (palmPhotoUrl) {
         const p = await loadImg(palmPhotoUrl);
         if (p) {
           ctx.save();
           ctx.beginPath();
-          ctx.roundRect(72, 72, 160, 212, 18);
+          ctx.roundRect(72, 50, 112, 148, 16);
           ctx.clip();
-          const k = Math.max(160 / p.width, 212 / p.height);
-          ctx.drawImage(p, 72 + (160 - p.width * k) / 2, 72 + (212 - p.height * k) / 2, p.width * k, p.height * k);
+          const k = Math.max(112 / p.width, 148 / p.height);
+          ctx.drawImage(p, 72 + (112 - p.width * k) / 2, 50 + (148 - p.height * k) / 2, p.width * k, p.height * k);
           ctx.restore();
         }
       }
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(72, 308, W - 144, 672, 28);
+      ctx.roundRect(72, 216, W - 144, 636, 28);
       ctx.fillStyle = '#f8e9c6';
       ctx.fill();
       ctx.strokeStyle = pal.edge;
@@ -167,7 +168,7 @@ export const ViralPalmCardModal: React.FC<Props> = ({ reading, open, onClose, na
       ctx.stroke();
       ctx.clip();
       try {
-        await paintLabelledHand(ctx, reading, language, 92, 320, W - 184, 648, 27);
+        await paintLabelledHand(ctx, reading, language, 92, 224, W - 184, 620, 25);
       } catch {
         /* without the picture the card still has its words */
       }
@@ -176,16 +177,32 @@ export const ViralPalmCardModal: React.FC<Props> = ({ reading, open, onClose, na
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = '#ffffff';
-      fit([shapeLabel, summary].filter(Boolean).join(' · '), W / 2, 1026, W - 160, 30, 700, sans);
-      const seen = lines.slice(0, 3);
-      const each = (W - 144 - 16 * (seen.length - 1)) / Math.max(1, seen.length);
-      seen.forEach((ln, i) => {
-        const bx = 72 + i * (each + 16);
-        box(bx, 1048, each, 84);
+      fit([shapeLabel, summary].filter(Boolean).join(' · '), W / 2, 892, W - 160, 28, 700, sans);
+      // Name on the left, the sentence beside it in two lines; a longer one gets smaller letters, never a cut
+      const rows = (text: string, maxW: number): string[] => {
+        const out: string[] = [];
+        for (const w of text.split(' ')) {
+          const cur = out[out.length - 1];
+          if (cur !== undefined && ctx.measureText(`${cur} ${w}`).width <= maxW) out[out.length - 1] = `${cur} ${w}`;
+          else out.push(w);
+        }
+        return out;
+      };
+      lines.slice(0, 3).forEach((ln, i) => {
+        const by = 912 + i * 76;
+        box(72, by, W - 144, 68);
+        ctx.textAlign = 'left';
         ctx.fillStyle = pal.accent;
-        fit(ln.title, bx + each / 2, 1084, each - 24, 28, 800, sans);
+        fit(ln.title, 94, by + 42, 216, 26, 800, sans);
         ctx.fillStyle = '#f1f5f9';
-        fit(ln.seen, bx + each / 2, 1118, each - 24, 26, 500, sans);
+        let size = 25;
+        let text = [ln.says];
+        for (; size > 17; size--) {
+          ctx.font = `600 ${size}px ${sans}`;
+          text = rows(ln.says, W - 144 - 270);
+          if (text.length <= 2) break;
+        }
+        text.forEach((t, n) => ctx.fillText(t, 326, by + (text.length === 1 ? 42 : 29 + n * 27)));
       });
 
       ctx.textAlign = 'center';

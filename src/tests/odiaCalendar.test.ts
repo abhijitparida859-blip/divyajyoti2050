@@ -337,7 +337,7 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
 
     // ZERO October festival leakage in September!
     expect(septFestivals.some(f => f.name.includes('ଦୁର୍ଗା'))).toBe(false);
-    expect(septFestivals.some(f => f.name.includes('ଦସହରା') || f.name.includes('ବିଜୟା'))).toBe(false);
+    expect(septFestivals.some(f => f.name.includes('ଦଶହରା') || f.name.includes('ବିଜୟା'))).toBe(false);
     expect(septFestivals.some(f => f.name.includes('ମହାଳୟା'))).toBe(false);
     expect(septFestivals.some(f => f.name.includes('କୁମାର ପୂର୍ଣ୍ଣିମା'))).toBe(false);
 
@@ -352,7 +352,7 @@ describe('Ultra-Modern & Future-Proof Odia Calendar Engine', () => {
     }
     expect(octFestivals.some(f => f.name.includes('ମହାଳୟା'))).toBe(true);
     expect(octFestivals.some(f => f.name.includes('ଦୁର୍ଗା'))).toBe(true);
-    expect(octFestivals.some(f => f.name.includes('ଦସହରା') || f.name.includes('ବିଜୟା'))).toBe(true);
+    expect(octFestivals.some(f => f.name.includes('ଦଶହରା') || f.name.includes('ବିଜୟା'))).toBe(true);
     expect(octFestivals.some(f => f.name.includes('କୁମାର ପୂର୍ଣ୍ଣିମା'))).toBe(true);
 
     // 3. Multi-year future-proofing verification (2025-2030)

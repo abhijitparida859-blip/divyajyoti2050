@@ -189,7 +189,7 @@ describe('only true words', () => {
 
   it('names the sources with their licences, in Settings itself', () => {
     const src = read('src/components/settings/SourcesSheet.tsx');
-    for (const s of ['India Post', 'GODL-India', 'GeoNames', 'CC BY 4.0', 'NASA/JPL', 'Brihat Jataka', 'Noto Fonts', 'MIT']) expect(src).toContain(s);
+    for (const s of ['India Post', 'GODL-India', 'GeoNames', 'CC BY 4.0', 'NASA/JPL', 'Brihat Jataka', 'Noto Sans', 'Google Fonts', 'SIL OFL 1.1', 'MIT']) expect(src).toContain(s);
     expect(page(<AboutAppBody />)).toContain('about-credits-btn');
   });
 

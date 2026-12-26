@@ -2027,7 +2027,7 @@ export function renderLuxuryVedicWatch(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#FEF08A';
-    ctx.font = `800 ${Math.round(dh * 0.58)}px system-ui, -apple-system, sans-serif`;
+    ctx.font = `800 ${Math.round(dh * 0.58)}px "Noto Sans Oriya", "Noto Sans Devanagari", system-ui, sans-serif`;
     ctx.fillText(`${dayStr} ${monStr}`, dx + dw / 2, cy + dh * 0.04);
     ctx.restore();
   }
@@ -2064,7 +2064,7 @@ export function renderLuxuryVedicWatch(
     ctx.stroke();
 
     ctx.fillStyle = '#E2E8F0';
-    ctx.font = `700 ${Math.round(dialR * 0.068)}px system-ui, sans-serif`;
+    ctx.font = `700 ${Math.round(dialR * 0.068)}px "Noto Sans Oriya", "Noto Sans Devanagari", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(tag, px, py + dialR * 0.008);

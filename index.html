@@ -16,7 +16,7 @@
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="format-detection" content="telephone=no" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: data: blob:; worker-src 'self' blob:;" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: data: blob:; worker-src 'self' blob:;" />
 
     <!-- Apply the user's saved theme + text size before first paint (no colour flash) -->
     <script>
@@ -136,11 +136,7 @@
       @media (prefers-reduced-motion: reduce){.djw *,#dj-splash *{animation:none!important}}
     </style>
     <title>DivyaJyoti Vedic Panchang (1900–2150) | दिव्यज्योति वैदिक पंचांग | ଦିବ୍ୟଜ୍ୟୋତି ବୈଦିକ ପଞ୍ଚାଙ୍ଗ</title>
-    <!-- Future-Ready Fonts: Outfit (Global), Rozha One & Noto Sans Devanagari (Hindi), Noto Sans Oriya (Odia) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@300;400;500;600;700&family=Noto+Sans+Oriya:wght@400;500;600;700&family=Noto+Serif+Oriya:wght@400;600;700;800;900&family=Noto+Serif+Devanagari:wght@700;800&family=Outfit:wght@300;400;500;600;700;800&family=Rozha+One&family=Yatra+One&family=Great+Vibes&family=Baloo+Bhaina+2:wght@700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <!-- media="print" until loaded: a slow connection to the font server must not hold back the welcome screen -->
+    <!-- The letters lie in the app itself: src/fonts.css -->
   </head>
   <body class="bg-dj-bg text-slate-100 antialiased overflow-x-clip selection:bg-cosmic-gold selection:text-cosmic-950 min-h-screen">
     <div id="dj-splash" data-testid="welcome-splash" data-lang="hi" class="dj-first" role="img" aria-label="DivyaJyoti">

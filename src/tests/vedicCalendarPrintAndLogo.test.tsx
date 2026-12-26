@@ -260,7 +260,7 @@ describe('Vedic Calendar, Official Logo & 5-Print Credit System', () => {
     };
     const guwahatiCity = {
       id: 'dist_assam_kamrup',
-      nameOr: 'ଗୌହାଟୀ',
+      nameOr: 'ଗୌହାଟି',
       nameHi: 'गुवाहाटी',
       nameEn: 'Guwahati',
       lat: 26.1844,

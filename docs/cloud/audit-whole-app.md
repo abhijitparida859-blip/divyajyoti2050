@@ -21,9 +21,9 @@ Branch `cloud/audit-whole-app`, 26 Dec 2026. Ek asli Chromium browser mein, phon
 - **3D:** mandir, Divya Nagari, Hast 3D, Graha 3D, Milan 3D: chhe baar khola-band kiya. Har baar 3D ki memory wapas mili. Kundali 3D ek baar.
 - **Memory:** saare page teen baar ghoome: 18.8 → 20.3 → 22.8 MB. Dheere badhti hai, phone ke liye chhoti baat; ek wajah nahi mili.
 - **Khulne ka samay:** computer ko 4 guna dheema karke 1.3 se 1.6 second mein page taiyaar.
-- **Bina internet:** Android app ki saari files phone ke andar hain. Bahar ke saare raaste band karke har page khola, koi galti nahi. Akshar phone ke apne font mein dikhte hain. **Website** bina internet nahi khulti (niche idea).
+- **Bina internet:** Android app ki saari files phone ke andar hain. Bahar ke saare raaste band karke har page khola, koi galti nahi. Akshar bhi app ke andar hain (PR 75 ke baad), phone ke font par nahi. **Website** bina internet nahi khulti (niche idea).
 - **Purana WebView (87 se):** code mein koi aisi nayi cheez nahi jo purane phone par toot jaye; 87 se purane par saaf sandesh. Asli purane phone par nahi chalaya.
-- **Ijazat:** Android ki har ijazat privacy page par apne kaam ke saath likhi hai. App sirf Google Drive (backup), Google Fonts aur crash report ke liye bahar baat karti hai.
+- **Ijazat:** Android ki har ijazat privacy page par apne kaam ke saath likhi hai. App sirf Google Drive (backup) aur crash report ke liye bahar baat karti hai.
 - **Suraksha:** bahar ke link app ke andar nahi khulte, WebView phone ki files nahi padh sakta, sirf surakshit (https) raasta. Restart sunne wala hissa bahar se bulane par bhi sirf agla alarm dobara lagata hai.
 - **Har page:** 3 bhasha, 4 rang, 360 (Extra large) / 800 / 1280 px: kahin page tirchha nahi khiskta, kahin "undefined" ya khaali maan nahi, koi error nahi.
 

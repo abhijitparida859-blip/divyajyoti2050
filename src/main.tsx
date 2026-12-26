@@ -2,9 +2,11 @@ import './core/perf/oldPhones';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import './fonts.css';
 import './index.css';
 import { installDesktopRowScrolling } from './core/ui/desktopScroll';
 import { finishWelcomeSplash } from './core/ui/welcomeSplash';
+import { loadAppFonts } from './core/ui/appFonts';
 import { installGlossSheen } from './core/ui/glossSheen';
 import { loadAppearance } from './core/ui/appearance';
 import { measurePace } from './core/perf/phonePace';
@@ -51,9 +53,20 @@ function start() {
   if (loadAppearance().threeD === 'auto') whenQuiet(measurePace, 7000);
 }
 
-// Photos and saved Kundalis are read first (the welcome screen is up meanwhile), then the app is drawn.
-openBigStore(undefined, [commerceMover])
-  .then((ok) => ok && reloadCommerceState())
+let lang: string | null = null;
+try {
+  lang = window.localStorage.getItem('divyajyoti_lang');
+} catch {
+  /* storage switched off in this browser */
+}
+
+// Photos, saved Kundalis and the letters are read first (the welcome screen is up meanwhile), then the app is drawn.
+Promise.all([
+  openBigStore(undefined, [commerceMover])
+    .then((ok) => ok && reloadCommerceState())
+    .catch(() => undefined),
+  loadAppFonts(lang),
+])
   .catch(() => undefined)
   .then(start);
 

@@ -251,14 +251,14 @@ export const SupportBody: React.FC<{ payee: SupportPayee; amount: number | null;
         <p role={saved ? 'status' : undefined} className={`mt-3 text-sm leading-relaxed ${saved === 'no' ? 'text-dj-bad' : 'text-dj-muted'}`}>
           {saved === 'yes'
             ? pick({
-                or: 'QR ସେଭ୍ ହୋଇଗଲା। UPI ଆପ୍ ଖୋଲନ୍ତୁ → ସ୍କାନ୍ → ଗ୍ୟାଲେରୀରୁ ଏହି ଫଟୋ ବାଛନ୍ତୁ।',
+                or: 'QR ସେଭ୍ ହୋଇଗଲା। UPI ଆପ୍ ଖୋଲନ୍ତୁ → ସ୍କାନ୍ → ଗ୍ୟାଲେରିରୁ ଏହି ଫଟୋ ବାଛନ୍ତୁ।',
                 hi: 'QR सेव हो गया। UPI ऐप खोलें → स्कैन → गैलरी से यह फ़ोटो चुनें।',
                 en: 'The QR is saved. Open your UPI app → Scan → pick this photo from the gallery.',
               })
             : saved === 'no'
               ? pick({ or: 'QR ସେଭ୍ ହେଲା ନାହିଁ। ଉପରର UPI ID କପି କରନ୍ତୁ।', hi: 'QR सेव नहीं हुआ। ऊपर की UPI ID कॉपी करें।', en: 'The QR could not be saved. Copy the UPI ID above.' })
               : pick({
-                  or: 'ଅନ୍ୟ ଫୋନରୁ ସ୍କାନ୍ କରନ୍ତୁ, କିମ୍ବା QR ସେଭ୍ କରି ନିଜ UPI ଆପରେ ଗ୍ୟାଲେରୀରୁ ବାଛନ୍ତୁ।',
+                  or: 'ଅନ୍ୟ ଫୋନରୁ ସ୍କାନ୍ କରନ୍ତୁ, କିମ୍ବା QR ସେଭ୍ କରି ନିଜ UPI ଆପରେ ଗ୍ୟାଲେରିରୁ ବାଛନ୍ତୁ।',
                   hi: 'दूसरे फ़ोन से स्कैन करें, या QR सेव करके अपने UPI ऐप में गैलरी से चुनें।',
                   en: 'Scan it from another phone, or save it and pick it from the gallery in your UPI app.',
                 })}

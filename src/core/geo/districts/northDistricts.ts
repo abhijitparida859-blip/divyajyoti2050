@@ -201,6 +201,6 @@ export const NORTH_DISTRICTS: OfficialStateDistrictMap = {
     { en: 'Leh', hi: 'लेह', or: 'ଲେହ', lat: 34.1526, lon: 77.577 },
   ],
   Chandigarh: [
-    { en: 'Chandigarh', hi: 'चंडीगढ़', or: 'ଚଣ୍ଡିଗଡ଼', lat: 30.7368, lon: 76.7568 },
+    { en: 'Chandigarh', hi: 'चंडीगढ़', or: 'ଚଣ୍ଡୀଗଡ଼', lat: 30.7368, lon: 76.7568 },
   ],
 };

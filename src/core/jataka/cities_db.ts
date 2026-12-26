@@ -37,7 +37,7 @@ export const INDIAN_CITIES: CityCoordinates[] = [
   { id: 'kolkata', name: { en: 'Kolkata', hi: 'कोलकाता', or: 'କୋଲକାତା' }, state: { en: 'West Bengal', hi: 'पश्चिम बंगाल', or: 'ପଶ୍ଚିମବଙ୍ଗ' }, latitude: 22.5726, longitude: 88.3639, timezone: 5.5 },
   { id: 'mumbai', name: { en: 'Mumbai', hi: 'मुंबई', or: 'ମୁମ୍ବାଇ' }, state: { en: 'Maharashtra', hi: 'महाराष्ट्र', or: 'ମହାରାଷ୍ଟ୍ର' }, latitude: 19.0760, longitude: 72.8777, timezone: 5.5 },
   { id: 'bengaluru', name: { en: 'Bengaluru', hi: 'बेंगलुरु', or: 'ବେଙ୍ଗାଲୁରୁ' }, state: { en: 'Karnataka', hi: 'कर्नाटक', or: 'କର୍ଣ୍ଣାଟକ' }, latitude: 12.9716, longitude: 77.5946, timezone: 5.5 },
-  { id: 'chennai', name: { en: 'Chennai', hi: 'चेन्नई', or: 'ଚେନ୍ନାଇ' }, state: { en: 'Tamil Nadu', hi: 'तमिलनाडु', or: 'ତାମିଲନାଡ଼ୁ' }, latitude: 13.0827, longitude: 80.2707, timezone: 5.5 },
+  { id: 'chennai', name: { en: 'Chennai', hi: 'चेन्नई', or: 'ଚେନ୍ନାଇ' }, state: { en: 'Tamil Nadu', hi: 'तमिलनाडु', or: 'ତାମିଲନାଡୁ' }, latitude: 13.0827, longitude: 80.2707, timezone: 5.5 },
   { id: 'varanasi', name: { en: 'Varanasi (Kashi)', hi: 'वाराणसी (काशी)', or: 'ବାରଣାସୀ (କାଶୀ)' }, state: { en: 'Uttar Pradesh', hi: 'उत्तर प्रदेश', or: 'ଉତ୍ତରପ୍ରଦେଶ' }, latitude: 25.3176, longitude: 82.9739, timezone: 5.5 },
   { id: 'hyderabad', name: { en: 'Hyderabad', hi: 'हैदराबाद', or: 'ହାଇଦ୍ରାବାଦ' }, state: { en: 'Telangana', hi: 'तेलंगाना', or: 'ତେଲେଙ୍ଗାନା' }, latitude: 17.3850, longitude: 78.4867, timezone: 5.5 }
 ];

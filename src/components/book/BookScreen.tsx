@@ -659,7 +659,7 @@ export const BookScreen: React.FC<Props> = (p) => {
                 <p className="mt-1 text-xs leading-snug text-dj-muted">
                   {many
                     ? L('ପୃଷ୍ଠା ଟାଣି ଓଲଟାନ୍ତୁ · ଲେନ୍ସ ପାଇଁ ଦବାଇ ରଖନ୍ତୁ', 'पन्ना खींचकर पलटें · लेंस के लिए दबाकर रखें', 'Drag to turn · hold for the zoom lens')
-                    : L('ବଡ଼ ଅକ୍ଷର ପାଇଁ ଦୁଇଥର ଛୁଅଁନ୍ତୁ', 'बड़े अक्षर के लिए दो बार छुएँ', 'Tap twice to enlarge')}
+                    : L('ବଡ଼ ଅକ୍ଷର ପାଇଁ ଦୁଇଥର ଛୁଅନ୍ତୁ', 'बड़े अक्षर के लिए दो बार छुएँ', 'Tap twice to enlarge')}
                 </p>
               )}
             </div>

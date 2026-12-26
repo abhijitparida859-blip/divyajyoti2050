@@ -992,7 +992,7 @@ export function calculateAdvancedMilan(
           `ଦୁହିଁଙ୍କ ମଧ୍ୟରୁ କେବଳ ଜଣେ ମାଙ୍ଗଳିକ: ${gEffMangal ? 'ବର' : 'ବଧୂ'} (${gEffMangal ? gSev.or : bSev.or})।`
         ),
     remedy: !mangalUnsure && mangalAnyRaw && !mangalCancelled
-      ? L('Kumbha Vivaha, Tuesday Hanuman Chalisa, Mangal Shanti Puja', 'कुम्भ विवाह, मंगलवार हनुमान चालीसा, मंगल शांति पूजा', 'କୁମ୍ଭ ବିବାହ, ମଙ୍ଗଳବାର ହନୁମାନ ଚାଳିସା, ମଙ୍ଗଳ ଶାନ୍ତି ପୂଜା')
+      ? L('Kumbha Vivaha, Tuesday Hanuman Chalisa, Mangal Shanti Puja', 'कुम्भ विवाह, मंगलवार हनुमान चालीसा, मंगल शांति पूजा', 'କୁମ୍ଭ ବିବାହ, ମଙ୍ଗଳବାର ହନୁମାନ ଚାଳିଶା, ମଙ୍ଗଳ ଶାନ୍ତି ପୂଜା')
       : undefined,
   });
   doshaChecks.push({
@@ -1177,7 +1177,7 @@ export function calculateAdvancedMilan(
       ritual: L(
         'Perform Mangal Shanti Homa & Kumbha/Vishnu Vivaha (if High severity); recite Mangal Chandika Stotra & Hanuman Chalisa on Tuesdays and donate red lentils (Masoor).',
         'मंगल शांति होम एवं उच्च मांगलिक स्थिति में कुम्भ/विष्णु विवाह कराएं; मंगलवार को हनुमान चालीसा, मंगल चंडिका स्तोत्र व मसूर दान करें।',
-        'ମଙ୍ଗଳ ଶାନ୍ତି ହୋମ ଓ ଉଚ୍ଚ ମାଙ୍ଗଳିକରେ କୁମ୍ଭ/ବିଷ୍ଣୁ ବିବାହ କରାନ୍ତୁ; ମଙ୍ଗଳବାର ହନୁମାନ ଚାଳିସା, ମଙ୍ଗଳ ଚଣ୍ଡିକା ସ୍ତୋତ୍ର ଓ ମସୁର ଦାନ କରନ୍ତୁ।'
+        'ମଙ୍ଗଳ ଶାନ୍ତି ହୋମ ଓ ଉଚ୍ଚ ମାଙ୍ଗଳିକରେ କୁମ୍ଭ/ବିଷ୍ଣୁ ବିବାହ କରାନ୍ତୁ; ମଙ୍ଗଳବାର ହନୁମାନ ଚାଳିଶା, ମଙ୍ଗଳ ଚଣ୍ଡିକା ସ୍ତୋତ୍ର ଓ ମସୁର ଦାନ କରନ୍ତୁ।'
       ),
       timing: L('Before Wedding & Every Tuesday', 'विवाह पूर्व एवं प्रत्येक मंगलवार', 'ବିବାହ ପୂର୍ବରୁ ଓ ପ୍ରତି ମଙ୍ଗଳବାର'),
       shastraRef: L('Traditional remedy (paramparā), not from a named text', 'पारंपरिक उपाय (परंपरा), किसी ग्रंथ से नहीं', 'ପାରମ୍ପରିକ ଉପାୟ (ପରମ୍ପରା), କୌଣସି ଗ୍ରନ୍ଥରୁ ନୁହେଁ'),

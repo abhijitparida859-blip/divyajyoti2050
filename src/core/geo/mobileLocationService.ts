@@ -61,7 +61,7 @@ export const ALL_30_ODISHA_DISTRICTS: OdishaCityLocation[] = [
   { id: 'mumbai', nameOr: 'ମୁମ୍ବାଇ (ମହାରାଷ୍ଟ୍ର)', nameHi: 'मुंबई (महाराष्ट्र)', nameEn: 'Mumbai', lat: 19.0760, lon: 72.8777, districtOr: 'ମହାରାଷ୍ଟ୍ର', stateEn: 'Maharashtra' },
   { id: 'bengaluru', nameOr: 'ବେଙ୍ଗାଲୁରୁ (କର୍ଣ୍ଣାଟକ)', nameHi: 'बेंगलुरु (कर्नाटक)', nameEn: 'Bengaluru', lat: 12.9716, lon: 77.5946, districtOr: 'କର୍ଣ୍ଣାଟକ', stateEn: 'Karnataka' },
   { id: 'hyderabad', nameOr: 'ହାଇଦ୍ରାବାଦ (ତେଲେଙ୍ଗାନା)', nameHi: 'हैदराबाद (तेलंगाना)', nameEn: 'Hyderabad', lat: 17.3850, lon: 78.4867, districtOr: 'ତେଲେଙ୍ଗାନା', stateEn: 'Telangana' },
-  { id: 'chennai', nameOr: 'ଚେନ୍ନାଇ (ତାମିଲନାଡ଼ୁ)', nameHi: 'चेन्नई (तमिलनाडु)', nameEn: 'Chennai', lat: 13.0827, lon: 80.2707, districtOr: 'ତାମିଲନାଡ଼ୁ', stateEn: 'Tamil Nadu' },
+  { id: 'chennai', nameOr: 'ଚେନ୍ନାଇ (ତାମିଲନାଡୁ)', nameHi: 'चेन्नई (तमिलनाडु)', nameEn: 'Chennai', lat: 13.0827, lon: 80.2707, districtOr: 'ତାମିଲନାଡୁ', stateEn: 'Tamil Nadu' },
   { id: 'surat', nameOr: 'ସୁରଟ (ଗୁଜରାଟ)', nameHi: 'सूरत (गुजरात)', nameEn: 'Surat', lat: 21.1702, lon: 72.8311, districtOr: 'ଗୁଜରାଟ', stateEn: 'Gujarat' },
 ];
 
@@ -78,9 +78,9 @@ export const PAN_INDIA_MAJOR_CITIES: OdishaCityLocation[] = [
   { id: 'in_nagpur', nameOr: 'ନାଗପୁର (ମହାରାଷ୍ଟ୍ର)', nameHi: 'नागपुर (महाराष्ट्र)', nameEn: 'Nagpur', lat: 21.1463, lon: 79.0849, districtOr: 'ମହାରାଷ୍ଟ୍ର', stateEn: 'Maharashtra' },
   { id: 'in_bhopal', nameOr: 'ଭୋପାଳ (ମଧ୍ୟପ୍ରଦେଶ)', nameHi: 'भोपाल (मध्य प्रदेश)', nameEn: 'Bhopal', lat: 23.2547, lon: 77.4029, districtOr: 'ମଧ୍ୟପ୍ରଦେଶ', stateEn: 'Madhya Pradesh' },
   { id: 'in_indore', nameOr: 'ଇନ୍ଦୋର (ମଧ୍ୟପ୍ରଦେଶ)', nameHi: 'इंदौर (मध्य प्रदेश)', nameEn: 'Indore', lat: 22.7179, lon: 75.8333, districtOr: 'ମଧ୍ୟପ୍ରଦେଶ', stateEn: 'Madhya Pradesh' },
-  { id: 'in_chandigarh', nameOr: 'ଚଣ୍ଡିଗଡ଼', nameHi: 'चंडीगढ़', nameEn: 'Chandigarh', lat: 30.7363, lon: 76.7884, districtOr: 'ଚଣ୍ଡିଗଡ଼', stateEn: 'Chandigarh' },
+  { id: 'in_chandigarh', nameOr: 'ଚଣ୍ଡୀଗଡ଼', nameHi: 'चंडीगढ़', nameEn: 'Chandigarh', lat: 30.7363, lon: 76.7884, districtOr: 'ଚଣ୍ଡୀଗଡ଼', stateEn: 'Chandigarh' },
   { id: 'in_amritsar', nameOr: 'ଅମୃତସର (ପଞ୍ଜାବ)', nameHi: 'अमृतसर (पंजाब)', nameEn: 'Amritsar', lat: 31.6223, lon: 74.8753, districtOr: 'ପଞ୍ଜାବ', stateEn: 'Punjab' },
-  { id: 'in_guwahati', nameOr: 'ଗୌହାଟୀ (କାମାକ୍ଷା)', nameHi: 'गुवाहाटी (कामाख्या)', nameEn: 'Guwahati', lat: 26.1844, lon: 91.7458, districtOr: 'ଆସାମ', stateEn: 'Assam' },
+  { id: 'in_guwahati', nameOr: 'ଗୌହାଟି (କାମାକ୍ଷା)', nameHi: 'गुवाहाटी (कामाख्या)', nameEn: 'Guwahati', lat: 26.1844, lon: 91.7458, districtOr: 'ଆସାମ', stateEn: 'Assam' },
   { id: 'in_kochi', nameOr: 'କୋଚି (କେରଳ)', nameHi: 'कोच्चि (केरल)', nameEn: 'Kochi', lat: 9.9399, lon: 76.2602, districtOr: 'କେରଳ', stateEn: 'Kerala' },
   { id: 'in_trivandrum', nameOr: 'ତିରୁଅନନ୍ତପୁରମ (କେରଳ)', nameHi: 'तिरुवनंतपुरम (केरल)', nameEn: 'Thiruvananthapuram', lat: 8.4855, lon: 76.9492, districtOr: 'କେରଳ', stateEn: 'Kerala' },
   { id: 'in_visakhapatnam', nameOr: 'ବିଶାଖାପାଟଣା (ଆନ୍ଧ୍ର)', nameHi: 'विशाखापट्टनम (आंध्र प्रदेश)', nameEn: 'Visakhapatnam', lat: 17.6801, lon: 83.2016, districtOr: 'ଆନ୍ଧ୍ରପ୍ରଦେଶ', stateEn: 'Andhra Pradesh' },

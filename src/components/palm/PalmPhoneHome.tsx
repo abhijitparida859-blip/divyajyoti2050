@@ -16,6 +16,7 @@ import {
   Mountain,
   PenLine,
   ScanLine,
+  ScrollText,
   Shapes,
   ShieldCheck,
   Sparkles,
@@ -27,12 +28,15 @@ import { LINE_PATH } from './palmGeometry';
 import { LineIcon } from './look/palmPics';
 import type { RekhaKey } from './palmShastra1';
 import { HAND_LABEL, HAND_NOTE, ORIGIN_LABEL, type PalmHand, type PalmReading } from './palmReading';
+import { ResultButton } from './PalmResultTool';
 import { LINE_NAME, PALM_NOTICE, PALM_PHOTO_NOTE, pick, type Tri } from './palmSources';
 
 export type PalmToolId =
   | `line-${RekhaKey}`
   | 'mounts'
   | 'shape'
+  | 'signs'
+  | 'result'
   | 'marks'
   | 'bs-figures'
   | 'kundali-link'
@@ -53,6 +57,8 @@ export interface PalmHub {
   tone: 'accent' | 'good' | 'info' | 'warm' | 'plum' | 'bad';
   icon: IconT;
   tools: { id: PalmToolId; label: Tri; icon: IconT }[];
+  /** The tool a tap on the card opens, when it is not the first one. */
+  opens?: PalmToolId;
 }
 
 const LINE_ORDER: RekhaKey[] = ['ayu', 'buddhi', 'hridaya', 'bhagya', 'surya', 'vivaha', 'swasthya'];
@@ -77,7 +83,10 @@ export const PALM_HUBS: PalmHub[] = [
     title: { or: 'ହାତର ଗଢ଼ଣ', hi: 'हाथ की बनावट', en: 'Hand shape' },
     tone: 'info',
     icon: Shapes,
-    tools: [{ id: 'shape', label: { or: 'ଗଢ଼ଣ, ବୁଢ଼ା ଆଙ୍ଗୁଠି, ଆଙ୍ଗୁଠି', hi: 'बनावट, अँगूठा, उँगलियाँ', en: 'Shape, thumb, fingers' }, icon: Shapes }],
+    tools: [
+      { id: 'shape', label: { or: 'ଗଢ଼ଣ, ବୁଢ଼ା ଆଙ୍ଗୁଠି, ଆଙ୍ଗୁଠି', hi: 'बनावट, अँगूठा, उँगलियाँ', en: 'Shape, thumb, fingers' }, icon: Shapes },
+      { id: 'signs', label: { or: 'ଆଉ ଲକ୍ଷଣ', hi: 'और लक्षण', en: 'More signs' }, icon: Hand },
+    ],
   },
   {
     id: 'chinh',
@@ -86,7 +95,7 @@ export const PALM_HUBS: PalmHub[] = [
     icon: Sparkles,
     tools: [
       { id: 'marks', label: { or: 'ଦେଖାଯାଇଥିବା ଚିହ୍ନ', hi: 'दिखे निशान', en: 'Marks seen' }, icon: Sparkles },
-      { id: 'bs-figures', label: { or: 'ବୃହତ୍ ସଂହିତାର ଚିହ୍ନ', hi: 'बृहत् संहिता के चिह्न', en: 'Brihat Samhita figures' }, icon: BookOpen },
+      { id: 'bs-figures', label: { or: 'ଶଙ୍ଖ, ଚକ୍ର ଭଳି ଆକୃତି', hi: 'शंख, चक्र जैसी आकृतियाँ', en: 'Figures like conch, wheel' }, icon: BookOpen },
     ],
   },
   {
@@ -94,14 +103,16 @@ export const PALM_HUBS: PalmHub[] = [
     title: { or: 'ଯୋଡ଼ି ଓ କୁଣ୍ଡଳୀ', hi: 'जोड़ी व कुण्डली', en: 'Couple & Kundali' },
     tone: 'bad',
     icon: Heart,
-    tools: [{ id: 'kundali-link', label: { or: 'ଯୋଡ଼ି ମିଳାନ', hi: 'जोड़ी मिलान', en: 'Matching' }, icon: Heart }],
+    tools: [{ id: 'kundali-link', label: { or: 'ଯୋଡ଼ି ମେଳକ', hi: 'जोड़ी मिलान', en: 'Matching' }, icon: Heart }],
   },
   {
     id: 'patrika',
-    title: { or: 'ପତ୍ରିକା ଓ ସ୍ରୋତ', hi: 'पत्रिका व स्रोत', en: 'Report & sources' },
+    title: { or: 'ଫଳ, PDF ଓ ସ୍ରୋତ', hi: 'फल, PDF व स्रोत', en: 'Result, PDF & sources' },
     tone: 'good',
     icon: FileText,
+    opens: 'patrika',
     tools: [
+      { id: 'result', label: { or: 'ହାତର ଫଳ', hi: 'हाथ का फल', en: 'Result' }, icon: ScrollText },
       { id: 'patrika', label: { or: 'PDF ଓ କାର୍ଡ', hi: 'PDF व कार्ड', en: 'PDF & card' }, icon: FileText },
       { id: 'history', label: { or: 'ପୁରୁଣା ପଢ଼ା', hi: 'पुरानी पढ़ाई', en: 'Past readings' }, icon: History },
       { id: 'sources', label: { or: 'ସ୍ରୋତ ଓ ସୂଚନା', hi: 'स्रोत व सूचना', en: 'Sources & notice' }, icon: Library },
@@ -198,7 +209,7 @@ export const PalmWelcome: React.FC<WelcomeProps> = ({ language, hand, onHand, he
         <ImageIcon className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
         {busy
           ? L(language, { or: 'ଫଟୋ ପଢ଼ାଯାଉଛି…', hi: 'फोटो पढ़ी जा रही है…', en: 'Reading the photo…' })
-          : L(language, { or: 'ଗ୍ୟାଲେରୀରୁ ଫଟୋ ବାଛନ୍ତୁ', hi: 'गैलरी से फोटो चुनें', en: 'Pick a photo from the gallery' })}
+          : L(language, { or: 'ଗ୍ୟାଲେରିରୁ ଫଟୋ ବାଛନ୍ତୁ', hi: 'गैलरी से फोटो चुनें', en: 'Pick a photo from the gallery' })}
       </button>
       <button type="button" data-testid="palm-start-manual" disabled={busy} onClick={onManual} className={`${bigBtn} disabled:opacity-60`}>
         <PenLine className="h-5 w-5 shrink-0 text-dj-accent" aria-hidden="true" />
@@ -218,13 +229,14 @@ interface HomeProps {
   hero: React.ReactNode;
   hubFacts: Partial<Record<PalmHubId, string>>;
   onOpenHub: (id: PalmHubId) => void;
+  onResult: () => void;
   onPdf: () => void;
   onCard: () => void;
   onNewScan: () => void;
   arrive: boolean;
 }
 
-export const PalmHome: React.FC<HomeProps> = ({ language, reading, name, dateLabel, summary, hero, hubFacts, onOpenHub, onPdf, onCard, onNewScan, arrive }) => {
+export const PalmHome: React.FC<HomeProps> = ({ language, reading, name, dateLabel, summary, hero, hubFacts, onOpenHub, onResult, onPdf, onCard, onNewScan, arrive }) => {
   const sourceLine =
     reading.source === 'photo'
       ? L(language, { or: 'ଫଟୋରୁ ଅନୁମାନ, ଆପଣ ବଦଳାଇ ପାରିବେ', hi: 'फोटो से अंदाज़ा, आप बदल सकते हैं', en: 'Guessed from the photo, you can change it' })
@@ -253,6 +265,8 @@ export const PalmHome: React.FC<HomeProps> = ({ language, reading, name, dateLab
       <div data-testid="palm-summary" className="rounded-2xl border border-dj-line bg-dj-surface px-3 py-2.5 text-sm font-semibold leading-snug text-dj-text">
         {summary}
       </div>
+
+      <ResultButton lang={language} reading={reading} onOpen={onResult} peek />
 
       <div data-testid="palm-hub-grid" className="grid grid-cols-2 gap-2.5">
         {PALM_HUBS.map(hub => {

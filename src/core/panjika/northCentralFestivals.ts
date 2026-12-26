@@ -337,7 +337,7 @@ export function addNorthCentralStateFestivals(
           nameHi: 'निर्जला एकादशी (भीमसेनी एकादशी)',
           nameEn: 'Nirjala Ekadashi',
           type: 'vrata',
-          descriptionOr: 'ଜ୍ୟେଷ୍ଠ ଶୁକ୍ଳ ଏକାଦଶୀରେ ଜଳହୀନ କଠୋର ନିର୍ଜଳା ବ୍ରତ, ଜଳ-ଶର୍ବତ ଛବିଲ ଓ କଳସ ଦାନ।',
+          descriptionOr: 'ଜ୍ୟେଷ୍ଠ ଶୁକ୍ଳ ଏକାଦଶୀରେ ଜଳହୀନ କଠୋର ନିର୍ଜଳା ବ୍ରତ, ଜଳ-ସର୍ବତ ଛବିଲ ଓ କଳସ ଦାନ।',
           descriptionHi: 'ज्येष्ठ शुक्ल एकादशी को अन्न-जल त्याग कर रखा जाने वाला महाव्रत एवं शरबत-प्याऊ सेवा व जल कलश दान।',
           descriptionEn: 'Revered waterless Ekadashi fast on Jyestha Shukla Ekadashi accompanied by water & fruit charity.',
           isGovernmentHoliday: false,

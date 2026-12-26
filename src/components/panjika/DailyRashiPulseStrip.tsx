@@ -146,7 +146,7 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
       <div className="mt-4">
         <div className="text-sm font-semibold">
           {reading
-            ? L('ସବୁ ରାଶି · ବଦଳାଇବାକୁ ଛୁଅଁନ୍ତୁ', 'सभी राशियाँ · बदलने के लिए छुएँ', 'All Rashis · tap to change')
+            ? L('ସବୁ ରାଶି · ବଦଳାଇବାକୁ ଛୁଅନ୍ତୁ', 'सभी राशियाँ · बदलने के लिए छुएँ', 'All Rashis · tap to change')
             : L('ଆପଣଙ୍କ ଜନ୍ମ ରାଶି ବାଛନ୍ତୁ', 'अपनी जन्म राशि चुनें', 'Pick your birth Rashi')}
         </div>
         {!reading && (

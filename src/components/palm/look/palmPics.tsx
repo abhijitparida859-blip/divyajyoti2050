@@ -183,8 +183,8 @@ export const WristPic: React.FC<{ n: number }> = ({ n }) => (
   </LineArt>
 );
 
-/** Figures that Brihat Samhita (tr. Iyer 1884) names on the hands: 69.17, 69.22 and 70.10. */
-export const FIGURE_IDS = ['shankha', 'chakra', 'padma', 'trishula', 'dhala', 'vina', 'kalasha', 'asana', 'ratha'] as const;
+/** Figures the old books name on a hand; books, verses and meanings stand in palmBook.ts. */
+export const FIGURE_IDS = ['shankha', 'chakra', 'padma', 'matsya', 'dhwaja', 'chhatra', 'kalasha', 'ankusha', 'vajra', 'khadga', 'dhanush', 'trishula', 'mandira', 'swastika', 'ratha', 'asana', 'dhala', 'vina'] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
 const spokes = (cx: number, cy: number, a: number, b: number, n: number) =>
@@ -257,6 +257,74 @@ export const FigurePic: React.FC<{ id: FigureId; className?: string }> = ({ id, 
         <path d="M22 48C18 24 30 10 46 6C62 10 74 24 70 48Z" />
         <path d="M14 48H78V60H14ZM20 60L16 88M72 60L76 88M20 74H72" />
         <circle cx="46" cy="28" r="8" />
+      </>
+    )}
+    {id === 'matsya' && (
+      <>
+        <path d="M8 48C22 26 50 24 68 44L86 30C82 42 82 54 86 66L68 52C50 72 22 70 8 48Z" />
+        <circle cx="22" cy="44" r="2.6" />
+        <path d="M32 34Q40 48 32 62M42 40Q46 44 42 49M52 40Q56 44 52 49M47 49Q51 53 47 58M38 30Q48 14 58 34M40 66Q46 78 54 62" fill="none" />
+      </>
+    )}
+    {id === 'dhwaja' && (
+      <>
+        <path d="M20 90V8" />
+        <circle cx="20" cy="6" r="3" />
+        <path d="M20 14C36 6 48 24 80 16L64 32L80 48C48 56 36 38 20 46Z" />
+        <path d="M10 90H30" />
+      </>
+    )}
+    {id === 'chhatra' && (
+      <>
+        <path d="M8 46C10 24 26 12 46 12S82 24 84 46C78 40 70 40 65 46C60 40 51 40 46 46C41 40 32 40 27 46C22 40 14 40 8 46Z" />
+        <path d="M46 12V5M46 46V82C46 92 33 92 33 82M46 12C36 22 28 32 27 46M46 12C56 22 64 32 65 46" fill="none" />
+      </>
+    )}
+    {id === 'ankusha' && (
+      <>
+        <path d="M40 92V28M46 92V28M40 92H46" fill="none" />
+        <path d="M37 28L43 4L49 28Z" />
+        <path d="M46 34C66 28 76 42 66 58C68 46 62 40 46 44Z" />
+        <path d="M37 60H49M37 76H49" />
+      </>
+    )}
+    {id === 'vajra' && (
+      <>
+        <path d="M40 42H52V54H40Z" />
+        <path d="M46 42C24 36 24 16 46 6C68 16 68 36 46 42ZM46 54C24 60 24 80 46 90C68 80 68 60 46 54Z" />
+        <path d="M46 6V42M46 54V90M46 42C38 34 38 18 46 6C54 18 54 34 46 42M46 54C38 62 38 78 46 90C54 78 54 62 46 54" fill="none" />
+      </>
+    )}
+    {id === 'khadga' && (
+      <>
+        <path d="M40 64V24C40 16 43 10 46 4C49 10 52 16 52 24V64Z" />
+        <path d="M46 16V60" fill="none" />
+        <path d="M28 64H64V70H28ZM42 70H50V84H42Z" />
+        <circle cx="46" cy="88" r="4" />
+      </>
+    )}
+    {id === 'dhanush' && (
+      <>
+        <path d="M24 6C34 10 36 18 44 26C62 38 62 58 44 70C36 78 34 86 24 90" fill="none" />
+        <path d="M28 8C38 12 40 18 47 24C68 38 68 58 47 72C40 78 38 84 28 88" fill="none" />
+        <path d="M26 7V89M10 48H80M80 48L70 43M80 48L70 53M10 48L16 43M10 48L16 53" fill="none" />
+      </>
+    )}
+    {id === 'mandira' && (
+      <>
+        <path d="M30 60C30 40 36 22 46 12C56 22 62 40 62 60Z" />
+        <path d="M46 12V4M46 4L56 7L46 10" />
+        <path d="M22 60H70V84H22ZM14 84H78V90H14Z" />
+        <path d="M40 84V72C40 66 52 66 52 72V84" />
+        <path d="M34 44H58M38 30H54M46 14V60" fill="none" />
+      </>
+    )}
+    {id === 'swastika' && (
+      <>
+        <path d="M46 14V82M12 48H80M46 14H78M80 48V80M46 82H14M12 48V16" fill="none" strokeWidth="5" />
+        {([[30, 32], [62, 32], [30, 64], [62, 64]] as const).map(([x, y]) => (
+          <circle key={`${x}-${y}`} cx={x} cy={y} r="3.4" />
+        ))}
       </>
     )}
     {id === 'ratha' && (

@@ -226,6 +226,7 @@ main.dj-page:has(.dj-sky-hero) { padding-bottom: 0; }
   font-size: min(3.125rem, 13.5vw);
   line-height: 1.22;
 }
+html[lang='or'] .font-serif { font-family: 'Odia Danda', 'Rozha One', 'Noto Serif Devanagari', 'Noto Serif Oriya', serif; }
 html[lang='or'] .dj-tithi-display { font-family: 'Baloo Bhaina 2', 'Noto Serif Oriya', serif; font-weight: 700; line-height: 1.28; }
 .dj-sky-scene { min-height: 11.25rem; }
 /* Small phones: a little less picture, so more of the page is on the first screen */

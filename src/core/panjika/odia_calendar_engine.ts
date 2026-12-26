@@ -202,14 +202,14 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
   },
   {
     id: 'tamil_thirukanitha',
-    nameOr: 'ତାମିଲ ତିରୁକଣିତ ପଞ୍ଚାଙ୍ଗମ୍ (ତାମିଲନାଡ଼ୁ • ପୁଦୁଚେରୀ)',
+    nameOr: 'ତାମିଲ ତିରୁକଣିତ ପଞ୍ଚାଙ୍ଗମ୍ (ତାମିଲନାଡୁ • ପୁଦୁଚେରୀ)',
     nameHi: 'तमिल तिरुकणित पंचांगम् (तमिलनाडु • पुदुचेरी)',
     nameEn: 'Tamil Thirukanitha Panchangam (Tamil Nadu & Puducherry)',
     foundedOr: 'ତାମିଲ ସିଦ୍ଧାନ୍ତ ତିରୁକଣିତ ପରମ୍ପରା',
     traditionOr: 'ସୂର୍ଯ୍ୟାସ୍ତ-ଆଧାରିତ ସୌର ମାସ (ଚିତ୍ତିରାଇ ରୁ ପଙ୍ଗୁନୀ)',
-    authorityOr: 'ତାମିଲନାଡ଼ୁ ଓ ପୁଦୁଚେରୀ ସୌର ପଞ୍ଚାଙ୍ଗମ୍',
+    authorityOr: 'ତାମିଲନାଡୁ ଓ ପୁଦୁଚେରୀ ସୌର ପଞ୍ଚାଙ୍ଗମ୍',
     methodologyOr: 'ସୂର୍ଯ୍ୟାସ୍ତ ପୂର୍ବ ସଂକ୍ରାନ୍ତି ନିୟମ, ଗୌରୀ ନଲ୍ଲ ନେରମ୍ ଓ ତିରୁଭଲ୍ଲୁଭର ବର୍ଷ।',
-    descriptionOr: 'ତାମିଲନାଡ଼ୁ ଓ ପୁଦୁଚେରୀ ପାଇଁ ତିରୁକଣିତ ସୌର ପଞ୍ଚାଙ୍ଗମ୍ — ଚିତ୍ତିରାଇ ମାସ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍।',
+    descriptionOr: 'ତାମିଲନାଡୁ ଓ ପୁଦୁଚେରୀ ପାଇଁ ତିରୁକଣିତ ସୌର ପଞ୍ଚାଙ୍ଗମ୍ — ଚିତ୍ତିରାଇ ମାସ ଓ ଗୌରୀ ନଲ୍ଲ ନେରମ୍।',
     descriptionHi: 'तमिलनाडु एवं पुदुचेरी का तिरुकणित सौर पंचांगम् — चित्तिरई आदि १२ मास एवं गौरी नल्ल नेरम्।',
     descriptionEn: 'Tamil Thirukanitha solar Panchangam with sunset Sankranti rule, 60-year Samvatsara, Thiruvalluvar era & Gowri Nalla Neram.',
     badgeColor: 'from-yellow-500/20 to-amber-500/20 text-yellow-200 border-yellow-500/40'
@@ -258,14 +258,14 @@ export const PAN_INDIA_PANCHANG_EDITIONS: OdiaPanjikaEdition[] = [
   },
   {
     id: 'punjab_bikrami',
-    nameOr: 'ପଞ୍ଜାବୀ ବିକ୍ରମୀ ଓ ନାନକଶାହୀ (ପଞ୍ଜାବ • ଚଣ୍ଡିଗଡ଼)',
+    nameOr: 'ପଞ୍ଜାବୀ ବିକ୍ରମୀ ଓ ନାନକଶାହୀ (ପଞ୍ଜାବ • ଚଣ୍ଡୀଗଡ଼)',
     nameHi: 'पंजाबी बिक्रमी एवं नानकशाही (पंजाब • चंडीगढ़)',
     nameEn: 'Punjabi Bikrami & Nanakshahi (Punjab & Chandigarh)',
-    foundedOr: '୧ ଚେତ ନବବର୍ଷ ଓ ୧ ବୈସାଖୀ ସଙ୍ଗ୍ରାନ୍ଦ ପରମ୍ପରା',
+    foundedOr: '୧ ଚେତ ନବବର୍ଷ ଓ ୧ ବୈଶାଖୀ ସଙ୍ଗ୍ରାନ୍ଦ ପରମ୍ପରା',
     traditionOr: 'ସଙ୍ଗ୍ରାନ୍ଦ-ଆଧାରିତ ପଞ୍ଜାବୀ ସୌର ମାସ (ଚେତ ରୁ ଫାଗୁନ)',
-    authorityOr: 'ପଞ୍ଜାବ ଓ ଚଣ୍ଡିଗଡ଼ ବିକ୍ରମୀ-ନାନକଶାହୀ ପରମ୍ପରା',
-    methodologyOr: 'ସଙ୍ଗ୍ରାନ୍ଦ ସୌର ଦିବସ, ୧ ଚେତ ନାନକଶାହୀ-ବିକ୍ରମୀ ନବବର୍ଷ ଓ ୧ ବୈସାଖୀ ନିର୍ଣ୍ଣୟ।',
-    descriptionOr: 'ପଞ୍ଜାବ ଓ ଚଣ୍ଡିଗଡ଼ ପାଇଁ ବିକ୍ରମୀ ଓ ନାନକଶାହୀ ପଞ୍ଚାଙ୍ଗ — ସଙ୍ଗ୍ରାନ୍ଦ, ବୈସାଖୀ, ଲୋହଡ଼ି ଓ ଗୁରୁପର୍ବ।',
+    authorityOr: 'ପଞ୍ଜାବ ଓ ଚଣ୍ଡୀଗଡ଼ ବିକ୍ରମୀ-ନାନକଶାହୀ ପରମ୍ପରା',
+    methodologyOr: 'ସଙ୍ଗ୍ରାନ୍ଦ ସୌର ଦିବସ, ୧ ଚେତ ନାନକଶାହୀ-ବିକ୍ରମୀ ନବବର୍ଷ ଓ ୧ ବୈଶାଖୀ ନିର୍ଣ୍ଣୟ।',
+    descriptionOr: 'ପଞ୍ଜାବ ଓ ଚଣ୍ଡୀଗଡ଼ ପାଇଁ ବିକ୍ରମୀ ଓ ନାନକଶାହୀ ପଞ୍ଚାଙ୍ଗ — ସଙ୍ଗ୍ରାନ୍ଦ, ବୈଶାଖୀ, ଲୋହଡ଼ି ଓ ଗୁରୁପର୍ବ।',
     descriptionHi: 'पंजाब एवं चंडीगढ़ के लिए बिक्रमी व नानकशाही पंचांग — संग्रांद, १ चेत नववर्ष, बैसाखी एवं गुरुपर्व।',
     descriptionEn: 'Punjab Sangrand-based solar calendar with Bikrami Samvat and Nanakshahi era starting 1 Chet.',
     badgeColor: 'from-amber-500/20 to-orange-500/20 text-amber-200 border-amber-500/40'
@@ -2315,11 +2315,11 @@ export function calculateOdiaCalendarDay(
     if (!isShukla && (isTithiObservanceToday(23) || (tithiNumber === 22 && getNextSunriseTithiNumber() === 24))) {
       festivals.push({
         id: 'dutibahana_osha',
-        nameOr: 'ଦୁତିବାହନ ଓଷା (ଜିତିଆ ଓଷା)',
+        nameOr: 'ଦୁତୀବାହନ ଓଷା (ଜିତିଆ ଓଷା)',
         nameHi: 'दुतिबाहन ओषा (जीवित्पुत्रिका व्रत)',
         nameEn: 'Dutibahana Osha (Jitiya)',
         type: 'vrata',
-        descriptionOr: 'ଆଶ୍ୱିନ କୃଷ୍ଣ ଅଷ୍ଟମୀରେ ସନ୍ତାନଙ୍କ ଦୀର୍ଘାୟୁ ଓ ରକ୍ଷା ପାଇଁ ଓଡ଼ିଆ ମା’ମାନଙ୍କ ନିର୍ଜଳା ଦୁତିବାହନ ଓଷା।',
+        descriptionOr: 'ଆଶ୍ୱିନ କୃଷ୍ଣ ଅଷ୍ଟମୀରେ ସନ୍ତାନଙ୍କ ଦୀର୍ଘାୟୁ ଓ ରକ୍ଷା ପାଇଁ ଓଡ଼ିଆ ମା’ମାନଙ୍କ ନିର୍ଜଳା ଦୁତୀବାହନ ଓଷା।',
         descriptionHi: 'आश्विन कृष्ण अष्टमी को संतान की दीर्घायु व रक्षा हेतु ओडिशा में माताओं का पावन दुतिबाहन (जितिया) व्रत।',
         descriptionEn: 'Traditional Odia maternal fast observed on Aswina Krishna Ashtami praying for childrens longevity.'
       });
@@ -2353,7 +2353,7 @@ export function calculateOdiaCalendarDay(
     if (isMahaShashthiUdayaToday) {
       festivals.push({
         id: 'maha_sasthi',
-        nameOr: 'ମହାଷଷ୍ଠୀ (ବିଲ୍ବ ବାରଣ / ବୋଧନ)',
+        nameOr: 'ମହାଷଷ୍ଠୀ (ବିଲ୍ୱ ବାରଣ / ବୋଧନ)',
         nameHi: 'महाषष्ठी (बिल्व वारण / बोधन)',
         nameEn: 'Maha Sasthi (Bilba Barana / Bodhana)',
         type: 'major',
@@ -2405,7 +2405,7 @@ export function calculateOdiaCalendarDay(
     if (isKeptToday('vijaya_dashami', isShukla && isTithiObservanceToday(10))) {
       festivals.push({
         id: 'vijaya_dashami',
-        nameOr: 'ବିଜୟା ଦଶମୀ / ଦସହରା (ରାବଣ ପୋଡ଼ି)',
+        nameOr: 'ବିଜୟା ଦଶମୀ / ଦଶହରା (ରାବଣ ପୋଡ଼ି)',
         nameHi: 'विजयादशमी / दशहरा',
         nameEn: 'Vijaya Dashami (Dussehra)',
         type: 'major',
@@ -2756,7 +2756,7 @@ export function calculateOdiaCalendarDay(
     if (isMahaShivaratriToday) {
       festivals.push({
         id: 'shiva_ratri',
-        nameOr: 'ମହାଶିବରାତ୍ରୀ (ଜାଗର ମେଳା ଓ ମହାଦୀପ ଦର୍ଶନ)',
+        nameOr: 'ମହାଶିବରାତ୍ରି (ଜାଗର ମେଳା ଓ ମହାଦୀପ ଦର୍ଶନ)',
         nameHi: 'महाशिवरात्रि (जागर मेला एवं महादीप दर्शन)',
         nameEn: 'Maha Shivaratri (Jagara Festival)',
         type: 'major',
@@ -3461,7 +3461,7 @@ export function calculateOdiaCalendarDay(
     };
   } else if (editionId === 'punjab_bikrami') {
     panjikaNotes = {
-      or: `ପଞ୍ଜାବୀ ବିକ୍ରମୀ ଓ ନାନକଶାହୀ (${stNames.or}): ସଙ୍ଗ୍ରାନ୍ଦ ନିୟମ, ୧ ଚେତ ନବବର୍ଷ ଓ ବୈସାଖୀ ସୌର ପଦ୍ଧତି ଅନୁଯାୟୀ ଗଣିତ।`,
+      or: `ପଞ୍ଜାବୀ ବିକ୍ରମୀ ଓ ନାନକଶାହୀ (${stNames.or}): ସଙ୍ଗ୍ରାନ୍ଦ ନିୟମ, ୧ ଚେତ ନବବର୍ଷ ଓ ବୈଶାଖୀ ସୌର ପଦ୍ଧତି ଅନୁଯାୟୀ ଗଣିତ।`,
       hi: `पंजाबी बिक्रमी एवं नानकशाही (${stNames.hi}): संग्रांद सूर्य संक्रांति एवं १ चेत नववर्ष पर आधारित।`,
       en: `Punjabi Bikrami & Nanakshahi (${stNames.en}): Sangrand civil-day Sankranti rule with 1 Chet New Year and Nanakshahi era.`
     };
@@ -4113,7 +4113,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
   {
     order: 5,
     id: 'roshahoma_surya',
-    nameOr: 'ରୋଶହୋମ ଓ ସୂର୍ଯ୍ୟପୂଜା',
+    nameOr: 'ରୋଷହୋମ ଓ ସୂର୍ଯ୍ୟପୂଜା',
     nameHi: 'रोषहोम व सूर्य पूजा',
     nameEn: 'Roshahoma & Surya Puja',
     timeApprox: 'ପୂର୍ବାହ୍ନ ୦୭:୩୦',
@@ -4161,7 +4161,7 @@ export const SRIMANDIR_DAILY_NITI: SrimandirNiti[] = [
     nameHi: 'सकाल धूप (मुख्य राजभोग)',
     nameEn: 'Sakala Dhupa (Morning Royal Feast)',
     timeApprox: 'ପୂର୍ବାହ୍ନ ୧୦:୦୦',
-    descriptionOr: 'ଷୋଡ଼ଶ ଉପଚାର ପୂଜାରେ ଏଣ୍ଡୁରୀ ପିଠା, ଖେଚୁଡ଼ି, କାକରା, ଝିଲି ଓ ସାଧା ଅନ୍ନ ଡାଲି ଅର୍ପଣ।',
+    descriptionOr: 'ଷୋଡ଼ଶ ଉପଚାର ପୂଜାରେ ଏଣ୍ଡୁରି ପିଠା, ଖେଚୁଡ଼ି, କାକରା, ଝିଲି ଓ ସାଧା ଅନ୍ନ ଡାଲି ଅର୍ପଣ।',
     descriptionHi: 'षोडशोपचार पूजा द्वारा खिचड़ी, ककड़ा, और मीठे भात का भोग।',
     descriptionEn: 'Grand royal feast offered with 16 sacred Vedic rituals, steamed Enduri pitha, and spiced rice.'
   },
@@ -4249,7 +4249,7 @@ export const CHHAPANA_BHOGA_LIST: ChhapanaBhogaItem[] = [
   { id: 6, nameOr: 'ମଣ୍ଡା ପିଠା', nameHi: 'मंडा पीठा', nameEn: 'Manda Pitha', category: 'sukhila', categoryOr: 'ଶୁଖିଲା ଭୋଗ', categoryHi: 'सूखा भोग', categoryEn: 'Dry Sweet', mainIngredients: 'ଚାଉଳ ଚୂନା, ନଡ଼ିଆ ଛେନା ପୁର', significanceOr: 'ବାଷ୍ପରେ ସିଝା କୋମଳ ପବିତ୍ର ପିଠା।' },
   { id: 7, nameOr: 'ଅମାଲୁ', nameHi: 'अमालु', nameEn: 'Amalu', category: 'sukhila', categoryOr: 'ଶୁଖିଲା ଭୋଗ', categoryHi: 'सूखा भोग', categoryEn: 'Dry Sweet', mainIngredients: 'ମଇଦା, କ୍ଷୀର, ପାନମହୁରୀ, ଚିନି ଶିରା', significanceOr: 'ସନ୍ଧ୍ୟା ଧୂପରେ ଲାଗୁଥିବା ମହାପ୍ରଭୁଙ୍କ ପ୍ରିୟ ମିଠା।' },
   { id: 8, nameOr: 'ସୁଆର ପିଠା', nameHi: 'सुआर पीठा', nameEn: 'Suara Pitha', category: 'sukhila', categoryOr: 'ଶୁଖିଲା ଭୋଗ', categoryHi: 'सूखा भोग', categoryEn: 'Dry Sweet', mainIngredients: 'ଅଟା, ଘିଅ, ଜାଇଫଳ', significanceOr: 'ଶ୍ରୀମନ୍ଦିର ସୁଆର ସେବକଙ୍କ ବିଶେଷ ପ୍ରସ୍ତୁତି।' },
-  { id: 9, nameOr: 'ମଗଜ ଲଡୁ', nameHi: 'मगज़ लड्डू', nameEn: 'Magaja Ladu', category: 'sukhila', categoryOr: 'ଶୁଖିଲା ଭୋଗ', categoryHi: 'सूखा भोग', categoryEn: 'Dry Sweet', mainIngredients: 'ବେସନ, ଘିଅ, ଚିନି, ତରଭୂଜ ମଞ୍ଜି', significanceOr: 'ସ୍ୱାଦିଷ୍ଟ ବେସନ ଓ ଘିଅ ନିର୍ମିତ ଲଡୁ।' },
+  { id: 9, nameOr: 'ମଗଜ ଲଡୁ', nameHi: 'मगज़ लड्डू', nameEn: 'Magaja Ladu', category: 'sukhila', categoryOr: 'ଶୁଖିଲା ଭୋଗ', categoryHi: 'सूखा भोग', categoryEn: 'Dry Sweet', mainIngredients: 'ବେସନ, ଘିଅ, ଚିନି, ତରଭୁଜ ମଞ୍ଜି', significanceOr: 'ସ୍ୱାଦିଷ୍ଟ ବେସନ ଓ ଘିଅ ନିର୍ମିତ ଲଡୁ।' },
   { id: 10, nameOr: 'ମରୀଚ ଲଡୁ', nameHi: 'मरीच लड्डू', nameEn: 'Maricha Ladu', category: 'sukhila', categoryOr: 'ଶୁଖିଲା ଭୋଗ', categoryHi: 'सूखा भोग', categoryEn: 'Dry Sweet', mainIngredients: 'ଅଟା, ଗୋଲମରିଚ, ଘିଅ, ଖଣ୍ଡ', significanceOr: 'ଗୋଲମରିଚର ମହକ ଥିବା ଆୟୁର୍ବେଦିକ ଭୋଗ।' },
   { id: 11, nameOr: 'ବସନ୍ତ ଲଡୁ', nameHi: 'बसंत लड्डू', nameEn: 'Basanta Ladu', category: 'sukhila', categoryOr: 'ଶୁଖିଲା ଭୋଗ', categoryHi: 'सूखा भोग', categoryEn: 'Dry Sweet', mainIngredients: 'ମୁଗ ଚୂନା, ଘିଅ, କେଶର', significanceOr: 'ହଳଦିଆ ବସନ୍ତ ରଙ୍ଗର ମୁଗ ଲଡୁ।' },
   { id: 12, nameOr: 'ଖୁରୁମା', nameHi: 'खुरुमा', nameEn: 'Khuruma', category: 'sukhila', categoryOr: 'ଶୁଖିଲା ଭୋଗ', categoryHi: 'सूखा भोग', categoryEn: 'Dry Sweet', mainIngredients: 'ମଇଦା, ଲୁଣ, ଘିଅ, ଚିନି କୋଟିଂ', significanceOr: 'କଡ଼ା ମିଠା କୋଟିଂ ଥିବା ଛୋଟ ବିସ୍କୁଟ ପରି ଭୋଗ।' },
@@ -4296,7 +4296,7 @@ export const CHHAPANA_BHOGA_LIST: ChhapanaBhogaItem[] = [
   { id: 49, nameOr: 'ସରପୁଳି', nameHi: 'सरपुली', nameEn: 'Sarapuli', category: 'dugdhajata', categoryOr: 'ଦୁଗ୍ଧଜାତ ଭୋଗ', categoryHi: 'दुग्ध भोग', categoryEn: 'Milk/Curd Sweet', mainIngredients: 'ଦୁଧ ସର ପରସ୍ତ, ଘିଅ, ଚିନି', significanceOr: 'କେବଳ କ୍ଷୀର ସରରେ ତିଆରି ହେଉଥିବା ଦୁର୍ଲ୍ଲଭ ଭୋଗ।' },
   { id: 50, nameOr: 'ଛେନା ତାଡ଼ିଆ', nameHi: 'छेना ताड़िया', nameEn: 'Chhena Tadia', category: 'dugdhajata', categoryOr: 'ଦୁଗ୍ଧଜାତ ଭୋଗ', categoryHi: 'दुग्ध भोग', categoryEn: 'Milk/Curd Sweet', mainIngredients: 'ଛେନା, ମଇଦା, ଘିଅ, ଚିନି ପାଗ', significanceOr: 'ଘିଅରେ ଛଣା ଚେପ୍ଟା ସୁସ୍ୱାଦୁ ଛେନା ଭୋଗ।' },
   { id: 51, nameOr: 'କଦଳୀ ପାୟସ', nameHi: 'केला खीर', nameEn: 'Kadali Payasa', category: 'dugdhajata', categoryOr: 'ଦୁଗ୍ଧଜାତ ଭୋଗ', categoryHi: 'दुग्ध भोग', categoryEn: 'Milk/Curd Sweet', mainIngredients: 'ଚମ୍ପା କଦଳୀ, ଘନ କ୍ଷୀର, ଗୁଜୁରାତି', significanceOr: 'ରାତ୍ର ପହୁଡ଼ ବେଳେ ମହାପ୍ରଭୁଙ୍କୁ ଅର୍ପିତ ସୁମିଷ୍ଟ ପାୟସ।' },
-  { id: 52, nameOr: 'ମଲ୍ଲାଇ ଲାଡ଼ୁ', nameHi: 'मलाई लड्डू', nameEn: 'Malai Ladu', category: 'dugdhajata', categoryOr: 'ଦୁଗ୍ଧଜାତ ଭୋଗ', categoryHi: 'दुग्ध भोग', categoryEn: 'Milk/Curd Sweet', mainIngredients: 'ଘନ କ୍ଷୀର, ଛେନା, ପେସ୍ତା', significanceOr: 'ନରମ କ୍ଷୀର ମଲ୍ଲାଇରୁ ନିର୍ମିତ ରାଜଭୋଗ।' },
+  { id: 52, nameOr: 'ମଲ୍ଲାଇ ଲଡ଼ୁ', nameHi: 'मलाई लड्डू', nameEn: 'Malai Ladu', category: 'dugdhajata', categoryOr: 'ଦୁଗ୍ଧଜାତ ଭୋଗ', categoryHi: 'दुग्ध भोग', categoryEn: 'Milk/Curd Sweet', mainIngredients: 'ଘନ କ୍ଷୀର, ଛେନା, ପେସ୍ତା', significanceOr: 'ନରମ କ୍ଷୀର ମଲ୍ଲାଇରୁ ନିର୍ମିତ ରାଜଭୋଗ।' },
   { id: 53, nameOr: 'ଛେନା ମଣ୍ଡା', nameHi: 'छेना मंडा', nameEn: 'Chhena Manda', category: 'dugdhajata', categoryOr: 'ଦୁଗ୍ଧଜାତ ଭୋଗ', categoryHi: 'दुग्ध भोग', categoryEn: 'Milk/Curd Sweet', mainIngredients: 'ଛେନା ଗୋଲକ, ଚିନି ଶିରା', significanceOr: 'ରସଗୋଲା ସଦୃଶ ନରମ ଛେନା ଭୋଗ।' },
   { id: 54, nameOr: 'ଦହି ବୁନ୍ଦି', nameHi: 'दही बूंदी', nameEn: 'Dahi Bundi', category: 'dugdhajata', categoryOr: 'ଦୁଗ୍ଧଜାତ ଭୋଗ', categoryHi: 'दुग्ध भोग', categoryEn: 'Milk/Curd Sweet', mainIngredients: 'ମିଠା ଦହି, ବେସନ ବୁନ୍ଦି, ଭଜା ଜିରା', significanceOr: 'ମଧ୍ୟାହ୍ନ ଧୂପରେ ଶୀତଳକାରୀ ଦହି ଭୋଗ।' },
   { id: 55, nameOr: 'ଘୃତପୂର୍ଣ୍ଣ', nameHi: 'घृतपूर्ण', nameEn: 'Ghrutapurna', category: 'dugdhajata', categoryOr: 'ଦୁଗ୍ଧଜାତ ଭୋଗ', categoryHi: 'दुग्ध भोग', categoryEn: 'Milk/Curd Sweet', mainIngredients: 'ଘିଅରେ ତିଆରି ଛେନା ପୁର', significanceOr: 'ପୁଷ୍ଟିକର ଦୁଗ୍ଧ ଘୃତ ମିଷ୍ଟାନ୍ନ।' },
@@ -5187,7 +5187,7 @@ const SANKALPA_PURPOSE_IDS: Record<string, SankalpaPurpose> = {
   durga_navaratri: 'durga_navaratri',
   shivaratri_rudra: 'shivaratri_rudra',
   satyanarayana_puja: 'satyanarayana_puja',
-  'ବ୍ରତ-ଉପବାସ ଉଦ୍ୟାପନ କର୍ମଣି': 'vrata',
+  'ବ୍ରତ-ଉପବାସ ଉଦ୍‌ଯାପନ କର୍ମଣି': 'vrata',
   'ଗୃହ ଶାନ୍ତି, ସ୍ୱାସ୍ଥ୍ୟ ଓ ଐଶ୍ୱର୍ଯ୍ୟ ପ୍ରାପ୍ତି': 'gruha_shanti',
   'ଦାନ-ଧର୍ମ ଓ ପୂଣ୍ୟ ଲାଭାର୍ଥେ': 'dana_dharma',
   'ସର୍ବକାର୍ଯ୍ୟ ସିଦ୍ଧି ଓ ସଙ୍କଟ ମୋଚନ': 'karya_siddhi'
@@ -5298,7 +5298,7 @@ export function generateVedicSankalpa(
       en: isOdisha ? 'Daily Nitya Puja & Lord Jagannath Devotion' : 'Daily Nitya Puja & Divine Devotion'
     },
     vrata: {
-      or: 'ବ୍ରତ-ଉପବାସ ଉଦ୍ୟାପନ କର୍ମଣି',
+      or: 'ବ୍ରତ-ଉପବାସ ଉଦ୍‌ଯାପନ କର୍ମଣି',
       hi: 'व्रत-उपवास उद्यापन कर्मणि',
       en: 'Vrata & Sacred Fast Observance'
     },
@@ -5332,8 +5332,8 @@ export function generateVedicSankalpa(
       hi: 'दैनिक नित्यपूजा एवं ईश्वर प्रीत्यर्थे',
       en: 'Daily Nitya Puja & Divine Devotion'
     },
-    'ବ୍ରତ-ଉପବାସ ଉଦ୍ୟାପନ କର୍ମଣି': {
-      or: 'ବ୍ରତ-ଉପବାସ ଉଦ୍ୟାପନ କର୍ମଣି',
+    'ବ୍ରତ-ଉପବାସ ଉଦ୍‌ଯାପନ କର୍ମଣି': {
+      or: 'ବ୍ରତ-ଉପବାସ ଉଦ୍‌ଯାପନ କର୍ମଣି',
       hi: 'व्रत-उपवास उद्यापन कर्मणि',
       en: 'Vrata & Sacred Fast Observance'
     },
@@ -6116,7 +6116,7 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
   {
     id: 'banabhoji_besha',
     order: 23,
-    nameOr: 'ବନଭୋଜି ବେଶ',
+    nameOr: 'ବଣଭୋଜି ବେଶ',
     nameHi: 'वनभोजि वेश',
     nameEn: 'Banabhoji Besha',
     occasionOr: 'ଭାଦ୍ରବ କୃଷ୍ଣ ଦଶମୀ',
@@ -6124,8 +6124,8 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     monthNameOr: 'ଭାଦ୍ରବ',
     tithiOr: 'କୃଷ୍ଣ ଦଶମୀ',
     seasonOr: 'ବର୍ଷା ଋତୁ',
-    attireOr: 'ଶ୍ରୀକୃଷ୍ଣ-ବଳରାମ ବନଭୋଜି ପାଇଁ ଯାଉଥିବା ସଜ୍ଜା, ହାତରେ ସର ଓ ନବନୀତ।',
-    significanceOr: 'ବୃନ୍ଦାବନରେ ସଖାମାନଙ୍କ ସହିତ ବନଭୋଜି ଆନନ୍ଦର ଦିବ୍ୟ ଝଲକ।',
+    attireOr: 'ଶ୍ରୀକୃଷ୍ଣ-ବଳରାମ ବଣଭୋଜି ପାଇଁ ଯାଉଥିବା ସଜ୍ଜା, ହାତରେ ସର ଓ ନବନୀତ।',
+    significanceOr: 'ବୃନ୍ଦାବନରେ ସଖାମାନଙ୍କ ସହିତ ବଣଭୋଜି ଆନନ୍ଦର ଦିବ୍ୟ ଝଲକ।',
     darshanTimeApproxOr: 'ଅପରାହ୍ନ ୦୩:୦୦ ରୁ ରାତ୍ରି ୦୮:୦୦'
   },
   {
@@ -6244,8 +6244,8 @@ export const SRIMANDIR_32_BESHAS: SrimandirBeshaInfo[] = [
     monthNameOr: 'ମାର୍ଗଶୀର',
     tithiOr: 'ଶୁକ୍ଳ ଏକାଦଶୀ',
     seasonOr: 'ହେମନ୍ତ',
-    attireOr: 'ଢାଲ, ତଳୱାର, ଧନୁ-ବାଣ ଓ ଶ୍ରୀ ଅଙ୍ଗରେ ଯୁଦ୍ଧ ସଜ୍ଜା। ସୁବର୍ଣ୍ଣ ମୁକୁଟ ଓ ବୀରଭାବ ଅଳଙ୍କାର।',
-    significanceOr: 'ଶ୍ରୀ ଜଗନ୍ନାଥ ଯୋଦ୍ଧା ସ୍ୱରୂପରେ ଢାଲ-ତଳୱାର ଧାରଣ କରି ଅଧର୍ମ ବିନାଶ ଓ ଧର୍ମ ସ୍ଥାପନର ପ୍ରତୀକ ସ୍ୱରୂପ ଦର୍ଶନ ଦିଅନ୍ତି।',
+    attireOr: 'ଢାଲ, ତଲୱାର, ଧନୁ-ବାଣ ଓ ଶ୍ରୀ ଅଙ୍ଗରେ ଯୁଦ୍ଧ ସଜ୍ଜା। ସୁବର୍ଣ୍ଣ ମୁକୁଟ ଓ ବୀରଭାବ ଅଳଙ୍କାର।',
+    significanceOr: 'ଶ୍ରୀ ଜଗନ୍ନାଥ ଯୋଦ୍ଧା ସ୍ୱରୂପରେ ଢାଲ-ତଲୱାର ଧାରଣ କରି ଅଧର୍ମ ବିନାଶ ଓ ଧର୍ମ ସ୍ଥାପନର ପ୍ରତୀକ ସ୍ୱରୂପ ଦର୍ଶନ ଦିଅନ୍ତି।',
     darshanTimeApproxOr: 'ସନ୍ଧ୍ୟା ଆଳତି ପରଠାରୁ ରାତ୍ର ପହୁଡ଼ ପର୍ଯ୍ୟନ୍ତ'
   },
   {
