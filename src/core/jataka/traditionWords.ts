@@ -236,15 +236,18 @@ export const TARA_WORDS: { type: string; name: Tri; good: boolean; use: Tri }[] 
   },
 ];
 
-/** Colour, number and direction of the lord of each weekday (Sunday first): custom, not a forecast. */
+/**
+ * Colour, number and direction of the lord of each weekday (Sunday first). Colour and direction: Brihat Jataka
+ * 2.5 (white of Venus: Brihat Samhita 104.47). The number is from today's number lore, no old book was found.
+ */
 export const WEEKDAY_LORD_SIGNS: { color: Tri & { hex: string }; number: number; direction: Tri }[] = [
-  { color: { en: 'Red / Saffron', hi: 'लाल / केसरिया', or: 'ଲାଲ / ଗେରୁଆ', hex: '#e11d48' }, number: 1, direction: { en: 'East', hi: 'पूर्व', or: 'ପୂର୍ବ' } },
-  { color: { en: 'White / Cream', hi: 'सफेद / क्रीम', or: 'ଧଳା / କ୍ଷୀର ରଙ୍ଗ', hex: '#e2e8f0' }, number: 2, direction: { en: 'North-West', hi: 'उत्तर-पश्चिम (वायव्य)', or: 'ଉତ୍ତର-ପଶ୍ଚିମ (ବାୟବ୍ୟ)' } },
-  { color: { en: 'Vermilion Red', hi: 'सिंदूरी लाल', or: 'ସିନ୍ଦୂର ଲାଲ', hex: '#dc2626' }, number: 9, direction: { en: 'South', hi: 'दक्षिण', or: 'ଦକ୍ଷିଣ' } },
+  { color: { en: 'Copper red', hi: 'ताँबई लाल', or: 'ତମ୍ବା ଲାଲ', hex: '#c2662d' }, number: 1, direction: { en: 'East', hi: 'पूर्व', or: 'ପୂର୍ବ' } },
+  { color: { en: 'White', hi: 'सफेद', or: 'ଧଳା', hex: '#e2e8f0' }, number: 2, direction: { en: 'North-West', hi: 'उत्तर-पश्चिम (वायव्य)', or: 'ଉତ୍ତର-ପଶ୍ଚିମ (ବାୟବ୍ୟ)' } },
+  { color: { en: 'Red', hi: 'लाल', or: 'ଲାଲ', hex: '#dc2626' }, number: 9, direction: { en: 'South', hi: 'दक्षिण', or: 'ଦକ୍ଷିଣ' } },
   { color: { en: 'Green', hi: 'हरा', or: 'ସବୁଜ', hex: '#10b981' }, number: 5, direction: { en: 'North', hi: 'उत्तर', or: 'ଉତ୍ତର' } },
   { color: { en: 'Yellow', hi: 'पीला', or: 'ହଳଦିଆ', hex: '#f59e0b' }, number: 3, direction: { en: 'North-East', hi: 'उत्तर-पूर्व (ईशान)', or: 'ଉତ୍ତର-ପୂର୍ବ (ଐଶାନ୍ୟ)' } },
   { color: { en: 'White / Silver', hi: 'सफेद / चाँदी', or: 'ଧଳା / ରୂପା', hex: '#cbd5e1' }, number: 6, direction: { en: 'South-East', hi: 'दक्षिण-पूर्व (आग्नेय)', or: 'ଦକ୍ଷିଣ-ପୂର୍ବ (ଆଗ୍ନେୟ)' } },
-  { color: { en: 'Dark Blue', hi: 'गहरा नीला', or: 'ଗାଢ଼ ନୀଳ', hex: '#2563eb' }, number: 8, direction: { en: 'West', hi: 'पश्चिम', or: 'ପଶ୍ଚିମ' } },
+  { color: { en: 'Black', hi: 'काला', or: 'କଳା', hex: '#1f2937' }, number: 8, direction: { en: 'West', hi: 'पश्चिम', or: 'ପଶ୍ଚିମ' } },
 ];
 
 /** Where the Moon stands counted from the birth Moon, and what the tradition does then. */

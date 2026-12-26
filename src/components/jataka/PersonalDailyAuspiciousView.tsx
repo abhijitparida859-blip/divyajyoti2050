@@ -171,6 +171,14 @@ export const PersonalDailyAuspiciousView: React.FC<Props> = ({ dailyGuide, chart
           </div>
         </div>
 
+        <p data-testid="weekday-lord-source" className="text-xs leading-snug text-dj-muted">
+          {pick({
+            en: 'Colour and direction: Brihat Jataka. The number is of today’s custom, no old book was found for it.',
+            hi: 'रंग और दिशा: बृहज्जातक। अंक आज के चलन से है, इसका पुराना ग्रंथ नहीं मिला।',
+            or: 'ରଙ୍ଗ ଓ ଦିଗ: ବୃହଜ୍ଜାତକ। ଅଙ୍କ ଆଜିର ଚଳଣି, ଏହାର ପୁରୁଣା ଗ୍ରନ୍ଥ ମିଳି ନାହିଁ।',
+          })}
+        </p>
+
         {/* Daily Mantra */}
         <div className="bg-dj-surface/80 border border-dj-accent/20 p-3 rounded-xl flex items-center justify-between gap-3 text-xs">
           <span className="text-[0.6875rem] text-dj-muted font-medium">

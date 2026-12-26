@@ -28,8 +28,10 @@ const GROUPS: { id: string; title: Tri; rows: { name: string; what: Tri; licence
     id: 'books',
     title: { or: 'ଗ୍ରନ୍ଥ', hi: 'ग्रंथ', en: 'Books' },
     rows: [
-      { name: 'Brihat Jataka, tr. N. Chidambaram Iyer (1885)', what: { or: 'ବଡ଼ କୁଣ୍ଡଳୀ ପୁସ୍ତକ', hi: 'बड़ी कुण्डली पुस्तक', en: 'The big Kundali book' }, licence: 'Public domain' },
-      { name: 'Brihat Samhita, tr. N. Chidambaram Iyer (1884)', what: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm reading' }, licence: 'Public domain' },
+      { name: 'Brihat Jataka, tr. N. Chidambaram Iyer (1885)', what: { or: 'ବଡ଼ କୁଣ୍ଡଳୀ ପୁସ୍ତକ, ଗ୍ରହଙ୍କ ରଙ୍ଗ ଓ ଦିଗ, ଲଗ୍ନ', hi: 'बड़ी कुण्डली पुस्तक, ग्रहों के रंग और दिशा, लग्न', en: 'The big Kundali book, colours and directions of the planets, Lagna' }, licence: 'Public domain' },
+      { name: 'Brihat Samhita, tr. N. Chidambaram Iyer (1884)', what: { or: 'ହସ୍ତରେଖା, ରାଶିଫଳ, ହୋରାର କାମ', hi: 'हस्तरेखा, राशिफल, होरा के काम', en: 'Palm reading, Rashifal, works of the Hora' }, licence: 'Public domain' },
+      { name: 'Brahma Vaivarta Purana, Brahma Khanda', what: { or: 'ତିଥି ଅନୁସାରେ ଖାଇବା ନିୟମ', hi: 'तिथि के अनुसार खान-पान', en: 'Food rule by Tithi' }, licence: 'Read for facts' },
+      { name: 'Muhurta Chintamani, Daivagya Rama; tika of Mahidhar Sharma', what: { or: 'ହୋରା, ଦିଗଶୂଳ, ଲଗ୍ନ', hi: 'होरा, दिशाशूल, लग्न', en: 'Hora, Dishashool, Lagna' }, licence: 'Read for facts' },
       { name: 'Cheiro, Palmistry for All (1916)', what: { or: 'ହସ୍ତରେଖା', hi: 'हस्तरेखा', en: 'Palm reading' }, licence: 'Public domain' },
       { name: 'Brihat Stotra Ratnakara, Nirnayasagar Press (1912)', what: { or: 'ସ୍ତୋତ୍ରର ପାଠ ଯାଞ୍ଚ', hi: 'स्तोत्रों के पाठ की जाँच', en: 'Check of the stotra texts' }, licence: 'Public domain' },
       { name: 'Works of Sri Sankaracharya, vol. 18, Vani Vilas Press (1910)', what: { or: 'ସ୍ତୋତ୍ରର ପାଠ ଯାଞ୍ଚ', hi: 'स्तोत्रों के पाठ की जाँच', en: 'Check of the stotra texts' }, licence: 'Public domain' },

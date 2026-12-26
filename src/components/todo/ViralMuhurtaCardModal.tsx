@@ -289,7 +289,7 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
 
       ctx.fillStyle = '#fde68a';
       drawFittedText(
-        `${L('ଦିଶାଶୂଳ:', 'दिशाशूल:', 'Dishashool:')} ${chronometry.dishashool.avoidDirection[language]} (${chronometry.dishashool.safeDirections[language]})`,
+        `${L('ଦିଶାଶୂଳ:', 'दिशाशूल:', 'Dishashool:')} ${chronometry.dishashool.avoidDirection[language]} (${L('ଏହି ଦିଗକୁ ଯାତ୍ରା ଟାଳନ୍ତି', 'इस ओर यात्रा टालते हैं', 'travel this way is put off')})`,
         W / 2,
         978,
         innerSafeW,
@@ -300,7 +300,7 @@ export const ViralMuhurtaCardModal: React.FC<Props> = ({
 
       ctx.fillStyle = '#fecdd3';
       drawFittedText(
-        `✦ ${chronometry.dishashool.remedy[language]}`,
+        `✦ ${L('ଯିବାକୁ ପଡ଼ିଲେ', 'जाना ज़रूरी हो तो', 'If you must go')}: ${chronometry.dishashool.remedy[language]}`,
         W / 2,
         1024,
         innerSafeW,

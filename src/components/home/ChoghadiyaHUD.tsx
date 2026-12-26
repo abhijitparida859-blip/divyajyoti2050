@@ -4,6 +4,7 @@
 //  • Authentic pre-dawn Vedic weekday alignment (00:00–Sunrise belongs to previous night!)
 //  • Hoisted memoized ChoghadiyaColumn (ZERO 1-second DOM remount thrashing!)
 // ============================================================================
+import { CHOGHADIYA_SOURCE } from '../../core/panjika/bookTexts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
 import { DayPanjika } from '../../types/panjika';
@@ -480,6 +481,7 @@ export const ChoghadiyaHUD: React.FC<Props> = React.memo(({
           formatTime={formatTime}
         />
       </div>
+      <p data-testid="choghadiya-source" className="mt-3 text-xs leading-snug text-dj-muted">{CHOGHADIYA_SOURCE[language]}</p>
     </section>
   );
 });

@@ -17,7 +17,6 @@ Har page ki jaanch apna hissa jodti hai. Kuch bhi yahan se aapki haan ke bina na
 | Kya baaki | Kyun | Kya karna hai | Kaun | Mehnat |
 |---|---|---|---|---|
 | Nayi sarkari listein jodna | Delhi, MP, Chandigarh, Ladakh, Andaman ki 2027 ki list nahi mili; 2028 ki listein 2027 ke ant mein aayengi | har saal Nov-Dec mein `governmentDates.ts` mein nayi list likhna | cloud | low |
-| Dishashool ke upay aur khane ke niyam ka source | kitaab ka naam nahi hai | kitaab dhundh kar naam likhna, na mile to "parampara" likhna | cloud | medium |
 
 ### Sirf idea
 
@@ -74,8 +73,19 @@ Har page ki jaanch apna hissa jodti hai. Kuch bhi yahan se aapki haan ke bina na
 | Kya baaki | Kyun | Kya karna hai | Kaun | Mehnat |
 |---|---|---|---|---|
 | Asli phone se photo aur video WhatsApp par bhejna | cloud mein sirf file save karke dekhi | ek phone par photo, video aur Status bhej kar dekhna | local, aap | low |
-| Kaam ke kadam | naam design ke baad aata hai, aur mauka chhune par kuch nahi khulta | ban gaya: 4 ki jagah 2 kadam (`cloud/shubh-sandesh-two-steps`) | cloud | medium |
+| Kaam ke kadam | naam design ke baad aata hai, aur mauka chhune par kuch nahi khulta | ban gaya aur `main` mein hai: 4 ki jagah 2 kadam (PR 73) | cloud | medium |
 
 ### Launch ke baad
 
 - App ki dhunein kaan se sunkar pasand batana (cloud sirf naap sakta hai).
+
+## Rashifal, Hora, Lagna, Choghadiya, Dishashool (26 Dec 2026)
+
+Srot mil gaye, report `docs/cloud/audit-rashifal-hora.md`. Launch se pehle yahan kuch zaroori baaki nahi.
+
+### Launch ke baad
+
+| Kya baaki | Kyun | Kya karna hai | Kaun | Mehnat |
+|---|---|---|---|---|
+| Vaar ka ank (1 se 9) | iska purana granth nahi mila, screen par yahi likha hai | rakhna hai ya hatana, aap batayein | aap | low |
+| Hora ka shubh-ashubh nishaan, Choghadiya | padhi hui kitaabon mein nahi mila, "parampara" likha hai | chhapi hui kitaab mile to naam likhna | cloud | low |

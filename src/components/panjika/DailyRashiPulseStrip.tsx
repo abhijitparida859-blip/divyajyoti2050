@@ -130,11 +130,11 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
               <dd className="mt-0.5 flex items-center gap-1.5 font-semibold">
                 <span
                   className="h-4 w-4 rounded-full border border-dj-line shrink-0"
-                  style={{ backgroundColor: reading.rashi.colorHex }}
+                  style={{ backgroundColor: reading.rashi.colour.hex }}
                   aria-hidden="true"
                 />
                 <span className="min-w-0 break-words">
-                  {reading.rashi.lord[language]} · {reading.rashi.luckyColor[language]}
+                  {reading.rashi.lord[language]} · {reading.rashi.colour[language]}
                 </span>
               </dd>
             </div>
@@ -200,9 +200,9 @@ export const DailyRashiPulseStrip: React.FC<Props> = ({
         <span>
           {reading
             ? L(
-                `କିପରି: ଚନ୍ଦ୍ର ଆପଣଙ୍କ ରାଶିରୁ ${OR_ORD[reading.transitHouse - 1]} ସ୍ଥାନରେ ଅଛନ୍ତି (ଚନ୍ଦ୍ରବଳ)। ଏହା ସାଧାରଣ ପାରମ୍ପରିକ ମତ, ନିଜ କୁଣ୍ଡଳୀର ଫଳ ନୁହେଁ।`,
-                `कैसे: चंद्रमा आपकी राशि से ${HI_ORD[reading.transitHouse - 1]} स्थान में हैं (चंद्रबल)। यह सामान्य पारंपरिक मत है, आपकी अपनी कुंडली का फल नहीं।`,
-                `How: the Moon is in place ${reading.transitHouse} from your sign (Chandrabala). This is the general traditional view, not a reading of your own Kundali.`
+                `କିପରି: ଚନ୍ଦ୍ର ଆପଣଙ୍କ ରାଶିରୁ ${OR_ORD[reading.transitHouse - 1]} ସ୍ଥାନରେ ଅଛନ୍ତି (ଚନ୍ଦ୍ରବଳ)। ଗ୍ରନ୍ଥ: ବୃହତ୍ ସଂହିତା; ମଧ୍ୟମ ସ୍ଥାନ ୨, ୫, ୯ ଧର୍ମସିନ୍ଧୁ ଅନୁସାରେ। ଏହା ସାଧାରଣ ପାରମ୍ପରିକ ମତ, ନିଜ କୁଣ୍ଡଳୀର ଫଳ ନୁହେଁ।`,
+                `कैसे: चंद्रमा आपकी राशि से ${HI_ORD[reading.transitHouse - 1]} स्थान में हैं (चंद्रबल)। ग्रंथ: बृहत्संहिता; मध्यम स्थान 2, 5, 9 धर्मसिंधु के अनुसार। यह सामान्य पारंपरिक मत है, आपकी अपनी कुंडली का फल नहीं।`,
+                `How: the Moon is in place ${reading.transitHouse} from your sign (Chandrabala). The book: Brihat Samhita; the middling places 2, 5 and 9 follow Dharmasindhu. This is the general traditional view, not a reading of your own Kundali.`
               )
             : L(
                 'ଚନ୍ଦ୍ର କେଉଁ ରାଶିରେ ଅଛନ୍ତି ତାହା ଦେଖି ଦିନର ଫଳ କୁହାଯାଏ (ଚନ୍ଦ୍ରବଳ)।',

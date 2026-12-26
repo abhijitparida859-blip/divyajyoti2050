@@ -1,3 +1,4 @@
+import { lagnaWords } from '../../core/panjika/bookTexts';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   DynamicOdiaDayInfo,
@@ -155,18 +156,7 @@ export function localizeLagnaDetails(
       : 'Dual (Dwiswabhava)';
   const element = ELEMENT_I18N[lagna.elementOr]?.[language] || (language === 'hi' ? 'तत्व' : 'Element');
   const lord = language === 'hi' ? lagna.lordHi || lagna.lordEn : lagna.lordEn;
-  const suitability =
-    lagna.nature === 'sthira'
-      ? language === 'hi'
-        ? 'स्थायी कार्यों हेतु श्रेष्ठ — विवाह, गृहप्रवेश, भूमि पूजन एवं प्रतिष्ठा के लिए सर्वोत्तम।'
-        : 'Best for lasting milestones — ideal for weddings, housewarming, foundation laying & investments.'
-      : lagna.nature === 'chara'
-      ? language === 'hi'
-        ? 'गतिशील कार्यों हेतु अनुकूल — यात्रा, वाहन क्रय, नवीन कार्य आरंभ व व्यापारिक संवाद।'
-        : 'Ideal for dynamic tasks — travel, vehicle purchase, launches & swift negotiations.'
-      : language === 'hi'
-      ? 'उपनयन, नामकरण, विद्यारंभ, अनुबंध एवं मिश्रित मांगलिक कर्मों हेतु शुभ।'
-      : 'Auspicious for education, naming ceremonies, thread rituals, contracts & balanced initiatives.';
+  const suitability = lagnaWords(lagna.rashiIdx)[language];
   return { nature, element, lord, suitability };
 }
 
