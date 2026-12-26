@@ -14,7 +14,8 @@ import { PanjikaDayTimesCard, PanjikaNowCard } from '../components/panjika/Panji
 import { COMPASS_PROBLEM_TEXT, CompassBody } from '../components/compass/FullCompass';
 import { compassProblem, type CompassProblem } from '../core/ui/compass';
 import { calculatePanjika } from '../core/panjika/panjika_engine';
-import mainActivitySource from '../../android/app/src/main/java/in/divyajyoti/panchang/MainActivity.java?raw';
+import { readFileSync } from 'node:fs';
+import { JAVA_DIR, androidFile } from './fixtures/androidProject';
 
 const DEVA = /[ऀ-ॣ०-ॿ]/;
 const ODIA = /[଀-୿]/;
@@ -189,6 +190,7 @@ describe('Compass: says the true reason', () => {
   });
 
   it('the Android app offers the sensor bridge the page calls', () => {
+    const mainActivitySource = readFileSync(androidFile(`${JAVA_DIR}/MainActivity.java`), 'utf8');
     expect(mainActivitySource).toContain('"AndroidCompassBridge"');
     expect(mainActivitySource).toContain('window.__djOnCompass');
     expect(mainActivitySource).toContain('TYPE_MAGNETIC_FIELD');

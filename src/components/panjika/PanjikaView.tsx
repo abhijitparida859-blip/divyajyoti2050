@@ -1927,8 +1927,8 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             {rashiPanel}
             {ghataPanel}
           </div>
-          {/* Ad strip: only after the Rashifal and the festival list (panjikaAds.ts); wide screens show both sections, so one is enough */}
-          {isMobileViewport && <SmartBannerAd activeTab="panjika" place="rashi" />}
+          {/* Ad strip: only after the Rashifal and the festival list (adPlaces.ts); wide screens show both sections, so one is enough */}
+          {isMobileViewport && <SmartBannerAd page="panjika" place="rashi" />}
           </div>
         )}
 
@@ -1951,7 +1951,7 @@ export const PanjikaView: React.FC<PanjikaViewProps> = ({ onNavigate }) => {
             <div className="animate-cosmic-rise">
               {festivalsPanel}
             </div>
-            <SmartBannerAd activeTab="panjika" place="festivals" />
+            <SmartBannerAd page="panjika" place="festivals" />
           </div>
         )}
 

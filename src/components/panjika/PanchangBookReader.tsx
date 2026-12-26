@@ -36,8 +36,7 @@ import type { SheetPage } from './bookFlip';
 import { BookStage } from '../book/BookStage';
 import { BookOpening, useBookOpenOnPage } from '../book/BookOpening';
 import { useBookTurn } from '../book/useBookTurn';
-import { PANCHANG_BOOK_PDF_PASS, entitlementService } from '../../core/commerce/entitlementService';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { useAdPdf } from '../commerce/useAdPdf';
 import { savePdfBlob, sharePdfBlob } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { playPageTurnSound, savePageSound, usePageSound } from '../../core/audio/pageTurnSound';
@@ -73,8 +72,6 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
   const [pdfProgress, setPdfProgress] = useState<{ done: number; total: number } | null>(null);
   const [renderPrint, setRenderPrint] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
-  const [rewardOpen, setRewardOpen] = useState(false);
-  const pendingActionRef = useRef<PdfAction>('save');
   const printRootRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -101,6 +98,9 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
       document.body.style.overflow = prevOverflow;
     };
   }, [open]);
+
+  const bookDay = data?.pages.length ? data.dateLabel : '';
+  const { guard, adWindow, asking } = useAdPdf('panchang_book', bookDay, L('ପାଞ୍ଜି ପୁସ୍ତକ (PDF)', 'पंचांग पुस्तक (PDF)', 'Panchang book (PDF)'));
 
   // Android back button (and browser back) closes the book instead of leaving the page.
   useEffect(() => {
@@ -146,14 +146,14 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
     const onKey = (ev: KeyboardEvent) => {
-      if (rewardOpen) return;
+      if (asking) return;
       if (ev.key === 'ArrowRight') goNext();
       else if (ev.key === 'ArrowLeft') goPrev();
       else if (ev.key === 'Escape') requestClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, goNext, goPrev, requestClose, rewardOpen]);
+  }, [open, goNext, goPrev, requestClose, asking]);
 
   const runPdf = useCallback(
     async (action: PdfAction) => {
@@ -238,14 +238,10 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
   const startPdf = useCallback(
     (action: PdfAction) => {
       if (!data || pdfProgress) return;
-      if (!entitlementService.getPanchangBookPdfAccess().allowed) {
-        pendingActionRef.current = action;
-        setRewardOpen(true);
-        return;
-      }
-      void runPdf(action);
+      guard(() => void runPdf(action));
     },
-    [data, pdfProgress, runPdf]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, pdfProgress, runPdf, bookDay]
   );
 
   // "Save as PDF" on the Panchang page opens the book and starts the PDF flow once.
@@ -522,20 +518,7 @@ const PanchangBookReader: React.FC<PanchangBookReaderProps> = ({ open, data, lan
         </div>
       )}
 
-      <RewardedAdModal
-        open={rewardOpen}
-        passKey={PANCHANG_BOOK_PDF_PASS}
-        rewardTitle={L(
-          'ପାଞ୍ଜି ପୁସ୍ତକ PDF (୨୪ ଘଣ୍ଟା ମାଗଣା)',
-          'पंचांग पुस्तक PDF (२४ घंटे मुफ्त)',
-          'Panchang book PDF (free for 24 hours)'
-        )}
-        onClose={() => setRewardOpen(false)}
-        onUnlocked={() => {
-          setRewardOpen(false);
-          void runPdf(pendingActionRef.current);
-        }}
-      />
+      {adWindow}
     </>,
     document.body
   );

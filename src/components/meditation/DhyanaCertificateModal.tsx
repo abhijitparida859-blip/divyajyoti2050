@@ -1,11 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { useI18n } from '../../localization/i18n';
-import { useCommerce } from '../../core/commerce/useCommerce';
 import { entitlementService } from '../../core/commerce/entitlementService';
 import { brandLogoUrl } from '../common/DivyaJyotiBrandLogo';
 import { DivyaJyotiCoBrandStamp, OfflineQrBadge } from '../common/DivyaJyotiCoBrandStamp';
 import { resolveSmartQrTarget } from '../../core/qr/offlineQrGenerator';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
+import { useAdPdf } from '../commerce/useAdPdf';
 import { savePdfBlob, sharePdfBlob, triggerNativeOrBrowserPrint } from '../../core/share/mobilePosterShare';
 import { capturePage } from '../../core/ui/capturePage';
 import { BookScreen } from '../book/BookScreen';
@@ -106,31 +105,20 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
   grahaAdvice,
 }) => {
   const { language, formatNumber } = useI18n();
-  useCommerce();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
 
   const [theme, setTheme] = useState<CertThemeKey>(mode === 'graha_rx' ? 'saffron' : 'indigo');
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [rewardOpen, setRewardOpen] = useState(false);
-  const [pendingWhatsApp, setPendingWhatsApp] = useState(false);
   const certRef = useRef<HTMLDivElement>(null);
 
   const [notice, setNotice] = useState<{ good: boolean; text: string } | null>(null);
 
   const certKey = `dhyana|${mode}|${dateLabel}|${(practitionerName || 'sadhaka').trim().toLowerCase()}`;
-  const diplomaAccess = entitlementService.getDhyanaCertificateAccess(certKey);
-  const grahaUnlocked = entitlementService.canUseGrahaDhyana();
-  const access =
-    mode === 'graha_rx'
-      ? grahaUnlocked
-        ? { allowed: true, watermark: false, via: 'sachet' as const }
-        : diplomaAccess
-      : diplomaAccess;
+  const { access, guard, adWindow } = useAdPdf(mode === 'graha_rx' ? 'graha' : 'dhyana', certKey, mode === 'graha_rx' ? L('ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ (PDF)', 'ग्रह-शांति ध्यान (PDF)', 'Graha-Shanti Dhyana (PDF)') : L('ଧ୍ୟାନ ପ୍ରମାଣପତ୍ର (PDF)', 'ध्यान प्रमाणपत्र (PDF)', 'Dhyana certificate (PDF)'));
 
   const activeTheme = CERT_THEMES[theme];
   const acharyaBrand = entitlementService.getActiveAcharyaBranding();
-  const panditQuota = entitlementService.getKundaliPanditQuota();
   const qrValue = acharyaBrand
     ? resolveSmartQrTarget(acharyaBrand.qrLink, acharyaBrand.phone) || PLAY_STORE_QR_URL
     : PLAY_STORE_QR_URL;
@@ -138,9 +126,6 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
   const runExport = async (shareViaWhatsApp: boolean) => {
     const el = certRef.current;
     if (!el) return;
-    if (access.via === 'pandit_pack') {
-      entitlementService.consumeKundaliPanditPrint();
-    }
     setPdfBusy(true);
     setNotice(null);
     try {
@@ -176,16 +161,8 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
     }
   };
 
-  const handleExportClick = (shareViaWhatsApp: boolean) => {
-    if (!access.allowed) {
-      setPendingWhatsApp(shareViaWhatsApp);
-      setRewardOpen(true);
-      return;
-    }
-    void runExport(shareViaWhatsApp);
-  };
+  const handleExportClick = (shareViaWhatsApp: boolean) => guard(() => void runExport(shareViaWhatsApp));
 
-  const buySku = mode === 'graha_rx' ? 'graha_dhyana_49' : 'dhyana_cert_19';
 
   // A certificate only for meditation that was really done (the Graha-Shanti sheet is a plan, not a certificate)
   const nothingYet = mode !== 'graha_rx' && sessionsCount <= 0;
@@ -211,7 +188,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             saveTestId="dhyana-cert-download-btn"
             onSave={() => handleExportClick(false)}
             onShare={() => handleExportClick(true)}
-            onPrint={() => triggerNativeOrBrowserPrint(`DivyaJyoti_Dhyana_${dateLabel}`, () => window.print())}
+            onPrint={() => guard(() => triggerNativeOrBrowserPrint(`DivyaJyoti_Dhyana_${dateLabel}`, () => window.print()))}
           />
         }
         panel={
@@ -219,18 +196,6 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
             themes={themes}
             theme={theme}
             onTheme={(id) => setTheme(id as CertThemeKey)}
-            buy={!access.allowed || access.watermark ? { testId: 'dhyana-cert-buy-btn', label: mode === 'graha_rx' ? L('₹୪୯ ଗ୍ରହ-ଶାନ୍ତି PDF', '₹४९ ग्रह-शांति PDF', '₹49 Graha PDF') : L('₹୧୯ ବିନା ଛାପ', '₹१९ बिना छाप', '₹19 without stamp'), onClick: () => void entitlementService.purchasePlan(buySku, certKey) } : undefined}
-            pandit={
-              panditQuota.hasUnlimited
-                ? undefined
-                : {
-                    onClick: () => void entitlementService.purchasePlan('kundali_pandit_print_5'),
-                    label:
-                      panditQuota.remaining > 0
-                        ? L(`ପଣ୍ଡିତ ପ୍ୟାକ୍ (${formatNumber(panditQuota.remaining)})`, `पंडित पैक (${formatNumber(panditQuota.remaining)})`, `Pandit (${panditQuota.remaining})`)
-                        : L('ପଣ୍ଡିତ / ଯୋଗ ଷ୍ଟୁଡିଓ ₹୯୯', 'पंडित / योग स्टूडियो ₹९९', 'Yoga Studio 5-Pack ₹99'),
-                  }
-            }
           />
         }
         source={
@@ -361,20 +326,7 @@ export const DhyanaCertificateModal: React.FC<Props> = ({
         }
       />
 
-      <RewardedAdModal
-        open={rewardOpen}
-        passKey={mode === 'graha_rx' ? 'dhyana_graha_24h' : 'dhyana_cert_ad'}
-        rewardTitle={
-          mode === 'graha_rx'
-            ? L('ଗ୍ରହ-ଶାନ୍ତି ଧ୍ୟାନ PDF ଅନଲକ୍ କରନ୍ତୁ', 'ग्रह-शांति ध्यान PDF अनलॉक करें', 'Unlock Graha-Shanti meditation PDF')
-            : L('ଧ୍ୟାନ ସାଧନା ଡିପ୍ଲୋମା PDF ଅନଲକ୍ କରନ୍ତୁ', 'ध्यान साधना डिप्लोमा PDF अनलॉक करें', 'Unlock Dhyana Diploma PDF')
-        }
-        onClose={() => setRewardOpen(false)}
-        onUnlocked={() => {
-          setRewardOpen(false);
-          void runExport(pendingWhatsApp);
-        }}
-      />
+      {adWindow}
     </>
   );
 };

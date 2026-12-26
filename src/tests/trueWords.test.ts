@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { executeCheckout, testPurchasesAllowed } from '../core/commerce/billingBridge';
-import { getAllBillingPlans, NOT_ON_SALE } from '../core/commerce/plans';
+import { executeCheckout, PURCHASE_FAILED, testPurchasesAllowed } from '../core/commerce/billingBridge';
+import { getAllBillingPlans } from '../core/commerce/plans';
 
 const ROOT = resolve(__dirname, '..', '..');
 const read = (p: string) => readFileSync(resolve(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
@@ -37,11 +37,10 @@ describe('True words', () => {
   });
 
   it('the price list names no Hz, seal, page count that is wrong, or thing that does not exist', () => {
-    for (const p of getAllBillingPlans().filter((x) => !NOT_ON_SALE.has(x.sku))) {
+    for (const p of getAllBillingPlans()) {
       const words = JSON.stringify([p.badge, p.title, p.subtitle, p.features]);
       expect(words, p.sku).not.toMatch(/\d\s?Hz|29-Page|29p|२९-पृष्ठ|୨୯-ପୃଷ୍ଠା|Holoscan|X-Ray|Prescription|Diploma|Verified/i);
     }
-    expect(read('src/components/commerce/AccountVaultModal.tsx')).toContain('!NOT_ON_SALE.has(p.sku)');
   });
 });
 
@@ -53,9 +52,10 @@ describe('Nothing opens without a payment in a built app', () => {
     expect(testPurchasesAllowed({ DEV: false, MODE: 'test' })).toBe(true);
   });
   it('a built app without a shop refuses and says that no money was taken', async () => {
-    const res = await executeCheckout({ plan: getAllBillingPlans()[0], currency: 'INR', userId: 'u' }, false);
+    const res = await executeCheckout({ plan: getAllBillingPlans()[0], userId: 'u' }, false);
     expect(res.success).toBe(false);
-    expect(res.message).toContain('No money was taken');
+    expect(res.reason).toBe('not_ready');
+    expect(PURCHASE_FAILED.not_ready.en).toContain('No money was taken');
   });
 });
 

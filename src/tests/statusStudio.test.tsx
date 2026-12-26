@@ -16,7 +16,6 @@ import { StatusStudio } from '../components/studio/StatusStudio';
 import { StatusStudioUnlockSheet } from '../components/studio/StatusStudioUnlockSheet';
 import { RewardedAdModal } from '../components/commerce/RewardedAdModal';
 import { entitlementService } from '../core/commerce/entitlementService';
-import { CONSUMABLE_SKUS } from '../core/commerce/billingBridge';
 import {
   STATUS_PACK_POSTER_CREDITS,
   STATUS_PACK_VIDEO_CREDITS,
@@ -132,14 +131,12 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
       if (p.priceInr > 0) expect(p.priceInr).toBeGreaterThanOrEqual(10);
     }
 
-    expect(CONSUMABLE_SKUS.has('status_pack_21')).toBe(true);
-    for (const p of STATUS_VIP_PLANS) expect(CONSUMABLE_SKUS.has(p.sku)).toBe(true);
     expect(STATUS_VIP_PLANS.map((p) => [p.priceInr, p.durationDays])).toEqual([[101, 92], [151, 184], [251, 366]]);
     expect(new Set(STATUS_VIP_PLANS.map((p) => p.playProductId)).size).toBe(3);
 
     const pack = getPlanBySku('status_pack_21')!;
     const vip = getPlanBySku('status_vip_3m_101')!;
-    const pro = getPlanBySku('pro_annual')!;
+    const pro = getPlanBySku('pro_12m_999')!;
     expect([pack.priceInr, vip.priceInr]).toEqual([21, 101]);
     expect([pack.durationDays, vip.durationDays]).toEqual([92, 92]);
     expect(pack.priceInr).toBeLessThan(vip.priceInr);
@@ -167,7 +164,7 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
       expect(entitlementService.getPosterStudioQuota().creditsRemaining).toBe(1);
       expect(entitlementService.getVideoStudioQuota().canExport).toBe(false);
       expect(entitlementService.getShubhPackUntil()).toBeNull();
-      expect(entitlementService.getWeddingInviteAccess('video').allowed).toBe(false);
+      expect(entitlementService.getWeddingInviteAccess('video', 'a|b|2027-01-01').allowed).toBe(false);
     } finally {
       Date.now = realNow;
     }
@@ -196,7 +193,7 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
     }
 
     entitlementService.resetSandboxState();
-    entitlementService.applyVerifiedPlan('pro_annual', 'T-PRO', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('pro_12m_999', 'T-PRO', 'sandbox_preview');
     expect(entitlementService.getPosterStudioQuota().hasUnlimited).toBe(true);
     expect(entitlementService.getVideoStudioQuota().hasUnlimited).toBe(true);
   });
@@ -249,7 +246,7 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
     expect(enVip).not.toContain('data-testid="poster-unlock-strip"');
 
     entitlementService.resetSandboxState();
-    entitlementService.applyVerifiedPlan('pro_annual', 'T-PRO', 'sandbox_preview');
+    entitlementService.applyVerifiedPlan('pro_12m_999', 'T-PRO', 'sandbox_preview');
     const orPro = renderStudio('or', { initialOccasion: 'birthday' });
     expect(orPro).toContain('PRO • ଅସୀମିତ');
     expect(orPro).not.toContain('data-testid="poster-unlock-strip"');
@@ -293,6 +290,7 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
               videoCredits={0}
               onClose={() => {}}
               onWatchAd={() => {}}
+              onWithoutShop={() => {}}
               onBuy={() => {}}
               onOpenProPlans={() => {}}
             />
@@ -310,7 +308,7 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
       if (lang === 'en') {
         expect(html).toContain(`₹${getPlanBySku('status_pack_21')!.priceInr}`);
         expect(html).toContain(`₹${getPlanBySku('status_vip_3m_101')!.priceInr}`);
-        expect(html).toContain(`₹${getPlanBySku('pro_annual')!.priceInr}`);
+        expect(html).toContain(`₹${getPlanBySku('pro_12m_999')!.priceInr}`);
         expect(html).toContain(`${STATUS_PACK_POSTER_CREDITS} photos + ${STATUS_PACK_VIDEO_CREDITS} videos`);
         expect(html).not.toContain('Google Play');
       }
@@ -329,6 +327,7 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
             videoCredits={1}
             onClose={() => {}}
             onWatchAd={() => {}}
+            onWithoutShop={() => {}}
             onBuy={() => {}}
             onOpenProPlans={() => {}}
           />
@@ -381,7 +380,7 @@ describe('Status Studio — pricing, free vs premium, trilingual', () => {
       expect(/24|२४|୨୪/.test(legacy)).toBe(true);
       for (const html of [oneItem, legacy]) {
         if (lang !== 'or') expect(ODIA.test(html)).toBe(false);
-        if (lang === 'en') expect(html).toContain(`₹${getPlanBySku('pro_annual')!.priceInr}/yr`);
+        if (lang === 'en') expect(html).toContain(`₹${getPlanBySku('pro_12m_999')!.priceInr} a year`);
       }
     }
   });

@@ -1,6 +1,6 @@
 // Buttons and choices of the one-page papers (Japa, Dhyana, palm report, Muhurta sheet) in BookScreen.
 import React from 'react';
-import { Building2, Crown, Download, Loader2, Printer, Share2 } from 'lucide-react';
+import { Crown, Download, Loader2, Printer, Share2 } from 'lucide-react';
 import { useI18n } from '../../localization/i18n';
 import { bookActionClass } from './BookScreen';
 
@@ -39,13 +39,12 @@ interface PanelProps {
   themes: { id: string; dot: string; label: string }[];
   theme: string;
   onTheme: (id: string) => void;
-  /** A clean paper without the stamp. */
+  /** A way to pay instead of the ad. */
   buy?: { label: string; onClick: () => void; testId?: string };
-  pandit?: { label: string; onClick: () => void };
   children?: React.ReactNode;
 }
 
-export const CertificatePanel: React.FC<PanelProps> = ({ themes, theme, onTheme, buy, pandit, children }) => {
+export const CertificatePanel: React.FC<PanelProps> = ({ themes, theme, onTheme, buy, children }) => {
   const row = 'inline-flex min-h-[3rem] w-full items-center justify-center gap-2 rounded-2xl border border-dj-line bg-dj-surface px-3 text-sm font-semibold cursor-pointer';
   return (
     <div className="space-y-3">
@@ -68,12 +67,6 @@ export const CertificatePanel: React.FC<PanelProps> = ({ themes, theme, onTheme,
         <button type="button" data-testid={buy.testId} onClick={buy.onClick} className={row}>
           <Crown className="h-4 w-4 text-dj-accent" aria-hidden="true" />
           {buy.label}
-        </button>
-      )}
-      {pandit && (
-        <button type="button" onClick={pandit.onClick} className={row}>
-          <Building2 className="h-4 w-4 text-dj-info" aria-hidden="true" />
-          {pandit.label}
         </button>
       )}
     </div>

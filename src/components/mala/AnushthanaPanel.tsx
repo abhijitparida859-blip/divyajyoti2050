@@ -1,8 +1,5 @@
 import React, { useState } from 'react';
 import { useI18n } from '../../localization/i18n';
-import { useCommerce } from '../../core/commerce/useCommerce';
-import { entitlementService } from '../../core/commerce/entitlementService';
-import { isAppAllFree } from '../../core/commerce/freeForNow';
 import {
   ANUSHTHANA_TEMPLATES,
   type AnushthanaVow,
@@ -10,15 +7,12 @@ import {
   formatLocalDateKey,
 } from '../../core/japa/anushthanaEngine';
 import { getMantraById } from '../../core/japa/mantra_library';
-import { RewardedAdModal } from '../commerce/RewardedAdModal';
 import { requestCalendarScreen } from '../../core/ui/calendarTarget';
 import {
   Award,
   CheckCircle2,
   Compass,
-  Crown,
   Flame,
-  Lock,
   Pencil,
   Plus,
   Sparkles,
@@ -59,11 +53,8 @@ export const AnushthanaPanel: React.FC<Props> = ({
   part = 'all',
 }) => {
   const { language, formatNumber } = useI18n();
-  useCommerce();
   const L = (orText: string, hiText: string, enText: string) =>
     language === 'or' ? orText : language === 'hi' ? hiText : enText;
-
-  const canUnlimited = entitlementService.canUseUnlimitedAnushthana();
 
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [guruName, setGuruName] = useState('');
@@ -72,17 +63,6 @@ export const AnushthanaPanel: React.FC<Props> = ({
   const [guruMeaning, setGuruMeaning] = useState('');
   // The own mantra being changed (its id), or null when the form adds a new one.
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [rewardOpen, setRewardOpen] = useState(false);
-  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
-
-  const requireSadhanaPass = (action: () => void) => {
-    if (canUnlimited) {
-      action();
-      return;
-    }
-    setPendingAction(() => action);
-    setRewardOpen(true);
-  };
 
   const handleTemplateClick = (tpl: (typeof ANUSHTHANA_TEMPLATES)[number]) => {
     const createIt = () => {
@@ -103,10 +83,8 @@ export const AnushthanaPanel: React.FC<Props> = ({
       });
       if (m) onSelectMantra(m.id);
     };
-
-    // 1st Vow is 100% Free forever; additional concurrent vows need Ad Pass or ₹29 Pack or PRO
     if (vows.length >= 1) {
-      requireSadhanaPass(createIt);
+      createIt();
     } else {
       createIt();
     }
@@ -165,7 +143,7 @@ export const AnushthanaPanel: React.FC<Props> = ({
     };
 
     if (customMantras.length >= 1) {
-      requireSadhanaPass(createCustom);
+      createCustom();
     } else {
       createCustom();
     }
@@ -201,18 +179,6 @@ export const AnushthanaPanel: React.FC<Props> = ({
             </span>
           </div>
         </div>
-      )}
-
-      {showVows && !canUnlimited && !isAppAllFree() && (
-        <button
-          type="button"
-          data-testid="japa-buy-sadhana29-btn"
-          onClick={() => void entitlementService.purchasePlan('japa_sadhana_29')}
-          className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-xl bg-dj-accent px-3 text-xs font-black text-dj-on-accent shadow"
-        >
-          <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{L('₹୨୯ ସମ୍ପୂର୍ଣ୍ଣ ସାଧନା ପ୍ୟାକ୍', '₹२९ संपूर्ण साधना पैक', 'Unlock all for ₹29')}</span>
-        </button>
       )}
 
       {showVows && (
@@ -281,7 +247,6 @@ export const AnushthanaPanel: React.FC<Props> = ({
           <h4 className="text-sm font-bold text-dj-muted">{L('ନୂଆ ସଂକଳ୍ପ ଆରମ୍ଭ କରନ୍ତୁ', 'नया संकल्प शुरू करें', 'Start a new vow')}</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             {ANUSHTHANA_TEMPLATES.map(tpl => {
-              const lockedExtra = vows.length >= 1 && !canUnlimited;
               return (
                 <button
                   key={tpl.id}
@@ -292,7 +257,7 @@ export const AnushthanaPanel: React.FC<Props> = ({
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="truncate text-sm font-bold text-dj-text">{tpl.title[language]}</span>
-                    {lockedExtra ? <Lock className="h-3.5 w-3.5 shrink-0 text-dj-accent" aria-hidden="true" /> : <Plus className="h-4 w-4 shrink-0 text-dj-good" aria-hidden="true" />}
+                    <Plus className="h-4 w-4 shrink-0 text-dj-good" aria-hidden="true" />
                   </div>
                   <div className="text-xs text-dj-muted">{tpl.subtitle[language]}</div>
                 </button>
@@ -436,18 +401,6 @@ export const AnushthanaPanel: React.FC<Props> = ({
         </section>
       )}
 
-      <RewardedAdModal
-        open={rewardOpen}
-        passKey="mala_anushthana_ad"
-        rewardTitle={L('ଅସୀମିତ ଅନୁଷ୍ଠାନ ଓ ଗୁରୁ ମନ୍ତ୍ର ଅନଲକ୍ (୨୪ ଘଣ୍ଟା)', 'असीमित अनुष्ठान व निजी गुरु मंत्र अनलॉक', 'Unlock Unlimited Anushthana & Guru Mantras (24h)')}
-        onClose={() => setRewardOpen(false)}
-        onUnlocked={() => {
-          setRewardOpen(false);
-          const cb = pendingAction;
-          setPendingAction(null);
-          cb?.();
-        }}
-      />
     </div>
   );
 };

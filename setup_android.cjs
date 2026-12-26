@@ -1,7 +1,12 @@
 const fs = require('fs');
 const path = require('path');
 
-const base = path.join(__dirname, 'android');
+// `--out <folder>` writes the same files somewhere else, without the web app: the tests read them there
+// (src/tests/fixtures/androidProject.ts), because the copy in android/ is only as new as the last build.
+const outAt = process.argv.indexOf('--out');
+const outDir = outAt > 0 ? process.argv[outAt + 1] : '';
+if (outAt > 0 && !outDir) throw new Error('--out needs a folder');
+const base = outDir ? path.resolve(outDir) : path.join(__dirname, 'android');
 // Crash reports (Firebase Crashlytics) are on only when the owner's Firebase file is in
 // native/android/google-services.json and is made for this package (native/android/firebaseConfig.cjs).
 const { readFirebaseConfig } = require('./native/android/firebaseConfig.cjs');
@@ -295,7 +300,6 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     // Google Play Billing state
     private BillingClient billingClient;
     private String pendingBillingReqId = null;
-    private boolean pendingBillingConsumable = false;
 
     private boolean isSecureScreenActive = false;
 
@@ -533,6 +537,11 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     private void initPlayBilling() {
+        if (billingClient != null) {
+            // On a slow phone a second tap must not break off the connection that is being made
+            if (billingClient.getConnectionState() == BillingClient.ConnectionState.CONNECTING) return;
+            billingClient.endConnection();
+        }
         billingClient = BillingClient.newBuilder(this)
             .setListener(this)
             .enablePendingPurchases(
@@ -560,29 +569,36 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         });
     }
 
+    private String billingErrorName(int code) {
+        if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) return "already_owned";
+        if (code == BillingClient.BillingResponseCode.ITEM_UNAVAILABLE) return "product_not_found";
+        if (code == BillingClient.BillingResponseCode.NETWORK_ERROR
+                || code == BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE) return "no_network";
+        if (code == BillingClient.BillingResponseCode.SERVICE_DISCONNECTED) return "billing_connecting";
+        return "billing_failed";
+    }
+
+    private void sendBillingError(String reqId, String error) {
+        try {
+            JSONObject err = new JSONObject();
+            err.put("success", false);
+            err.put("error", error);
+            sendBillingJsonToJs(reqId, err);
+        } catch (Exception ignored) {}
+    }
+
+    // The page first writes down what was bought and then calls finishPurchase. Consuming it here would lose
+    // a paid item when the app is closed in between.
     @Override
     public void onPurchasesUpdated(BillingResult billingResult, List<Purchase> purchases) {
         final String reqId = pendingBillingReqId;
-        final boolean isConsumable = pendingBillingConsumable;
         pendingBillingReqId = null;
-
         try {
             JSONObject out = new JSONObject();
             int code = billingResult.getResponseCode();
             if (code == BillingClient.BillingResponseCode.OK && purchases != null && !purchases.isEmpty()) {
                 Purchase p = purchases.get(0);
                 if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
-                    if (isConsumable) {
-                        ConsumeParams cp = ConsumeParams.newBuilder()
-                            .setPurchaseToken(p.getPurchaseToken())
-                            .build();
-                        billingClient.consumeAsync(cp, (r, token) -> {});
-                    } else if (!p.isAcknowledged()) {
-                        AcknowledgePurchaseParams ap = AcknowledgePurchaseParams.newBuilder()
-                            .setPurchaseToken(p.getPurchaseToken())
-                            .build();
-                        billingClient.acknowledgePurchase(ap, r -> {});
-                    }
                     out.put("success", true);
                     out.put("orderId", p.getOrderId());
                     out.put("purchaseToken", p.getPurchaseToken());
@@ -595,7 +611,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 out.put("cancelled", true);
             } else {
                 out.put("success", false);
-                out.put("error", billingResult.getDebugMessage());
+                out.put("error", billingErrorName(code));
             }
             sendBillingJsonToJs(reqId, out);
         } catch (Exception ignored) {}
@@ -613,12 +629,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             runOnUiThread(() -> {
                 if (billingClient == null || !billingClient.isReady()) {
                     initPlayBilling();
-                    try {
-                        JSONObject err = new JSONObject();
-                        err.put("success", false);
-                        err.put("error", "Google Play Store billing connecting — please tap again.");
-                        sendBillingJsonToJs(requestId, err);
-                    } catch (Exception ignored) {}
+                    sendBillingError(requestId, "billing_connecting");
                     return;
                 }
 
@@ -639,12 +650,9 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                     List<ProductDetails> productDetailsList = found.getProductDetailsList();
                     if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK
                             || productDetailsList == null || productDetailsList.isEmpty()) {
-                        try {
-                            JSONObject err = new JSONObject();
-                            err.put("success", false);
-                            err.put("error", "Product not active yet in Google Play Console: " + productId);
-                            sendBillingJsonToJs(requestId, err);
-                        } catch (Exception ignored) {}
+                        sendBillingError(requestId, billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK
+                            ? "product_not_found"
+                            : billingErrorName(billingResult.getResponseCode()));
                         return;
                     }
 
@@ -664,52 +672,88 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                     }
 
                     pendingBillingReqId = requestId;
-                    pendingBillingConsumable = isConsumable;
-                    runOnUiThread(() -> billingClient.launchBillingFlow(MainActivity.this, flowBuilder.build()));
+                    runOnUiThread(() -> {
+                        BillingResult opened = billingClient.launchBillingFlow(MainActivity.this, flowBuilder.build());
+                        if (opened.getResponseCode() == BillingClient.BillingResponseCode.OK) return;
+                        // The window did not open: say so, else the button would wait for ever
+                        if (requestId.equals(pendingBillingReqId)) pendingBillingReqId = null;
+                        sendBillingError(requestId, billingErrorName(opened.getResponseCode()));
+                    });
                 });
             });
         }
 
+        // One-time purchases Google Play still holds for this account. Without a "purchases" list the page
+        // knows that Play could not be asked.
         @JavascriptInterface
         public void restorePurchases(final String requestId) {
             if (billingClient == null || !billingClient.isReady()) {
-                try {
-                    JSONObject empty = new JSONObject();
-                    empty.put("productIds", new JSONArray());
-                    sendBillingJsonToJs(requestId, empty);
-                } catch (Exception ignored) {}
+                runOnUiThread(() -> initPlayBilling());
+                sendBillingError(requestId, "billing_connecting");
                 return;
             }
-            final List<String> ownedIds = new ArrayList<>();
             billingClient.queryPurchasesAsync(
-                QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
-                (res1, subsList) -> {
-                    if (subsList != null) {
-                        for (Purchase p : subsList) {
-                            if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
-                                ownedIds.addAll(p.getProducts());
-                            }
-                        }
+                QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
+                (res, list) -> {
+                    if (res.getResponseCode() != BillingClient.BillingResponseCode.OK || list == null) {
+                        sendBillingError(requestId, billingErrorName(res.getResponseCode()));
+                        return;
                     }
-                    billingClient.queryPurchasesAsync(
-                        QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
-                        (res2, inappList) -> {
-                            if (inappList != null) {
-                                for (Purchase p : inappList) {
-                                    if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
-                                        ownedIds.addAll(p.getProducts());
-                                    }
-                                }
+                    try {
+                        JSONArray held = new JSONArray();
+                        for (Purchase p : list) {
+                            if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
+                            for (String id : p.getProducts()) {
+                                JSONObject one = new JSONObject();
+                                one.put("productId", id);
+                                one.put("token", p.getPurchaseToken());
+                                one.put("time", p.getPurchaseTime());
+                                one.put("orderId", p.getOrderId());
+                                held.put(one);
                             }
-                            try {
-                                JSONObject out = new JSONObject();
-                                out.put("productIds", new JSONArray(ownedIds));
-                                sendBillingJsonToJs(requestId, out);
-                            } catch (Exception ignored) {}
                         }
-                    );
+                        JSONObject out = new JSONObject();
+                        out.put("success", true);
+                        out.put("purchases", held);
+                        sendBillingJsonToJs(requestId, out);
+                    } catch (Exception e) {
+                        sendBillingError(requestId, "billing_failed");
+                    }
                 }
             );
+        }
+
+        // Tells Google Play that the buyer has the item: consumed (may be bought again) or only acknowledged
+        // (a running pass, so that it comes back after a new installation).
+        @JavascriptInterface
+        public void finishPurchase(final String requestId, final String purchaseToken, final boolean consume) {
+            if (billingClient == null || !billingClient.isReady()) {
+                sendBillingError(requestId, "billing_connecting");
+                return;
+            }
+            if (consume) {
+                billingClient.consumeAsync(
+                    ConsumeParams.newBuilder().setPurchaseToken(purchaseToken).build(),
+                    (r, token) -> finished(requestId, r.getResponseCode())
+                );
+            } else {
+                billingClient.acknowledgePurchase(
+                    AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchaseToken).build(),
+                    r -> finished(requestId, r.getResponseCode())
+                );
+            }
+        }
+
+        private void finished(String requestId, int code) {
+            if (code != BillingClient.BillingResponseCode.OK) {
+                sendBillingError(requestId, billingErrorName(code));
+                return;
+            }
+            try {
+                JSONObject out = new JSONObject();
+                out.put("success", true);
+                sendBillingJsonToJs(requestId, out);
+            } catch (Exception ignored) {}
         }
     }
 
@@ -1966,7 +2010,7 @@ function copyRecursive(src, dest) {
     }
   }
 }
-copyRecursive(distDir, assetsPublicDir);
+if (!outDir) copyRecursive(distDir, assetsPublicDir);
 
 console.log(firebase.on ? 'Crash reports: ON (Firebase file found).' : 'Crash reports: off (add native/android/google-services.json to switch them on).');
 console.log('Android project setup complete (API 36 + Play Billing v9 + PrintManager + WebViewAssetLoader) and bundled with latest production dist!');

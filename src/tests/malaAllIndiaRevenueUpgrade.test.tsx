@@ -6,8 +6,7 @@ import { MANTRA_LIBRARY, getMantraById } from '../core/japa/mantra_library';
 import { computeCurrentHoraSignal, recommendMantrasForToday } from '../core/japa/mantra_recommender';
 import { FREE_MALA_SKIN_IDS, VEDIC_MALA_SKINS } from '../core/japa/vedicMalaSkins';
 import { ANUSHTHANA_TEMPLATES, computeJapaStreakDays } from '../core/japa/anushthanaEngine';
-import { COMMERCIAL_PLANS, JAPA_PRINT_PACKS, getPlanBySku } from '../core/commerce/plans';
-import { entitlementService } from '../core/commerce/entitlementService';
+import { adDocKey, entitlementService } from '../core/commerce/entitlementService';
 import { saveUserLocation, PAN_INDIA_MAJOR_CITIES } from '../core/geo/mobileLocationService';
 import { DigitalMala108 } from '../components/mala/DigitalMala108';
 
@@ -101,40 +100,13 @@ describe('All-India 108 Japa Mala (#mala) 1900–2150 Audit & ₹0-Cost Revenue 
     expect(recsOdisha.some(r => r.mantra.id === 'deity-jagannath')).toBe(true);
   });
 
-  it('enforces Hybrid ₹0-cost Revenue Gates: 2 Free + 4 VIP Skins, Audio Studio, Unlimited Anushthana & ₹19/₹29 Sachets', () => {
-    expect(COMMERCIAL_PLANS.length).toBe(10);
-    expect(JAPA_PRINT_PACKS.length).toBe(2);
-    expect(getPlanBySku('japa_cert_19')?.priceInr).toBe(19);
-    expect(getPlanBySku('japa_sadhana_29')?.priceInr).toBe(29);
+  it('everything on the page is free; only the certificate PDF costs one ad', () => {
     expect(VEDIC_MALA_SKINS.length).toBe(6);
-    expect(FREE_MALA_SKIN_IDS.size).toBe(2);
-
-    // Skins gate: Rudraksha & Tulasi free, Kamal Gatta gated via mala_vip_skins ad or ₹29 / PRO
-    expect(entitlementService.canUseMalaSkin('rudraksha', FREE_MALA_SKIN_IDS)).toBe(true);
-    expect(entitlementService.canUseMalaSkin('tulasi', FREE_MALA_SKIN_IDS)).toBe(true);
-    expect(entitlementService.canUseMalaSkin('kamal_gatta', FREE_MALA_SKIN_IDS)).toBe(false);
-    entitlementService.grantRewardedPass('mala_vip_skins', 24);
-    expect(entitlementService.canUseMalaSkin('kamal_gatta', FREE_MALA_SKIN_IDS)).toBe(true);
-
-    // Audio Studio & Anushthana gated until ad pass or ₹29 japa_sadhana_29
-    expect(entitlementService.canUseJapaAudioStudio()).toBe(false);
-    expect(entitlementService.canUseUnlimitedAnushthana()).toBe(false);
-    entitlementService.applyVerifiedPlan('japa_sadhana_29', 'ORD-SAD-29', 'sandbox');
-    expect(entitlementService.canUseJapaAudioStudio()).toBe(true);
-    expect(entitlementService.canUseUnlimitedAnushthana()).toBe(true);
-
-    // Certificate gate: 1 Ad -> Watermarked -> ₹19 -> Clean
-    const certKey = 'japa|suktam-mrityunjaya|2026-11-26|rahul';
-    expect(entitlementService.getJapaCertificateAccess(certKey).allowed).toBe(false);
-    entitlementService.grantRewardedPass('mala_cert_ad', 24);
-    const adAccess = entitlementService.getJapaCertificateAccess(certKey);
-    expect(adAccess.allowed).toBe(true);
-    expect(adAccess.watermark).toBe(true);
-
-    entitlementService.applyVerifiedPlan('japa_cert_19', 'ORD-JCERT-19', 'sandbox', certKey);
-    const paidAccess = entitlementService.getJapaCertificateAccess(certKey);
-    expect(paidAccess.allowed).toBe(true);
-    expect(paidAccess.watermark).toBe(false);
+    const day = 'japa|suktam-mrityunjaya|2026-11-26|rahul';
+    expect(entitlementService.getAdPdfAccess('japa', day).allowed).toBe(false);
+    entitlementService.grantRewardedPass(adDocKey('japa', day));
+    expect(entitlementService.getAdPdfAccess('japa', day)).toMatchObject({ allowed: true, watermark: true });
+    expect(entitlementService.getAdPdfAccess('japa', 'another day').allowed).toBe(false);
 
     // Streak & Anushthana Templates sanity
     expect(ANUSHTHANA_TEMPLATES.some(t => t.chants === 23000)).toBe(true);
@@ -167,6 +139,7 @@ describe('All-India 108 Japa Mala (#mala) 1900–2150 Audit & ₹0-Cost Revenue 
       expect(html).toContain('data-testid="open-viral-japa-card-btn"');
       expect(html).toContain('data-testid="open-japa-certificate-btn"');
       expect(html).toContain('data-testid="japa-anushthana-panel"');
+      expect(html).not.toContain('₹');
 
       if (lng === 'or') {
         expect(html).not.toContain('ॐ');

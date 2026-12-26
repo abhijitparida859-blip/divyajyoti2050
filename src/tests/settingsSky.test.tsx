@@ -26,7 +26,6 @@ const files = {
   home: read('src/components/settings/SettingsHome.tsx'),
   account: read('src/components/commerce/AccountVaultModal.tsx'),
   profile: read('src/components/commerce/WelcomeOnboardingModal.tsx'),
-  paid: read('src/components/commerce/PaidAccountCaptureModal.tsx'),
   index: read('src/components/settings/settingsIndex.ts'),
 };
 const page = (el: React.ReactElement) => renderToStaticMarkup(<I18nProvider>{el}</I18nProvider>);
